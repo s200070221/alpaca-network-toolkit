@@ -187,7 +187,7 @@ body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans TC',syste
 /* ── Upload view ── */
 #view-upload{flex:1;display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding:clamp(12px,3vw,40px);padding-top:clamp(16px,4vh,40px);overflow-y:auto;box-sizing:border-box;gap:0}
 #view-upload.show{display:flex}
-.up-headline{font-size:clamp(15px,2.5vw,22px);font-weight:700;margin-bottom:6px;background:linear-gradient(90deg,var(--accent),#fff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.up-headline{font-size:clamp(15px,2.5vw,22px);font-weight:700;margin-bottom:6px;background:linear-gradient(90deg,var(--accent),var(--text));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
 .up-sub{font-size:clamp(10px,1.2vw,12px);color:var(--text-dim);margin-bottom:clamp(10px,2vh,20px);font-family:'JetBrains Mono',monospace}
 .up-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:clamp(12px,2vw,24px);width:100%;max-width:min(640px,100%);position:relative;overflow:hidden;box-sizing:border-box}
 .up-card::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 0 0,rgba(0,200,240,.06),transparent 60%);pointer-events:none}

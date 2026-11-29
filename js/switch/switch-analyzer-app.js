@@ -3794,7 +3794,10 @@ _initParseCoverageMatrix();
   var fname = document.getElementById('fname');
   if (chip) chip.style.display = '';
   if (fname) fname.textContent = d.name;
-  doAnalyze();
+  // 等全部 script 載入完再分析：本段在 app.js 中段執行，後面才宣告的 let／const（exText、vulnAuditVer 等）
+  // 此時還在暫時性死區，直接呼叫會拋錯，hub 與去識別化交接來的設定檔就不會被分析（UX42）
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', doAnalyze, { once: true });
+  else setTimeout(doAnalyze, 0);
 })();
 
 // 去識別化結構保持度自檢（2026-10-02，第九輪發想 YD）：config_anonymizer 以隱藏 iframe

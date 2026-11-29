@@ -125,7 +125,7 @@ body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans TC',syste
 #view-upload{flex:1;display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding:20px 32px 32px;overflow-y:auto;}
 /* 捲動容器內的區塊不可被壓縮（自動偵測上傳區原本被壓成 26px，第二十九輪 NU1） */
 #view-upload>*{flex-shrink:0}
-.upload-headline{font-size:20px;font-weight:700;margin-bottom:4px;background:linear-gradient(90deg,var(--accent),#ffffff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.upload-headline{font-size:20px;font-weight:700;margin-bottom:4px;background:linear-gradient(90deg,var(--accent),var(--text));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
 .upload-sub{font-size:12px;color:var(--text-dim);margin-bottom:28px;font-family:'JetBrains Mono',monospace}
 .upload-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;width:100%;max-width:860px;margin-bottom:20px}
 .ucard{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;cursor:pointer;transition:all .25s;position:relative;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation;}
