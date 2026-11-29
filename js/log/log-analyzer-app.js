@@ -276,6 +276,9 @@ function doUploadFile(files) {
     const sha256 = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
     FILE_METADATA = { names, totalSize, lineCount, sha256, uploadedAt: new Date().toISOString() };
     renderFileMetadata();
+    // 選檔後直接分析（UX43）；大檔（等使用者確認）或正在調進階設定時不自動開始
+    const adv = document.getElementById('adv-options');
+    if (!PENDING_LARGE_TEXT && !(adv && adv.open)) doAnalyze();
   }).catch(e => { if (myGen === _uploadGen) alert(tr(/^zip/.test(e && e.message) ? 'msg.zip_unsupported' : 'msg.file_read_error')); });
 }
 // 2026-08-10 稽核修復：三個上傳函式先前完全同步執行（含 buildIntelIndex() 建索引），大型

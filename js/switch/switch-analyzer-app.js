@@ -170,7 +170,8 @@ function onFileChange(inp){if(inp.files[0])readFile(inp.files[0]);}
 function readFile(f){
   document.getElementById('fname').textContent=f.name;
   document.getElementById('file-chip').style.display='flex';
-  const r=new FileReader();r.onload=e=>{document.getElementById('paste-area').value=e.target.result;};
+  // 選檔或拖入後直接分析，與入口頁交接一致（UX43）；貼上文字仍按「分析」或 Ctrl+Enter
+  const r=new FileReader();r.onload=e=>{document.getElementById('paste-area').value=e.target.result;doAnalyze();};
   r.readAsText(f,'UTF-8');
 }
 function clearFile(){

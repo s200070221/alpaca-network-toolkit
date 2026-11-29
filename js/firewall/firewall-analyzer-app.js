@@ -156,6 +156,8 @@ const App = (() => {
 
   function pickFile(v,inp){
     if(!inp.files.length)return;
+    // 手動放進廠牌欄位時展開該區，檔案標籤與移除鈕看得到（UX43）
+    const _ms=$('manual-slots'); if(_ms) _ms.open=true;
     const f=inp.files[0]; ST[v]=f;
     $(nameMap[v]).textContent=`${f.name} (${sz(f.size)})`;
     $(chipMap[v]).style.display='flex';

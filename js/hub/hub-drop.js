@@ -219,8 +219,9 @@ function _showDropResult(name, detected, text, entry) {
     manualBtn.style.display = '';
   } else if (detected) {
     const vname = detected.vendor ? VENDOR_NAMES[detected.vendor] : null;
+    // log 不是設定檔，偵測到 log 格式時改用 drop.found_log（UX43）
     chip.innerHTML = vname
-      ? tr('drop.found').replace('{vendor}', `<span class="drop-vendor-badge">${vname}</span>`)
+      ? tr(TOOLS[detected.idx] && TOOLS[detected.idx].id === 'log' ? 'drop.found_log' : 'drop.found').replace('{vendor}', `<span class="drop-vendor-badge">${vname}</span>`)
       : tr('drop.found_tool').replace('{tool}', tr(TOOLS[detected.idx].id + '.title'));
     // 2026-09-21 稽核修復：log 格式（idx:4，CEF/Syslog/WinEvent）沒有對應的去識別化轉送鏈
     // 目標——config_anonymizer 的 TOOL_HREFS 只有 3 個元素（fw/sw/gen），TOOL_HREFS[4] 為
