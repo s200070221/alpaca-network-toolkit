@@ -142,6 +142,7 @@ const FILES = [
   'js/generator/switch-generator-sonic.js',
   'js/generator/switch-generator-validate.js',
   'js/shared/toolkit-version.js',
+  'css/toolkit-common.css',
   'js/shared/toolkit-common.js',
   'js/shared/toolkit-data.js',
   'js/shared/anon-core.js',

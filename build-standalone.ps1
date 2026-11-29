@@ -54,6 +54,19 @@ foreach ($file in $htmlFiles) {
         $mergedCount++
     }
 
+    # Shared stylesheets (css/toolkit-common.css) are linked with <link rel="stylesheet" href="css/...">;
+    # a single-file build has no css/ folder next to it, so inline them as <style>.
+    foreach ($cm in [regex]::Matches($merged, '<link rel="stylesheet" href="(css/[^"]+\.css)">')) {
+        $cssPath = Join-Path $file.DirectoryName $cm.Groups[1].Value
+        if (-not (Test-Path $cssPath)) {
+            Write-Warning "  $($file.Name): stylesheet '$($cm.Groups[1].Value)' not found, leaving link as-is"
+            continue
+        }
+        $cssContent = Get-Content -Path $cssPath -Raw -Encoding UTF8
+        $merged = $merged.Replace($cm.Value, "<style>`r`n$cssContent`r`n</style>")
+        $mergedCount++
+    }
+
     # Egg-language strings live in separate *-i18n-eggs.js files that the page loads only when such a language is chosen
     # (registered with tkRegisterEggs(LANG, 'path', ...)). A single-file build has nothing to fetch, so inline them before </body>.
     $eggInline = ''

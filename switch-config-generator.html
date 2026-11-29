@@ -146,7 +146,6 @@ body[data-theme="light"] .notice{color:#92400e}
 
 /* ── 彩蛋語言解鎖圖示 ── */
 .lang-egg{opacity:.25;cursor:pointer;font-size:14px;padding:2px 3px;user-select:none;transition:opacity .2s}
-.lang-egg:hover{opacity:.7}
 
 /* ── 彩蛋 toast（語言解鎖提示） ── */
 .egg-toast{position:fixed;top:-60px;left:50%;transform:translateX(-50%);z-index:99999;background:var(--surface2);border:1px solid var(--accent);border-radius:10px;padding:12px 22px;font-size:14px;font-weight:600;color:var(--text);box-shadow:0 4px 24px rgba(0,200,240,.3);pointer-events:none;white-space:nowrap;transition:top .4s cubic-bezier(.34,1.56,.64,1),opacity .4s;}
@@ -163,7 +162,6 @@ body[data-theme="light"] .notice{color:#92400e}
 
 /* ── Klingon 解鎖 toast ── */
 .qapla-toast{position:fixed;top:24px;left:50%;transform:translateX(-50%);background:#1a0a0a;border:1px solid #e74c3c;border-radius:10px;padding:12px 24px;z-index:2000;font-size:13px;color:#ff6b6b;font-family:Menlo,'Courier New',monospace;white-space:nowrap;pointer-events:none;box-shadow:0 0 20px rgba(231,76,60,.4);animation:qapla-in .3s ease,qapla-out .4s ease 2s forwards}
-@keyframes qapla-in{from{opacity:0;top:0}to{opacity:1;top:24px}}
 
 /* ── Konami Code：Matrix Rain ── */
 .matrix-overlay{position:fixed;inset:0;pointer-events:none;z-index:9998;overflow:hidden;background:rgba(8,12,23,.9);}
@@ -181,7 +179,6 @@ body[data-theme="light"] .notice{color:#92400e}
 .validation-item .msg{margin:2px 0}
 input.invalid,select.invalid{border-color:var(--red)!important;background:rgba(239,68,68,.05)}
 input.valid,select.valid{border-color:var(--green)!important}
-@keyframes qapla-out{to{opacity:0;top:0}}
 
 /* ── 名詞解釋 tooltip ── */
 .global-tip{position:fixed;display:none;z-index:99999;pointer-events:none;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px 11px;font-size:11px;line-height:1.6;max-width:260px;white-space:pre-wrap;word-break:break-word;box-shadow:0 4px 14px rgba(0,0,0,.45);font-weight:400;font-family:inherit;text-transform:none;letter-spacing:0}
@@ -221,11 +218,7 @@ input.valid,select.valid{border-color:var(--green)!important}
   #output-print{display:block!important}
   @page{margin:1.5cm}
 }
-.tour{box-sizing:border-box;width:100%;max-width:860px;margin:8px auto;padding:10px 14px;border:1px solid var(--accent);border-radius:8px;background:var(--surface2);color:var(--text);font-size:12.5px;line-height:1.6;text-align:left}
-.tour[hidden]{display:none}
-.tour-title{font-weight:600;color:var(--accent)}
-.tour-steps{margin:4px 0 8px;padding-left:22px}
-.tour-ok{font-size:12px;padding:3px 10px;border:1px solid var(--border);border-radius:5px;background:none;color:var(--text);cursor:pointer}
+
 .card.foldable>h2{cursor:pointer}
 .card.foldable>h2::before{content:'▾';font-size:11px;color:var(--text-dim)}
 .card.folded>h2::before{content:'▸'}
@@ -235,17 +228,11 @@ input.valid,select.valid{border-color:var(--green)!important}
 .qs-row{flex-wrap:wrap}
 .qs-hint{font-size:12px;color:var(--text-mid);line-height:1.5}
 .qs-compact{display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer}
-/* UX29：手機寬度加大點擊目標（至少 32px）；8 頁相同，只影響 ≤720px */
-@media (max-width:720px){
-  .lang-btn,.theme-btn,#theme-btn,.tools-nav-btn,#tools-nav-btn,.sb-toggle,.howto-copy,.rm-btn,.note-btn,.btn-sm,#t-back,#t-intel-builder,#send-to-tool-select,#filter-preset-select,#sec-nav-sel{min-height:32px;min-width:32px}
-  .actor-link,.fwq-btn,.rel-btn,#t-intel-builder,.tag-more,#ws-export-btn,#ws-import-btn{display:inline-block;padding:6px 4px;min-height:32px;box-sizing:border-box}
-  #gl-search{min-height:32px}
-  .fwq-btn{min-width:32px;text-align:center}
-  #issues-card select,#ls-panel button{min-height:32px}
-}
+
 /* 前面板埠分組（UX37）：每組最後一埠加粗下框線 */
 #iface-body tr.pg-end td{border-bottom:2px solid var(--accent,#3b82f6)}
 </style>
+<link rel="stylesheet" href="css/toolkit-common.css">
 <script src="https://cdn.jsdelivr.net/npm/docx@8.6.0/build/index.umd.js" integrity="sha384-4SKfH1E/s1imU9AjjNoxcGV2w4NxAzi4HDrJD7MweJJY+LZrRYDhP05DALqhQ15G" crossorigin="anonymous"></script>
 <script src="js/shared/toolkit-version.js"></script>
 <script src="js/shared/toolkit-common.js"></script>

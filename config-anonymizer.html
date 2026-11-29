@@ -243,34 +243,18 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
 .lang-btn{padding:3px 7px;border-radius:4px;border:1px solid var(--border2);background:transparent;color:var(--text-dim);cursor:pointer;font-size:10px;font-family:inherit;transition:all .15s}
 .lang-btn:hover{background:var(--surface2);color:var(--text)}
 .lang-btn.active{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
-#lang-klingon{border-color:#c0392b;color:#e74c3c}
+
 #lang-klingon:hover,#lang-klingon.active{border-color:#e74c3c;color:#ff6b6b;box-shadow:0 0 8px rgba(231,76,60,.4)}
-#lang-pirate{border-color:#b45309;color:#f59e0b}
-#lang-pirate:hover,#lang-pirate.active{border-color:#f59e0b;color:#fcd34d;box-shadow:0 0 8px rgba(245,158,11,.4)}
-#lang-leet{border-color:#047857;color:#10b981}
-#lang-leet:hover,#lang-leet.active{border-color:#10b981;color:#6ee7b7;box-shadow:0 0 8px rgba(16,185,129,.4)}
-#lang-emoji{border-color:#7c3aed;color:#a78bfa}
-#lang-emoji:hover,#lang-emoji.active{border-color:#a78bfa;color:#c4b5fd;box-shadow:0 0 8px rgba(167,139,250,.4)}
-#lang-uwu{border-color:#be185d;color:#f472b6}
-#lang-uwu:hover,#lang-uwu.active{border-color:#f472b6;color:#fbcfe8;box-shadow:0 0 8px rgba(244,114,182,.4)}
-#lang-bureau{border-color:#475569;color:#94a3b8}
-#lang-bureau:hover,#lang-bureau.active{border-color:#94a3b8;color:#cbd5e1;box-shadow:0 0 8px rgba(148,163,184,.4)}
-#lang-cat{border-color:#c2410c;color:#fb923c}
-#lang-cat:hover,#lang-cat.active{border-color:#fb923c;color:#fdba74;box-shadow:0 0 8px rgba(251,146,60,.4)}
-#lang-bean{border-color:#b45309;color:#4ade80}
-#lang-bean:hover,#lang-bean.active{border-color:#fbbf24;color:#bbf7d0;box-shadow:0 0 8px rgba(74,222,128,.4)}
-#lang-alpaca{border-color:#92400e;color:#fcd34d}
-#lang-alpaca:hover,#lang-alpaca.active{border-color:#fcd34d;color:#fef3c7;box-shadow:0 0 8px rgba(252,211,77,.4)}#lang-yanse{border-color:#64748b;color:#94a3b8}#lang-yanse:hover,#lang-yanse.active{border-color:#94a3b8;color:#cbd5e1;box-shadow:0 0 8px rgba(148,163,184,.3)}#lang-wuxia{border-color:#7f1d1d;color:#fca5a5}#lang-wuxia:hover,#lang-wuxia.active{border-color:#fca5a5;color:#fecaca;box-shadow:0 0 8px rgba(252,165,165,.4)}
+
 .lang-egg{opacity:.25;cursor:pointer;font-size:14px;padding:2px 3px;user-select:none;transition:opacity .2s}
-.lang-egg:hover{opacity:.7}
+
 .qapla-toast{position:fixed;top:24px;left:50%;transform:translateX(-50%);
   background:#1a0a0a;border:1px solid #e74c3c;border-radius:10px;
   padding:12px 24px;z-index:99999;font-size:13px;color:#ff6b6b;
   font-family:'JetBrains Mono',monospace;white-space:nowrap;pointer-events:none;
   box-shadow:0 0 20px rgba(231,76,60,.4);
   animation:qapla-in .3s ease,qapla-out .4s ease 2s forwards}
-@keyframes qapla-in{from{opacity:0;top:0}to{opacity:1;top:24px}}
-@keyframes qapla-out{to{opacity:0;top:0}}
+
 @media(max-width:768px){
   /* 窄螢幕（2026-09-29，UC）：原本側欄縮成 52px 只剩圖示，但去識別化選項與自訂規則也在側欄，
      標籤被擠成一字一行無法閱讀。改為側欄移到內容上方、全寬顯示（最多 40% 畫面高、可捲動），
@@ -322,21 +306,11 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
 }
 .handoff-bar{box-sizing:border-box;width:100%;max-width:860px;margin:8px auto;padding:10px 14px;border:1px solid var(--accent);border-left:4px solid var(--accent);border-radius:8px;background:var(--surface2);display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:13px}
 .anon-btn.handoff-focus{box-shadow:0 0 0 3px var(--accent)}
-.tour{box-sizing:border-box;width:100%;max-width:860px;margin:8px auto;padding:10px 14px;border:1px solid var(--accent);border-radius:8px;background:var(--surface2);color:var(--text);font-size:12.5px;line-height:1.6;text-align:left}
-.tour[hidden]{display:none}
+
 .handoff-bar[hidden]{display:none}
-.tour-title{font-weight:600;color:var(--accent)}
-.tour-steps{margin:4px 0 8px;padding-left:22px}
-.tour-ok{font-size:12px;padding:3px 10px;border:1px solid var(--border);border-radius:5px;background:none;color:var(--text);cursor:pointer}
-/* UX29：手機寬度加大點擊目標（至少 32px）；8 頁相同，只影響 ≤720px */
-@media (max-width:720px){
-  .lang-btn,.theme-btn,#theme-btn,.tools-nav-btn,#tools-nav-btn,.sb-toggle,.howto-copy,.rm-btn,.note-btn,.btn-sm,#t-back,#t-intel-builder,#send-to-tool-select,#filter-preset-select,#sec-nav-sel{min-height:32px;min-width:32px}
-  .actor-link,.fwq-btn,.rel-btn,#t-intel-builder,.tag-more,#ws-export-btn,#ws-import-btn{display:inline-block;padding:6px 4px;min-height:32px;box-sizing:border-box}
-  #gl-search{min-height:32px}
-  .fwq-btn{min-width:32px;text-align:center}
-  #issues-card select,#ls-panel button{min-height:32px}
-}
+
 </style>
+<link rel="stylesheet" href="css/toolkit-common.css">
 <script src="js/shared/toolkit-version.js"></script>
 <script src="js/shared/toolkit-common.js"></script>
 <script src="js/shared/toolkit-data.js"></script>
