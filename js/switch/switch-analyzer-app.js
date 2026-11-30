@@ -687,7 +687,7 @@ function printCabling(){
   const host=parsed.sys.hostname||'switch';
   const html=epBuildCablingPrintHtml(rows,{lang:_lang==='ja'?'ja':_lang==='en'?'en':'zh-Hant',
     title:tr('cab.title')+' — '+host,print:tr('cab.print_do'),
-    meta:tr('cab.print_meta').replace('{host}',host).replace('{time}',new Date().toLocaleString()).replace('{n}',rows.length),
+    meta:tr('cab.print_meta').replace('{host}',host).replace('{time}',new Date().toLocaleString(tkLocale())).replace('{n}',rows.length),
     port:tr('cab.col_port'),desc:tr('cab.col_desc'),mode:tr('cab.col_mode'),vlan:'VLAN',admin:tr('cab.col_admin'),link:tr('cab.col_link'),
     neighbor:tr('cab.col_neighbor'),ep:tr('cab.col_endpoints'),check:tr('cab.print_check'),note:tr('cab.print_note')});
   const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));

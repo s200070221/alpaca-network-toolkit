@@ -243,6 +243,32 @@ function showImportMsg(text,isError){
   el.style.color=isError?'var(--red)':'var(--green)';
 }
 
+// 以隱藏 iframe 開交換器分析頁（?structcheck=1，該頁不碰交接 key）送出請求並收結果；不直接呼叫 iframe 內函式，離線 file:// 也能運作。
+// 讀回驗證（_naSwReadback，-convert-ui.js）與貼上匯入的完整解析（_naSwParse，UX45）共用；放在本檔是因為開頁交接在 -app.js 載入時就會呼叫 parseAndImport()。一次送多份（同一個 iframe），
+// 回傳與 payloads 同順序的結果陣列；失敗或逾時的項目為 {error}
+function swAnalyzerFrame(reqType,resType,payloads,ms){
+  return new Promise(resolve=>{
+    const ifr=document.createElement('iframe');
+    ifr.style.display='none';
+    const base='rb'+Date.now()+'_'+Math.random().toString(36).slice(2)+'_';
+    const out=payloads.map(()=>null);
+    let timer=null;
+    const done=()=>{ window.removeEventListener('message',onMsg); clearTimeout(timer); ifr.remove(); resolve(out.map(r=>r||{error:tr('swpm.rt_unavailable')})); };
+    function onMsg(e){
+      if(e.source!==ifr.contentWindow||!e.data)return;
+      // 內容是設定檔：http(s) 下只送給同源頁面；file:// 的 origin 不透明（Chrome 回報 'file://' 或 'null'），只能用 '*'
+      if(e.data.type==='_naStructReady'){ const to=(location.protocol==='file:'||location.origin==='null')?'*':location.origin; payloads.forEach((pl,i)=>ifr.contentWindow.postMessage(Object.assign({type:reqType,id:base+i},pl),to)); return; }
+      if(e.data.type!==resType||typeof e.data.id!=='string'||!e.data.id.startsWith(base))return;
+      const i=+e.data.id.slice(base.length);
+      if(i>=0&&i<out.length&&!out[i])out[i]=e.data;
+      if(out.every(Boolean))done();
+    }
+    window.addEventListener('message',onMsg);
+    timer=setTimeout(done,ms||20000);
+    ifr.src='switch-config-parser.html?structcheck=1';
+    document.body.appendChild(ifr);
+  });
+}
 async function parseAndImport(){
   window._swcNb=null;  // 另行匯入的設定檔沒有 LLDP／CDP 鄰居資料（XN46）
   // 統一在此正規化 CRLF，避免匯入的 CRLF 設定檔在後續逐行正則悄悄比對失敗
@@ -259,9 +285,19 @@ async function parseAndImport(){
     // 上傳檔未確認來源：停下來讓使用者決定，不默默改用基礎解析
     if(e&&e.message==='PARSER_UNTRUSTED'){showImportMsg(tr('msg.parserUntrusted'),true);return;}
   }
+  // UX45：沒上傳分析頁檔時，以隱藏 iframe 請同目錄的交換器分析頁完整解析（全部廠牌，與交換器分析交接同一份 parsed）；
+  // 單檔版單獨開啟、找不到分析頁或逾時才用內建 BasicParser（只認 4 家，Arista／Brocade 等會被誤判成 Cisco）
+  let framed=null;
+  if(!fns){
+    const btn=document.getElementById('import-btn');
+    if(btn)btn.disabled=true;
+    showImportMsg(tr('msg.importParsing'),false);
+    try{ const r=(await swAnalyzerFrame('_naSwParse','_naSwParseResult',[{text}],15000))[0]; if(r&&r.parsed&&r.parsed.vendor)framed=r.parsed; }
+    finally{ if(btn)btn.disabled=false; }
+  }
   const api=fns||BasicParser;
 
-  const vendor=api.detectVendor(text);
+  const vendor=framed?framed.vendor:api.detectVendor(text);
   if(!vendor||!['comware','cisco','aruba','fortiswitch','juniper','nxos','arista','dell-os10','brocade','alcatel','extreme','procurve','routeros','ruijie','netgear','edgeswitch','sonic','planet'].includes(vendor)){
     showImportMsg(tr('msg.importNoVendor'),true);
     appendImportAnalyzerButton();
@@ -271,13 +307,10 @@ async function parseAndImport(){
   // assembleXxxConfig() 派送用的是 'cisco_nxos'，兩邊命名不同，需要單獨映射；
   // 其餘（含 arista）兩邊命名一致，不需映射
   const genVendor=vendor==='nxos'?'cisco_nxos':vendor;
-  // 保留匯入原文供「與匯入原始設定比對」使用（2026-09-24 新增）
-  _importedOriginalText=text;
-  const idBtn=document.getElementById('import-diff-btn');
-  if(idBtn)idBtn.style.display='';
 
   let parsed;
-  if(vendor==='comware')parsed=api.parseComware(text);
+  if(framed){ parsed=framed; if(vendor==='nxos')normalizeNXOSInterfaceVlans(parsed); }
+  else if(vendor==='comware')parsed=api.parseComware(text);
   else if(vendor==='cisco')parsed=api.parseCisco(text);
   else if(vendor==='aruba')parsed=api.parseAruba(text);
   else if(vendor==='juniper')parsed=api.parseJuniper(text);
@@ -299,13 +332,18 @@ async function parseAndImport(){
     normalizeNXOSInterfaceVlans(parsed);
   }
 
-  applyParsedConfigToForm(parsed,fns,text,vendor,genVendor);
-  snapshotImportedModel();
-  // 解析結果過少（介面與已宣告 VLAN 皆 0，門檻比照 switch_analyzer switchReportTrigger()）
+  // 解析結果幾乎是空的（介面與已宣告 VLAN 皆 0）：不改動使用者已填的表單（UX45，原本會清空並改廠牌），提示後改用交換器分析開啟
   if(importLooksSparse(parsed)){
-    showImportMsg(tr('msg.importSparse'),true);
+    showImportMsg(tr(fns||framed?'msg.importSparse':'msg.importNoVendor'),true);
     appendImportAnalyzerButton();
+    return;
   }
+  // 保留匯入原文供「與匯入原始設定比對」使用（2026-09-24 新增）
+  _importedOriginalText=text;
+  const idBtn=document.getElementById('import-diff-btn');
+  if(idBtn)idBtn.style.display='';
+  applyParsedConfigToForm(parsed,fns||(framed?buildAnalyzerFnsAdapter(parsed):null),text,vendor,genVendor);
+  snapshotImportedModel();
 }
 
 // 匯入認不出廠牌／結果過少時（2026-09-29，RD）：不直接開回報——本工具未上傳完整解析器時只有

@@ -340,7 +340,7 @@ function downloadBulkZip(){
 
   // 生成清單
   let manifest=tr('msg.bulkManifestTitle')+'\n';
-  manifest+=tr('msg.bulkManifestTimestamp').replace('{time}',new Date().toLocaleString())+'\n';
+  manifest+=tr('msg.bulkManifestTimestamp').replace('{time}',new Date().toLocaleString(tkLocale()))+'\n';
   manifest+=tr('msg.bulkManifestCount').replace('{count}',Object.keys(window.bulkConfigs).length)+'\n\n';
   const gold=window.bulkGold||{};
   const hasGold=Object.keys(gold).length>0;

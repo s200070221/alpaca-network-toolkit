@@ -766,7 +766,7 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
           <div id="batch-drop" class="batch-drop-zone" ondragover="batchDragOver(event)" ondragleave="batchDragLeave(event)" ondrop="batchDrop(event)" onclick="document.getElementById('batch-file-input').click()">
             <div style="font-size:22px;margin-bottom:6px">📦</div>
             <div data-i18n="batch.drop_hint">拖入多個設定檔，或點擊選擇</div>
-            <div style="font-size:10px;margin-top:4px;opacity:.5">.txt .conf .cfg .log 及無副檔名</div>
+            <div style="font-size:10px;margin-top:4px;opacity:.5" data-i18n="batch.exts">.txt .conf .cfg .log 及無副檔名</div>
           </div>
           <input type="file" id="batch-file-input" multiple style="display:none" onchange="batchSelect(event)">
           <div class="opt-row" style="margin-top:10px">

@@ -566,7 +566,7 @@ function discardDraft(){try{localStorage.removeItem(DRAFT_KEY);}catch(e){}_close
     bar.id='draft-banner';bar.className='notice';
     bar.style.cssText='display:flex;align-items:center;gap:10px;flex-wrap:wrap';
     const txt=document.createElement('span');
-    txt.textContent=tr('draft.found').replace('{time}',new Date(d.ts).toLocaleString()).replace('{name}',d.model.sysname||'-')
+    txt.textContent=tr('draft.found').replace('{time}',new Date(d.ts).toLocaleString(tkLocale())).replace('{name}',d.model.sysname||'-')
       +(d.secretsOmitted>0?' '+tr('draft.secrets_omitted').replace('{n}',d.secretsOmitted):'');
     const bR=document.createElement('button');bR.className='add-btn';bR.textContent=tr('draft.restore');bR.onclick=restoreDraft;
     const bD=document.createElement('button');bD.className='add-btn';bD.textContent=tr('draft.discard');bD.onclick=discardDraft;

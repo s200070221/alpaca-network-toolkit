@@ -435,7 +435,7 @@ function compareSwitchAuditBaseline(inp){
   });
 }
 function renderSwitchBaselineDiff(d){
-  const time=d.savedAt?new Date(d.savedAt).toLocaleString():'-';
+  const time=d.savedAt?new Date(d.savedAt).toLocaleString(tkLocale()):'-';
   let h=`<div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin:6px 0 10px">
     <div style="font-size:13px;font-weight:600;margin-bottom:4px">${esc(tr('swbase.title'))}</div>
     <div style="font-size:12px;margin-bottom:6px">${esc(tr('swbase.summary').replace('{time}',time).replace('{new}',d.summary.new).replace('{resolved}',d.summary.resolved).replace('{persist}',d.summary.persisting))}</div>`;
@@ -1196,7 +1196,7 @@ ${(p.users&&p.users.length)?`<div class="card">
 </div>`:''}
 
 <p style="text-align:center;font-size:12px;color:#aaa;margin-top:16px">
-  ${tr('rpt.footer')} · ${new Date().toLocaleString()}
+  ${tr('rpt.footer')} · ${new Date().toLocaleString(tkLocale())}
 </p>
 ${(p.stp&&p.stp.ports&&p.stp.ports.length)?`<div class="card" id="sec-stp">
   <h2>🌳 ${tr('rpt.sec_stp')}</h2>

@@ -48,7 +48,7 @@ function esc(s) {
 const TL_SEV_ORDER = ['Critical', 'High', 'Medium', 'Low', 'Info'];
 const TL_SEV_COLOR = { Critical: 'var(--red)', High: 'var(--orange)', Medium: 'var(--yellow)', Low: 'var(--accent3)', Info: 'var(--text-dim)' };
 function tlFmtTime(ms) {
-  return new Date(ms).toLocaleString(undefined, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return new Date(ms).toLocaleString(tkLocale(), { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 // renderTimeline() 的座標計算部分抽成純函式（2026-09 新增，Phase 3 item 14：log_analyzer
 // UI 層測試覆蓋），輸入 buildTimelineBuckets() 的輸出＋目前的時間範圍篩選狀態

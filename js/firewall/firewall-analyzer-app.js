@@ -221,7 +221,7 @@ const App = (() => {
     const r = _fwHit.res, hc = _fwHit.hc;
     if (!hc) return '';
     if (!hc.format) return `<div style="font-size:12px;color:var(--red)">${esc(_hitKey('unrecognized'))}</div>`;
-    const fmt = d => d ? new Date(d).toLocaleString() : '—';
+    const fmt = d => d ? new Date(d).toLocaleString(tkLocale()) : '—';
     let h = `<div style="font-size:12px;margin:6px 0">${esc(tr('hit.summary').replace('{fmt}', _HIT_FMT_LABEL[hc.format] || hc.format).replace('{n}', hc.items.length)
       .replace('{zero}', r.zero).replace('{stale}', r.stale).replace('{days}', _fwHit.days))}</div>`;
     const notes = [];
@@ -2140,7 +2140,7 @@ function onParsed(){
       const diffResult = diffCompliance(baseline.findings, newFindings);
       COMPLIANCE_DIFF_RESULT = diffResult;
       const statusEl = $('baseline-status');
-      if (statusEl) statusEl.textContent = tr('baseline.compared_at').replace('{time}', baseline.savedAt ? new Date(baseline.savedAt).toLocaleString() : '-');
+      if (statusEl) statusEl.textContent = tr('baseline.compared_at').replace('{time}', baseline.savedAt ? new Date(baseline.savedAt).toLocaleString(tkLocale()) : '-');
       const resEl = $('baseline-diff-result');
       if (resEl) resEl.innerHTML = buildComplianceDiffHtml(diffResult);
     };
@@ -2504,7 +2504,7 @@ function onParsed(){
     const review=[];
     CONV_RESULT.split('\n').forEach((l,i)=>{ if(/REVIEW|UNRESOLVED/.test(l))review.push({line:i+1,text:l.trim()}); });
     const html=buildConvReportHtml({ srcVendor:_CONV_NAMES[_pm.src]||_pm.src, srcModel:sm?((FwPortMap.getModel(sm.vendor,sm.id)||{}).label||sm.id):'',
-      dstVendor:_CONV_NAMES[_pm.target]||_pm.target, dstModel:r?r.model.label:'', vdom:_pm.vdom, time:new Date().toLocaleString(),
+      dstVendor:_CONV_NAMES[_pm.target]||_pm.target, dstModel:r?r.model.label:'', vdom:_pm.vdom, time:new Date().toLocaleString(tkLocale()),
       rows:r?r.rows:[], extraNotes:r?r.extraNotes:[],
       loss:Converter.getConversionLoss(_pm.parsed,_pm.target), caveats:Converter.getConversionCaveats(_pm.parsed,_pm.target,_pm.applied?{portModel:_pm.appliedModel}:null,tr),
       review:review.slice(0,500), reviewTotal:review.length, verify:_pm.verify||null, auditCmp:_pm.auditCmp||null });

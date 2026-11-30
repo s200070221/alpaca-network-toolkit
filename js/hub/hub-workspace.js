@@ -113,7 +113,7 @@ function loadWorkspaceFile(file) {
     const r = parseWorkspace(text);
     if (!r.ok) { _wsSetResult([tr('ws.invalid')]); return; }
     const keys = Object.keys(r.items);
-    const nodes = [tr('ws.preview').replace('{time}', r.created ? new Date(r.created).toLocaleString() : '-').replace('{n}', keys.length).replace('{a}', r.attachments.length)];
+    const nodes = [tr('ws.preview').replace('{time}', r.created ? new Date(r.created).toLocaleString(tkLocale()) : '-').replace('{n}', keys.length).replace('{a}', r.attachments.length)];
     const ul = document.createElement('ul');
     ul.style.cssText = 'margin:4px 0 4px 18px;padding:0';
     keys.forEach(k => { const li = document.createElement('li'); li.textContent = _wsLabel(k); ul.appendChild(li); });

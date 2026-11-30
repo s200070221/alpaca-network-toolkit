@@ -114,7 +114,7 @@ function renderActivityTimeline() {
     row.style.display = 'block';
     row.style.textDecoration = 'none';
     row.style.color = 'inherit';
-    const when = h.ts ? new Date(h.ts).toLocaleString() : '';
+    const when = h.ts ? new Date(h.ts).toLocaleString(tkLocale()) : '';
     const toolLabel = tr('activity.tool_' + h.tool);
     let text = meta.icon + ' ' + when + ' — ' + toolLabel;
     if (h.vendor) text += '（' + h.vendor + '）';

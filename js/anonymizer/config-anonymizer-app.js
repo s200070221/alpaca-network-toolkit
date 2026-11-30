@@ -1219,12 +1219,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (parsed['_netAnalyzer_pending']) {
       localStorage.removeItem('_netAnalyzer_pending');
       var d = parsed['_netAnalyzer_pending'];
+      // 分析工具貼上文字或示範資料時檔名欄位是「-」（UX45）：視為沒有檔名，提示改寫「設定內容」、下載用預設檔名
+      if (!d.name || d.name === '-') d.name = '';
       var pa = document.getElementById('paste-input');
       if (pa) pa.value = d.text;
       STATE.original = d.text;
       STATE.filename = d.name;
       var lbl = document.getElementById('file-name-label');
-      if (lbl) { lbl.textContent = d.name; lbl.style.display = ''; }
+      if (lbl && d.name) { lbl.textContent = d.name; lbl.style.display = ''; }
       // 回報流程（2026-09-29 新增）：分析工具偵測到無法辨識廠牌／解析結果過少時帶入 report
       // 中繼資料；強制開啟全部遮蔽選項（保留最後一段 IP 會洩漏資訊，關閉），自動執行去識別化
       if (d.report) {

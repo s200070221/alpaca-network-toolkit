@@ -73,7 +73,7 @@ let RESULTS_FILE_FILTER = '';
 // 匯出；貼上文字（非上傳檔案）情境下維持 null，不臆測雜湊
 let FILE_METADATA = null;
 
-function fmtTime(d) { return d ? new Date(d).toLocaleString() : '-'; }
+function fmtTime(d) { return d ? new Date(d).toLocaleString(tkLocale()) : '-'; }
 // 關聯鏈涵蓋時間跨度顯示，語言中立（純數字+單位），比照專案既有「數字語言中立、不特地建 i18n key」慣例
 function spanText(ms) {
   const s = Math.round(ms / 1000);
@@ -448,6 +448,7 @@ function renderStatic() {
   document.getElementById('lbl-sacct-remember').textContent = tr('sacct.remember');
   renderRmmList();
   renderAsnHostingList();
+  renderAsnRiskImportList();   // 切換語言時一併重繪（UX45：原本漏掉，英文介面仍顯示中文的「尚未匯入」）
   document.getElementById('btn-asn-risk-add').textContent = tr('asn.risk_import_add_btn');
   document.getElementById('t-customrules-title').textContent = tr('customrule.title');
   document.getElementById('t-customrules-hint').textContent = tr('customrule.hint');
@@ -1223,7 +1224,7 @@ function doExportCasePack() {
   const model = {
     title: R(document.getElementById('case-name').value.trim()) || tr('case.default_title'),
     summary: R(document.getElementById('case-summary').value.trim()),
-    generatedAt: new Date().toLocaleString(), deid, totalEvents: tl.total,
+    generatedAt: new Date().toLocaleString(tkLocale()), deid, totalEvents: tl.total,
     labels: { title: tr('case.default_title'), generated: tr('case.generated'), deidOn: tr('case.deid_on'), deidOff: tr('case.deid_off'), truncated: tr('case.truncated'),
       disclaimer: tr('case.disclaimer'), summary: tr('case.lbl_summary'), issues: tr('case.sec_issues'), actors: tr('case.sec_actors'), timeline: tr('case.sec_timeline'),
       colCategory: tr('issues.col_category'), colSeverity: tr('issues.col_severity'), colCount: tr('issues.col_count'), colFirst: tr('case.col_first'), colLast: tr('case.col_last'),

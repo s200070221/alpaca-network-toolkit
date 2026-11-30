@@ -21,7 +21,7 @@ function renderHandoffBar() {
   if (!_handoff) { bar.hidden = true; bar.textContent = ''; return; }
   bar.textContent = '';
   var msg = document.createElement('span');
-  msg.textContent = tr('handoff.loaded').replace('{name}', _handoff.name || '-').replace('{lines}', _handoff.lines);
+  msg.textContent = tr('handoff.loaded').replace('{name}', _handoff.name || tr('handoff.noname')).replace('{lines}', _handoff.lines);
   var btn = document.createElement('button');
   btn.type = 'button'; btn.className = 'anon-btn'; btn.id = 'handoff-run';
   btn.textContent = tr('handoff.run');

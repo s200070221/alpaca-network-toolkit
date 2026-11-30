@@ -620,7 +620,7 @@ const PC_ROUTE_CMDS = [
   ['H3C SecPath', 'display ip routing-table', 'display ospf peer', 'display bgp peer ipv4', true],
   ['MikroTik RouterOS', '/ip route print detail', '/routing ospf neighbor print', '/routing bgp session print', true],
   ['VyOS／EdgeRouter', 'show ip route', 'show ip ospf neighbor', 'show ip bgp summary', true],
-  ['pfSense／OPNsense', 'netstat -rn（Diagnostics → Routes）', 'vtysh -c "show ip ospf neighbor"（FRR 套件）', 'vtysh -c "show ip bgp summary"（FRR 套件）', false],
+  ['pfSense／OPNsense', 'netstat -rn（Diagnostics → Routes）', 'vtysh -c "show ip ospf neighbor"（FRR）', 'vtysh -c "show ip bgp summary"（FRR）', false],
   ['Linux（netfilter）', 'ip route', 'vtysh -c "show ip ospf neighbor"（FRR）', 'vtysh -c "show ip bgp summary"（FRR）', true],
 ];
 function buildPathChainHtml(){

@@ -501,7 +501,7 @@ function loadPrevPeriodLog(files) {
     opts.actorSourceBaseline = null;
     const issues = buildIssueList(events, indexes, opts);
     const range = eventsTimeRange(events);
-    const fmt = t => new Date(t).toLocaleString();
+    const fmt = t => new Date(t).toLocaleString(tkLocale());
     BASELINE_SNAPSHOT = Object.assign(buildBaselineSnapshot(issues, events, opts.offHours.tzOffsetMin, opts), { period: { name: list.map(f => gzipFileLabel(f.name)).join(', '), events: events.length, from: range ? range.from : null, to: range ? range.to : null } });
     const label = document.getElementById('baseline-import-status');
     if (label) {
@@ -911,7 +911,7 @@ function exportLogReport(mode) {
   const reportHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(tr('app.title'))} — ${esc(tr('report.title'))}</title>
 <style>${REPORT_CSS}</style></head><body><div class="wrap">
 <h1>${esc(tr('app.title'))} — ${esc(tr('report.title'))}</h1>
-<div class="rpt-subtitle">${esc(tr('report.generated_by'))} · ${esc(new Date().toLocaleString())} · ${esc(tr('report.total_events'))}: ${EVENTS.length} · ${esc(tr('report.formats'))}: ${esc(formats.join(', ') || '-')}</div>
+<div class="rpt-subtitle">${esc(tr('report.generated_by'))} · ${esc(new Date().toLocaleString(tkLocale()))} · ${esc(tr('report.total_events'))}: ${EVENTS.length} · ${esc(tr('report.formats'))}: ${esc(formats.join(', ') || '-')}</div>
 <div class="card"><h2>${esc(tr('exec.title'))}</h2>${buildLogExecSummary(ISSUES, EVENTS, is => issueStatusOf(_baselineDiffKey(is))).map(x => `<p style="margin:4px 0">${esc(x)}</p>`).join('')}<p style="margin:8px 0 0">${esc(summaryText)}</p></div>
 ${urgentHtml}
 ${fwvReportHtml}

@@ -156,7 +156,7 @@ function swcApply(){
   const sg=dm?SwPortMap.suggestSwitchMap(before,expandDeviceModelPorts(dm)):null;
   const map=Object.assign(Object.create(null),_swc.map||{});
   _swc.last={ srcVendor:_swcVendorLabel(before.brand==='h3c'?'h3c':before.vendor), dstVendor:_swcVendorLabel(target), modelId:_swc.model, modelLabel:dm?dm.label:'',
-    rows:sg?_swcRows(before,map,sg.targets,SwPortMap.switchMapWarnings(before,sg.targets,map,sg.info,poeInfo)):null, summary, time:new Date().toLocaleString(), target };
+    rows:sg?_swcRows(before,map,sg.targets,SwPortMap.switchMapWarnings(before,sg.targets,map,sg.info,poeInfo)):null, summary, time:new Date().toLocaleString(tkLocale()), target };
   // 鄰居跟著埠改名，復原時還原
   if(nbBefore&&_swc.map)window._swcNb={map:SwPortMap.renameNeighbors(nbBefore,_swc.map),prev:window._swcNb};
   _swc.summary=summary; _swc.map=null; _swc.target=''; _swc.model=''; _swc.csvMsg='';
@@ -249,32 +249,8 @@ function swcDownloadReport(){
   const L=_swc.last; if(!L)return;
   downloadFile(swcReportHtml(L),`sw_conversion_report_${L.target}_${new Date().toISOString().slice(0,10)}.html`,'text/html');
 }
-// 以隱藏 iframe 開交換器分析頁（?structcheck=1，該頁不碰交接 key）讀回產生結果；不直接呼叫 iframe 內函式，離線 file:// 也能運作。
-// 回傳 Promise：成功為 {vendor,vlans,interfaces,health,audit}，失敗或逾時為 {error}
-// 一次讀回多份（同一個 iframe），回傳與 texts 同順序的結果陣列
-function swcReadbackMany(texts){
-  return new Promise(resolve=>{
-    const ifr=document.createElement('iframe');
-    ifr.style.display='none';
-    const base='rb'+Date.now()+'_'+Math.random().toString(36).slice(2)+'_';
-    const out=texts.map(()=>null);
-    let timer=null;
-    const done=()=>{ window.removeEventListener('message',onMsg); clearTimeout(timer); ifr.remove(); resolve(out.map(r=>r||{error:tr('swpm.rt_unavailable')})); };
-    function onMsg(e){
-      if(e.source!==ifr.contentWindow||!e.data)return;
-      // 內容是產生的設定檔：http(s) 下只送給同源頁面；file:// 的 origin 不透明（Chrome 回報 'file://' 或 'null'），只能用 '*'
-      if(e.data.type==='_naStructReady'){ const to=(location.protocol==='file:'||location.origin==='null')?'*':location.origin; texts.forEach((text,i)=>ifr.contentWindow.postMessage({type:'_naSwReadback',id:base+i,text},to)); return; }
-      if(e.data.type!=='_naSwReadbackResult'||typeof e.data.id!=='string'||!e.data.id.startsWith(base))return;
-      const i=+e.data.id.slice(base.length);
-      if(i>=0&&i<out.length&&!out[i])out[i]=e.data;
-      if(out.every(Boolean))done();
-    }
-    window.addEventListener('message',onMsg);
-    timer=setTimeout(done,20000);
-    ifr.src='switch-config-parser.html?structcheck=1';
-    document.body.appendChild(ifr);
-  });
-}
+// 讀回產生結果：成功為 {vendor,vlans,interfaces,health,audit}
+function swcReadbackMany(texts){ return swAnalyzerFrame('_naSwReadback','_naSwReadbackResult',texts.map(text=>({text}))); }
 function swcReadback(text){ return swcReadbackMany([text]).then(r=>r[0]); }
 // 讀回結果轉成 compareAudit() 的輸入：evaluated 為評估過的項目，audit 只含數值大於 0 者
 const _swAuditOf=r=>({ health:r.health||null, findings:(r.evaluated||Object.keys(r.audit||{})).map(id=>{const f=(r.audit||{})[id];return {id,label:f?f.label:id,risk:f?f.risk:'',value:f?f.v:0};}) });

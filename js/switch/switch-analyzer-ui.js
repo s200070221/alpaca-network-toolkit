@@ -130,6 +130,16 @@ if (/[?&]structcheck=1(?:&|$)/.test(location.search) && window.parent !== window
     res.type = '_naSwReadbackResult'; res.id = e.data.id;
     window.parent.postMessage(res, (location.protocol === 'file:' || location.origin === 'null') ? '*' : location.origin);
   });
+  // 產生器貼上匯入（UX45）：送來設定原文，回傳完整解析結果（與 _netAnalyzer_swParsedModel 交接相同的 parsed），
+  // 產生器以 applyParsedConfigToForm() 回填；內容是設定本身，http(s) 下只送給同源父頁，file:// 只能用 '*'
+  window.addEventListener('message', function(e){
+    if (e.source !== window.parent || !e.data || e.data.type !== '_naSwParse') return;
+    var res;
+    try { res = { parsed: JSON.parse(JSON.stringify(parseAny(String(e.data.text || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n')))) }; }
+    catch (err) { res = { error: String(err && err.message || err) }; }
+    res.type = '_naSwParseResult'; res.id = e.data.id;
+    window.parent.postMessage(res, (location.protocol === 'file:' || location.origin === 'null') ? '*' : location.origin);
+  });
   window.parent.postMessage({ type: '_naStructReady' }, '*');
 }
 

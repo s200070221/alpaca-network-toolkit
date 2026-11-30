@@ -27,10 +27,13 @@ function tkTr(L, lang, key) {
   if (fb && L[fb] && L[fb][key]) return L[fb][key];
   return (lang === 'en' ? zh[key] : en[key]) || zh[key] || en[key] || key;
 }
-// 日期時間格式依介面語言（UX44）：ja→ja-JP；en 與退回英文的彩蛋語言（tlh／pirate／emoji／bean／leet／uwu）→en-US；其餘中文系→zh-TW
+// 日期時間格式依介面語言（UX44／UX45）：ja→ja-JP；en 與退回英文的彩蛋語言（tlh／pirate／emoji／bean／leet／uwu）→en-US；其餘中文系→zh-TW。
+// 不帶參數時讀 <html lang>（各頁 setLang 時設定；有的寫 zh-TW／en／ja，hub 與產生器寫原始代碼如 pirate，兩種都能對應）
 function tkLocale(lang) {
-  if (lang === 'ja') return 'ja-JP';
-  return lang === 'en' || TK_LANG_FALLBACK[lang] === 'en' || lang === 'bean' || lang === 'leet' || lang === 'uwu' ? 'en-US' : 'zh-TW';
+  if (lang === undefined) lang = (typeof document !== 'undefined' && document.documentElement.lang) || 'zhTW';
+  if (/^ja/.test(lang)) return 'ja-JP';
+  if (/^zh/.test(lang)) return 'zh-TW';
+  return /^en/.test(lang) || TK_LANG_FALLBACK[lang] === 'en' || lang === 'bean' || lang === 'leet' || lang === 'uwu' ? 'en-US' : 'zh-TW';
 }
 
 // ── 彩蛋語言延後載入（RV17-A）──────────────────────────────────────────
@@ -103,7 +106,7 @@ function buildHealthSparklineSVG(entries){
   const list=(entries||[]).slice().reverse();
   if(!list.length) return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"></svg>`;
   const yOf=score=>pad+(100-score)/100*(h-2*pad);
-  const titleOf=e=>`${e.score} (${new Date(e.ts).toLocaleDateString()})`;
+  const titleOf=e=>`${e.score} (${new Date(e.ts).toLocaleDateString(tkLocale())})`;
   if(list.length===1){
     const y=yOf(list[0].score);
     return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><circle cx="${w/2}" cy="${y.toFixed(1)}" r="3" fill="var(--accent)"><title>${titleOf(list[0])}</title></circle></svg>`;

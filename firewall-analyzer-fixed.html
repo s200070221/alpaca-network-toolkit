@@ -677,7 +677,7 @@ body[data-theme="light"] .p-orange{background:rgba(251,146,60,.2);color:#9a3412;
           <input type="file" id="wi" accept=".exp,.xml" onchange="pickFile('w',this)">
         </div>
         <div class="ucard" style="border-color:rgba(204,0,0,.4)" id="mc" ondragover="event.preventDefault();event.stopPropagation();document.getElementById('mc').classList.add('drag-over')" ondragleave="document.getElementById('mc').classList.remove('drag-over')" ondrop="handleDrop(event,'m')" onclick="document.getElementById('mi').click()">
-          <div class="ucard-head"><div class="vendor-dot" style="background:rgba(204,0,0,.15)">🔴</div><div><h3 style="color:var(--mikrotik)">MikroTik RouterOS</h3><div class="ver">RouterOS 6.x/7.x · /export 輸出 (.rsc / .txt)</div></div></div>
+          <div class="ucard-head"><div class="vendor-dot" style="background:rgba(204,0,0,.15)">🔴</div><div><h3 style="color:var(--mikrotik)">MikroTik RouterOS</h3><div class="ver">RouterOS 6.x/7.x · /export (.rsc / .txt)</div></div></div>
           <div class="dropzone"><div class="dz-icon">📂</div><div class="dz-text" data-i18n="upload.dz_text">拖曳或點擊上傳</div><div class="dz-hint" data-i18n="upload.hint_mikrotik">/export 或 /export verbose 輸出格式</div></div>
           <div class="file-chip" id="mc-chip" style="display:none"><span>📄</span><span class="fn" id="mc-name"></span><span class="rm" onclick="clearFile(event,'m')">✕</span></div>
           <input type="file" id="mi" accept=".rsc,.txt,.conf,.backup" onchange="pickFile('m',this)">
