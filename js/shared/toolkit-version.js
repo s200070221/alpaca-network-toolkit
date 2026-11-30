@@ -3,8 +3,29 @@
 // 切換語言時呼叫 renderToolkitVersion(lang)。版本號＝GitHub Release tag，發版時只改這個檔案：
 // 把 TOOLKIT_VERSION 改成發版日期，CHANGELOG 最前面插入一筆（items 只寫 zhTW／en，其餘語言顯示 en）。
 (function () {
-  const TOOLKIT_VERSION = '2026.11.28';
+  const TOOLKIT_VERSION = '2026.11.30';
   const CHANGELOG = [
+    {
+      version: '2026.11.30',
+      items: {
+        zhTW: [
+          '交換器設定產生器：貼上既有設定匯入時改用交換器分析的完整解析器，支援全部廠牌；原本 Arista、Brocade、Dell 等會被誤判成 Cisco 並清空已填的表單，解析結果幾乎是空的時也不再改動表單',
+          '操作流程：防火牆分析的「分析」按鈕移到第一屏、手動指定廠牌的欄位收合；交換器分析與 log 分析選檔後直接分析；產生器加上段落導覽',
+          '版面：交換器分析總覽的設備、VLAN、介面摘要不再被接線圖擠扁；分析後不再自動跳出蓋住結果的提示泡泡；手機寬度頂端工具列變矮、提示列改為換行',
+          '去識別化：頂端按鈕收成「匯出」與「送到其他工具」兩個選單',
+          '日期時間依介面語言顯示；英文介面不再出現寫死的中文；log 分析切換語言時風險 ASN 清單一併更新',
+          '修正：由入口頁或去識別化轉送到交換器分析時的載入錯誤；淺色主題的標題漸層',
+        ],
+        en: [
+          'Switch config generator: pasting an existing config now uses the switch analyzer\'s full parser and supports every vendor; Arista, Brocade, Dell and others were previously mistaken for Cisco and wiped the filled-in form, and a nearly empty parse no longer changes the form',
+          'Workflow: the firewall analyzer\'s Analyze button is on the first screen and the manual vendor slots are collapsed; the switch and log analyzers analyze a picked file right away; the generator has section navigation',
+          'Layout: the switch analyzer overview\'s device, VLAN and interface summaries are no longer squeezed by the cabling diagram; no more pop-ups covering the results after analysis; shorter toolbars and wrapping hint bars on phones',
+          'Config anonymizer: the toolbar buttons are grouped into Export and Send to another tool menus',
+          'Dates and times follow the interface language; no hard-coded Chinese left in the English interface; the log analyzer\'s risky ASN list updates when you switch language',
+          'Fixed: a loading error when a config is sent to the switch analyzer from the hub or the anonymizer; the light-theme title gradient',
+        ],
+      },
+    },
     {
       version: '2026.11.28',
       items: {
