@@ -86,13 +86,48 @@ function htmlLangFor(code) {
   return ['zhTW', 'bureau', 'cat', 'bean', 'alpaca', 'yanse', 'wuxia'].indexOf(code) >= 0 ? 'zh-TW' : 'en';
 }
 
-// 頂端「其他工具」選單
+// 頂端「🧭 切換工具」選單（RV19）：6 頁原本各寫一份 HTML 與「點外面收起」處理，改由這裡依 TK_TOOLS 產生。
+// 每次開啟才組內容：目前工具（✓、不可點）在最上，其餘依清單順序，最後是術語辭典；文字用頁面的 tr()，
+// 保留 data-i18n 讓各頁既有的語言重繪照常運作。新增或改名工具只改 TK_TOOLS。
+var TK_TOOLS = [
+  ['network-analyzer.html', 'nav.tool_network'], ['switch-config-parser.html', 'nav.tool_switch'],
+  ['switch-config-generator.html', 'nav.tool_gen'], ['firewall-analyzer-fixed.html', 'nav.tool_fw'],
+  ['config-anonymizer.html', 'nav.tool_ca'], ['log-analyzer.html', 'nav.tool_log']
+];
+function tkFillToolsNav(p) {
+  var file = (location.pathname.split('/').pop() || 'index.html');
+  if (file === 'index.html') file = 'network-analyzer.html';
+  var t = function (k) { try { return typeof tr === 'function' ? tr(k) : k; } catch (e) { return k; } };
+  var cur = TK_TOOLS.filter(function (x) { return x[0] === file; });
+  var rest = TK_TOOLS.filter(function (x) { return x[0] !== file; });
+  p.textContent = '';
+  cur.forEach(function (x) {
+    var s = document.createElement('span'); s.appendChild(document.createTextNode('✓ '));
+    var n = document.createElement('span'); n.setAttribute('data-i18n', x[1]); n.textContent = t(x[1]); s.appendChild(n); p.appendChild(s);
+  });
+  rest.concat([['network-analyzer.html#glossary', 'nav.glossary']]).forEach(function (x) {
+    var a = document.createElement('a'); a.href = x[0]; a.setAttribute('data-i18n', x[1]); a.textContent = t(x[1]);
+    if (x[1] === 'nav.glossary') {
+      a.className = 'tk-nav-gl';
+      // 入口頁本身：同頁開辭典，不重新載入
+      if (file === 'network-analyzer.html' && typeof openGlossary === 'function') { a.href = '#glossary'; a.onclick = function () { p.style.display = 'none'; openGlossary(); }; }
+    }
+    p.appendChild(a);
+  });
+}
 function toggleToolsNav(e) {
   if (e) e.stopPropagation();
   const p = document.getElementById('tools-nav-panel');
   if (!p) return;
-  p.style.display = (p.style.display === 'none' || !p.style.display) ? 'block' : 'none';
+  const open = p.style.display === 'none' || !p.style.display;
+  if (open) tkFillToolsNav(p);
+  p.style.display = open ? 'block' : 'none';
 }
+// 點選單外面時收起
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', function (e) {
+  var p = document.getElementById('tools-nav-panel');
+  if (p && p.style.display === 'block' && !p.contains(e.target) && e.target.id !== 'tools-nav-btn') p.style.display = 'none';
+});
 
 // ── 以下為防火牆／交換器分析／產生器／log／去識別化／入口頁共用的小型介面函式（RV17-C）──
 function toggleTheme(){setTheme(document.body.dataset.theme==='light'?'dark':'light');}

@@ -985,7 +985,7 @@ function exportHTMLReport(mode){
 </head>
 <body><div class="wrap">
 <h1>🔀 ${tr('rpt.h1')}</h1>
-<div class="rpt-subtitle">${esc(tr('rpt.generated_by'))} · ${rptVendorLabel} · ${new Date().toLocaleString(_lang==='ja'?'ja-JP':_lang==='en'?'en-US':'zh-TW')}</div>
+<div class="rpt-subtitle">${esc(tr('rpt.generated_by'))} · ${rptVendorLabel} · ${new Date().toLocaleString(tkLocale(_lang))}</div>
 
 <div class="card"><h2>${esc(tr('exec.title'))}</h2>${buildSwitchExecSummary(p.sys.hostname,computeSwitchHealth(p,_swHealthOpts(p))).map(x=>`<p style="margin:4px 0">${esc(x)}</p>`).join('')}</div>${buildSwitchUrgentHtml(computeSwitchHealth(p,_swHealthOpts(p)))}
 

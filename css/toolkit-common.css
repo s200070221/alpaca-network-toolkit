@@ -43,6 +43,12 @@
 .tb-menu-panel small{display:block;font-size:11px;color:var(--text-dim);margin-top:2px}
 .tb-menu-panel button:disabled{opacity:.45;cursor:not-allowed}
 
+/* 頂端「🧭 切換工具」選單（RV19；內容由 toolkit-common.js toggleToolsNav() 依 TK_TOOLS 產生） */
+#tools-nav-panel{position:fixed;top:44px;right:12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.3);z-index:2000;min-width:170px}
+#tools-nav-panel>a,#tools-nav-panel>span{display:block;padding:6px 10px;border-radius:6px;color:var(--text);text-decoration:none;font-size:12px;margin-bottom:2px}
+#tools-nav-panel>span{color:var(--accent);font-weight:600}
+#tools-nav-panel>a.tk-nav-gl{border-top:1px solid var(--border);margin-top:4px;padding-top:8px}
+
 /* 彩蛋提示動畫 */
 @keyframes qapla-in{from{opacity:0;top:0}to{opacity:1;top:24px}}
 @keyframes qapla-out{to{opacity:0;top:0}}

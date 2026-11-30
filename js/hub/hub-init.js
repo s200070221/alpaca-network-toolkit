@@ -39,13 +39,6 @@ hubRoute();   // 首頁導引頁（UX39）：依網址 #<畫面 id> 開啟對應
 })();
 
 // 黑/白模式切換
-// ── 跨工具導覽（2026-08-24 新增）：見 switch_analyzer 同名函式註解
-document.addEventListener('click',function(e){
-  const p=document.getElementById('tools-nav-panel');
-  if(p&&p.style.display==='block'&&!p.contains(e.target)&&e.target.id!=='tools-nav-btn'){
-    p.style.display='none';
-  }
-});
 
 function setTheme(t){document.documentElement.setAttribute('data-theme',t);document.body.dataset.theme=t;const b=document.getElementById('theme-btn');if(b)b.textContent=t==='light'?'🌙':'☀️';try{localStorage.setItem('cw_theme',t);}catch(e){}}
 (function(){let s=null;try{s=localStorage.getItem('cw_theme');}catch(e){}const p=s||(window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');if(p==='light')setTheme('light');})();

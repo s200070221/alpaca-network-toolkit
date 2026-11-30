@@ -439,15 +439,7 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
       <div id="vendor-badge" class="vendor-badge" style="display:none"></div>
       <button id="theme-btn" onclick="toggleTheme()" title="切換明/暗模式" style="background:none;border:1px solid var(--border);border-radius:6px;color:var(--text-dim);cursor:pointer;font-size:14px;padding:3px 8px;margin-left:8px;line-height:1">☀️</button>
       <button id="tools-nav-btn" onclick="toggleToolsNav(event)" title="切換工具" style="background:none;border:1px solid var(--border);border-radius:6px;color:var(--text-dim);cursor:pointer;font-size:14px;padding:3px 8px;margin-left:6px;line-height:1">🧭</button>
-      <div id="tools-nav-panel" style="display:none;position:fixed;top:44px;right:12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.3);z-index:2000;min-width:170px">
-        <span style="display:block;padding:6px 10px;border-radius:6px;color:var(--accent);font-size:12px;margin-bottom:2px;font-weight:600">✓ <span data-i18n="nav.tool_ca">設定去識別化</span></span>
-        <a href="network-analyzer.html" style="display:block;padding:6px 10px;border-radius:6px;color:var(--text);text-decoration:none;font-size:12px;margin-bottom:2px" data-i18n="nav.tool_network">總覽 / Hub</a>
-        <a href="switch-config-parser.html" style="display:block;padding:6px 10px;border-radius:6px;color:var(--text);text-decoration:none;font-size:12px;margin-bottom:2px" data-i18n="nav.tool_switch">交換器解析</a>
-        <a href="switch-config-generator.html" style="display:block;padding:6px 10px;border-radius:6px;color:var(--text);text-decoration:none;font-size:12px;margin-bottom:2px" data-i18n="nav.tool_gen">交換器產生器</a>
-        <a href="firewall-analyzer-fixed.html" style="display:block;padding:6px 10px;border-radius:6px;color:var(--text);text-decoration:none;font-size:12px;margin-bottom:2px" data-i18n="nav.tool_fw">防火牆分析</a>
-        <a href="log-analyzer.html" style="display:block;padding:6px 10px;border-radius:6px;color:var(--text);text-decoration:none;font-size:12px;margin-bottom:2px" data-i18n="nav.tool_log">日誌分析</a>
-      <a href="network-analyzer.html#glossary" style="display:block;padding:6px 10px;border-radius:6px;color:var(--text);text-decoration:none;font-size:12px;margin-bottom:2px;border-top:1px solid var(--border);margin-top:4px;padding-top:8px" data-i18n="nav.glossary">📖 術語小辭典</a>
-      </div>
+      <div id="tools-nav-panel" style="display:none"></div>
       <button class="topbar-btn" id="btn-reset" onclick="resetAll()" disabled><span data-i18n="btn.reset">重置</span></button>
       <details class="tb-menu" id="anon-export-menu"><summary class="topbar-btn" data-i18n="menu.export">⬇ 匯出 ▾</summary><div class="tb-menu-panel">
         <button type="button" id="btn-copy" onclick="copyToClipboard()" disabled><b><span data-i18n="btn.copy">複製</span></b><small data-i18n="menu.d_copy">把去識別化後的內容複製到剪貼簿</small></button>

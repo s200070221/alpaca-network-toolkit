@@ -424,7 +424,7 @@ b{font-weight:600}small{color:#64748b;font-size:11px}
   async function exportHTML(parsed, wifiData, opts) {
     const vendor = parsed.vendor;
     const info   = parsed.deviceInfo;
-    const now    = new Date().toLocaleString(_lang==='ja'?'ja-JP':_lang==='en'?'en-US':'zh-TW');
+    const now    = new Date().toLocaleString(tkLocale(_lang));
     // 設定檔內容（規則名稱/介面說明/物件備註等管理者可自由輸入的欄位）在組 HTML 報表時
     // 必須跳脫，否則含 < 等字元會破壞表格結構，畸形/惡意內容甚至可在報表於瀏覽器開啟時
     // 執行任意 JS。本函式後段的 WiFi 區塊（buildWifiSection）已有自己的 esc2()，但最早、

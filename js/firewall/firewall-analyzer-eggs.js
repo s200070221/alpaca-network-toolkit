@@ -235,13 +235,6 @@ console.log('%c FW Analyzer v4.0  ·  羊駝驅動的防火牆解析工具 🦙'
 console.log('%c 彩蛋提示 → 盾牌 ×5 | Konami Code ↑↑↓↓←→←→BA | tb-meta ×7 | 點羊駝','color:#64748b;font-family:monospace;font-size:10px');
 
 // 黑/白模式切換
-// ── 跨工具導覽（2026-08-24 新增）：見 switch_analyzer 同名函式註解
-document.addEventListener('click',function(e){
-  const p=document.getElementById('tools-nav-panel');
-  if(p&&p.style.display==='block'&&!p.contains(e.target)&&e.target.id!=='tools-nav-btn'){
-    p.style.display='none';
-  }
-});
 
 function setTheme(t){document.body.dataset.theme=t;const b=document.getElementById('theme-btn');if(b)b.textContent=t==='light'?'🌙':'☀️';localStorage.setItem('cw_theme',t);}
 (function(){const s=localStorage.getItem('cw_theme');const p=s||(window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');if(p==='light')setTheme('light');})();

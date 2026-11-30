@@ -9,13 +9,6 @@ let currentLang = loadLangPref();
 const LANG_BTN_LABEL = { zhTW:'繁中', en:'EN', ja:'日本語', tlh:"Qo'noS", pirate:'☠ Arr', leet:'1337', emoji:'🌈', uwu:'UwU', bureau:'公文', cat:'nyaa', bean:'🥕🫛🌽', alpaca:'🦙咩', yanse:'😮‍💨 算了', wuxia:'武林' };
 
 
-// ── 跨工具導覽（2026-08-24 新增）：見 switch_analyzer 同名函式註解
-document.addEventListener('click', function (e) {
-  const p = document.getElementById('tools-nav-panel');
-  if (p && p.style.display === 'block' && !p.contains(e.target) && e.target.id !== 'tools-nav-btn') {
-    p.style.display = 'none';
-  }
-});
 
 // 翻譯：共用 toolkit-common.js 的 tkTr()（彩蛋語言退回規則、leet／uwu／cat／bean 轉換）
 function tr(key) { return tkTr(LANG, currentLang, key); }

@@ -762,15 +762,6 @@ function displayStructuredDiff(result){
   resultDiv.innerHTML=html;
 }
 
-// ── 跨工具導覽（2026-08-24 新增）：6 工具互相之間、以及回到 hub 先前完全沒有連結，
-// 使用者只能靠瀏覽器上一頁。各工具各自複製一份自包含元件（比照本專案既有彩蛋/主題切換
-// 慣例，不硬拉共用 JS 檔），連結一律用相對檔名，與 index.html 的 TOOLS 陣列 href 逐字一致
-document.addEventListener('click',function(e){
-  const p=document.getElementById('tools-nav-panel');
-  if(p&&p.style.display==='block'&&!p.contains(e.target)&&e.target.id!=='tools-nav-btn'){
-    p.style.display='none';
-  }
-});
 
 // 黑/白模式切換
 function setTheme(t){document.body.dataset.theme=t;const b=document.getElementById('theme-btn');if(b)b.textContent=t==='light'?'🌙':'☀️';localStorage.setItem('cw_theme',t);}
