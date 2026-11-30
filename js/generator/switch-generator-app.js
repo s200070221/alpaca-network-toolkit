@@ -674,3 +674,14 @@ function showDemoBanner(){
   if(notice&&notice.parentNode)notice.parentNode.insertBefore(bar,notice.nextSibling);else document.body.prepend(bar);
 }
 
+// 表格右邊還有欄位時加 .tbl-more（右緣淡出，提示可橫向捲動），捲到底就拿掉（UX46）
+(function(){
+  function upd(t){ t.classList.toggle('tbl-more', t.scrollLeft + t.clientWidth < t.scrollWidth - 2); }
+  document.addEventListener('scroll', function(e){ if(e.target && e.target.matches && e.target.matches('table.tbl')) upd(e.target); }, true);
+  window.addEventListener('resize', function(){ document.querySelectorAll('table.tbl').forEach(upd); });
+  // 新增列、切換廠牌顯示／隱藏欄位都會改變寬度
+  document.querySelectorAll('table.tbl').forEach(function(t){
+    new MutationObserver(function(){ upd(t); }).observe(t, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'hidden'] });
+    upd(t);
+  });
+})();

@@ -347,7 +347,7 @@ function renderAudit(){
     detail: `<span style="color:var(--text-dim);font-size:11px">${esc(f.detail)}</span>`+renderEvidenceDetails(f,evidence[f.id])+renderFixDetails(f,parsed.vendor),
     standards: (f.standards||[]).map(s=>`<span style="display:inline-block;margin:1px 3px 1px 0;padding:1px 6px;border-radius:3px;font-size:10px;background:var(--surface2);color:var(--text-dim);border:1px solid var(--border)">${esc(s)}</span>`).join('')||'-',
     status: f.value>0?renderAuditMarkCell(f.id,marks[f.id]||{}):'-',
-    action: (f.value>0&&REMEDIABLE_FINDING_IDS.has(f.id))?`<button class="btn btn-ghost btn-sm" onclick="_sendToGenerator('${f.id}')">${esc(tr('audit.remediate_btn'))}</button>`:'-',
+    action: (f.value>0&&REMEDIABLE_FINDING_IDS.has(f.id))?`<button class="btn btn-ghost btn-sm" style="white-space:nowrap" onclick="_sendToGenerator('${f.id}')">${esc(tr('audit.remediate_btn'))}</button>`:'-',
   }));
   fmtRows.forEach(r=>{r.check_html=esc(r.check);r.value_html=r.value;r.risk_html=r.risk;r.detail_html=r.detail;r.standards_html=r.standards;r.action_html=r.action;r.status_html=r.status;});
   tableData=findings; tableKeys=['check','value','risk','detail','standards','action','status'];

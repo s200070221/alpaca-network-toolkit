@@ -1331,7 +1331,8 @@
     return p ? p.member : null;
   }
   function render() {
-    $('td-canvas').innerHTML = D.devices.length ? canvasSvg(D, sel, T, viewOpts()) : `<div class="hint">${esc(tr('td.empty_canvas'))}</div>`;
+    $('td-canvas').innerHTML = D.devices.length ? canvasSvg(D, sel, T, viewOpts())
+      : `<div class="hint">${esc(tr('td.empty_canvas'))}</div><div class="row" style="margin-top:6px"><button class="btn" type="button" data-td-empty="add">${esc(tr('td.empty_add'))}</button><button class="btn" type="button" data-td-empty="demo">${esc(tr('td.demo'))}</button></div>`;
     fillEnd('a'); fillEnd('b');
     fillCfgForm('l');
     if (editing && !D.links[editing.i]) editing = null;
@@ -1551,6 +1552,13 @@
       render();
     });
     $('td-l2p-clear').addEventListener('click', () => { l2Res = null; render(); });
+    // 空白畫布的兩顆按鈕（UX46）：前往新增設備（捲到表單並聚焦名稱欄）、載入範例設計
+    $('td-canvas').addEventListener('click', e => {
+      const b = e.target.closest && e.target.closest('[data-td-empty]');
+      if (!b) return;
+      if (b.dataset.tdEmpty === 'demo') $('td-demo').click();
+      else { $('td-host').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('td-host').focus({ preventScroll: true }); }
+    });
     $('td-lang-sel').addEventListener('change', e => { lang = e.target.value; saveLang(lang); fillStatic(); refreshAddMembers(); if (devEdit) refreshEditMembers(); render(); });
     $('td-vendor').addEventListener('change', () => { fillModels(); fillCustom(); refreshAddMembers(); });
     // 存檔／刪除自訂型號後：重填型號選單（剛存的直接選取），已放在畫布上的設備重畫

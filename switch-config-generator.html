@@ -99,6 +99,9 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,'-apple-system
 input[type=text],input:not([type]),select{background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:5px 8px;font-size:12px;font-family:inherit}
 table{width:100%;border-collapse:collapse;font-size:12px}
 table.tbl{display:block;overflow-x:auto;white-space:nowrap}
+/* UX46：欄位多的表格右邊還有欄位時，右緣內容淡出提示可橫捲；捲到底就不淡出（class 由 -app.js 依捲動位置切換） */
+table.tbl.tbl-more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
+#iface-table .i-mode{min-width:96px}
 th{text-align:left;color:var(--text-mid);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--border);font-size:11px}
 td{padding:5px 6px;border-bottom:1px solid var(--border)}
 td input,td select{width:100%;min-width:70px}
