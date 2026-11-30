@@ -27,6 +27,11 @@ function tkTr(L, lang, key) {
   if (fb && L[fb] && L[fb][key]) return L[fb][key];
   return (lang === 'en' ? zh[key] : en[key]) || zh[key] || en[key] || key;
 }
+// 日期時間格式依介面語言（UX44）：ja→ja-JP；en 與退回英文的彩蛋語言（tlh／pirate／emoji／bean／leet／uwu）→en-US；其餘中文系→zh-TW
+function tkLocale(lang) {
+  if (lang === 'ja') return 'ja-JP';
+  return lang === 'en' || TK_LANG_FALLBACK[lang] === 'en' || lang === 'bean' || lang === 'leet' || lang === 'uwu' ? 'en-US' : 'zh-TW';
+}
 
 // ── 彩蛋語言延後載入（RV17-A）──────────────────────────────────────────
 // 各工具 i18n 核心檔只含 zhTW／en／ja，結尾以 tkRegisterEggs() 登記彩蛋檔路徑與重繪函式；

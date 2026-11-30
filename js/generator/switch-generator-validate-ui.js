@@ -612,7 +612,10 @@ function assembleConfigFor(model){
 function generate(fromImport=false,quiet=false){
   // 驗證表單
   const validation=validateForm();
-  if(!quiet||!validation.valid)showValidationResults(validation,fromImport);
+  // UX44：沒有錯誤也沒有提示時不跳「全部通過」浮窗（會蓋住表單與結果），收掉上一次的；匯入結果照常顯示
+  const clean=validation.valid&&!validation.warnings.length&&!fromImport;
+  if(!validation.valid||(!quiet&&!clean))showValidationResults(validation,fromImport);
+  else if(clean){const old=document.querySelector('.validation-panel');if(old)old.remove();}
   if(!validation.valid){_unfoldInvalid();return;}
 
   // withSviInterfaces()：13 家廠牌把 VLAN 的 L3 IP 建模成獨立 SVI 介面，這裡才依 vlans[].ip

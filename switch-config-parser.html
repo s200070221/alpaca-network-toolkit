@@ -130,14 +130,6 @@ body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans TC',syste
 #topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:9px 20px;display:flex;align-items:center;gap:10px;flex-shrink:0}
 .tb-title{font-size:13px;font-weight:700;color:var(--text)}
 .tb-meta{font-size:11px;color:var(--text-dim);font-family:'JetBrains Mono',monospace;margin-left:4px}
-.tb-menu{position:relative}
-.tb-menu>summary{list-style:none;cursor:pointer;user-select:none}
-.tb-menu>summary::-webkit-details-marker{display:none}
-.tb-menu-panel{position:fixed;z-index:2100;min-width:240px;max-width:min(340px,calc(100vw - 16px));background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:4px}
-.tb-menu-panel button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:7px 10px;cursor:pointer;color:var(--text)}
-.tb-menu-panel button:hover,.tb-menu-panel button:focus-visible{background:var(--surface2)}
-.tb-menu-panel b{display:block;font-size:12px;font-weight:600}
-.tb-menu-panel small{display:block;font-size:11px;color:var(--text-dim);margin-top:2px}
 .tb-right{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 /* 頂部列跑版修正（2026-09-30）：原本只在手機寬度（≤540px）換行，桌機寬度不足時（彩蛋語言圖示全開、
    廠牌標籤、瀏覽器縮放 125%）各元素被壓縮，按鈕文字變成直排；改為所有寬度皆可換行，按鈕、標題與
@@ -393,7 +385,7 @@ body[data-theme="light"] .p-purple{background:rgba(167,139,250,.2);color:#6d28d9
 .sw-member{background:rgba(100,116,139,.1);color:#94a3b8;border:1px solid rgba(100,116,139,.2)}
 
 /* ── Overview section cards ── */
-.ov-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;padding:16px 18px;overflow-y:auto;flex:1}
+.ov-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;padding:16px 18px;overflow-y:auto;flex:1 0 auto}
 .ov-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
 .ov-card-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--text-dim);margin-bottom:8px;padding-bottom:5px;border-bottom:1px solid var(--border);font-family:'JetBrains Mono',monospace;display:flex;align-items:center;gap:6px}
 .ov-row{display:flex;justify-content:space-between;align-items:flex-start;padding:4px 0;border-bottom:1px solid rgba(30,58,95,.2);font-size:12px}

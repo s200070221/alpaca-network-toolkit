@@ -413,7 +413,7 @@ function buildDocData(){
     device:{
       hostname:model.sysname||'Unknown',
       vendor:model.vendor||'N/A',
-      generatedTime:new Date().toLocaleString('zh-TW'),
+      generatedTime:new Date().toLocaleString(tkLocale(_lang)),
       disclaimer:tr('doc.disclaimerText')
     },
     sections:[]

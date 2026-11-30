@@ -32,6 +32,17 @@
 #lang-wuxia{border-color:#7f1d1d;color:#fca5a5}
 #lang-wuxia:hover,#lang-wuxia.active{border-color:#fca5a5;color:#fecaca;box-shadow:0 0 8px rgba(252,165,165,.4)}
 
+/* 頂端選單 details.tb-menu（UX19；防火牆、交換器分析、去識別化，行為在 toolkit-common.js tkTbMenu()） */
+.tb-menu{position:relative}
+.tb-menu>summary{list-style:none;cursor:pointer;user-select:none}
+.tb-menu>summary::-webkit-details-marker{display:none}
+.tb-menu-panel{position:fixed;z-index:2100;min-width:240px;max-width:min(340px,calc(100vw - 16px));background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:4px}
+.tb-menu-panel button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:7px 10px;cursor:pointer;color:var(--text)}
+.tb-menu-panel button:hover,.tb-menu-panel button:focus-visible{background:var(--surface2)}
+.tb-menu-panel b{display:block;font-size:12px;font-weight:600}
+.tb-menu-panel small{display:block;font-size:11px;color:var(--text-dim);margin-top:2px}
+.tb-menu-panel button:disabled{opacity:.45;cursor:not-allowed}
+
 /* 彩蛋提示動畫 */
 @keyframes qapla-in{from{opacity:0;top:0}to{opacity:1;top:24px}}
 @keyframes qapla-out{to{opacity:0;top:0}}
@@ -43,4 +54,13 @@
   #gl-search{min-height:32px}
   .fwq-btn{min-width:32px;text-align:center}
   #issues-card select,#ls-panel button{min-height:32px}
+  /* UX44：右下角羊駝縮小，少蓋住內容（口袋按鈕與頭盔依實際位置定位，會跟著）；各頁羊駝 hover 有 transform，改用 zoom 避免衝突 */
+  #mini-alpaca,#alpaca-corner,#alpaca-buddy-mascot{zoom:.7}
+  /* UX44：防火牆／交換器分析頂端（#tb-title／#tb-meta／#tb-actions 只有這兩頁有）在手機寬度壓成兩列：
+     語言、標題、主題、工具切換一列，動作按鈕一列可橫向捲動；韌體與時間、廠牌標籤在結果頁與摘要已有，這裡不顯示 */
+  #topbar:has(#tb-actions){flex-wrap:wrap;row-gap:4px;column-gap:6px;padding:6px 10px}
+  #topbar #tb-meta,#topbar:has(#tb-actions) #tb-vendor{display:none}
+  #topbar #tb-title{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #topbar #tb-actions{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;margin-left:0}
+  #topbar #tb-actions>*{flex:none}
 }

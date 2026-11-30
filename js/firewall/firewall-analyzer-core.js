@@ -911,7 +911,13 @@ function setLang(code) {
   });
   document.querySelectorAll('[data-i18n-title]').forEach(function(el) { el.title = tr(el.dataset.i18nTitle); });
   document.querySelectorAll('.lang-btn').forEach(function(b) { b.classList.toggle('active', b.dataset.lang === code); });
+  fwRenderTbMeta();
   _onLangChange();
+}
+// 頂端韌體版本與分析時間（UX44）：時間依介面語言格式化，切換語言時重繪；資料存在元素的 data-* 上
+function fwRenderTbMeta() {
+  var m = document.getElementById('tb-meta');
+  if (m && m.dataset.ts) m.textContent = m.dataset.fw + ' · ' + new Date(+m.dataset.ts).toLocaleString(tkLocale(_lang));
 }
 function _onLangChange() {
   // 若有分析結果，重繪目前 section

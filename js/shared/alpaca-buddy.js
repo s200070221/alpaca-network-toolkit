@@ -47,7 +47,7 @@
     return 'zhTW';
   };
   const pocket = [];
-  let lastAct = 0, unread = 0, duty = null, dutyShownKey = '', hideTimer = null, ready = false, pendingBubble = null;
+  let lastAct = 0, unread = 0, duty = null, hideTimer = null, ready = false, pendingBubble = null;
   const hasDoc = typeof document !== 'undefined';
   const loud = () => { try { return localStorage.getItem('_netAnalyzer_eggLoud') === '1'; } catch (e) { return false; } };
   const setLoud = v => { try { if (v) localStorage.setItem('_netAnalyzer_eggLoud', '1'); else localStorage.removeItem('_netAnalyzer_eggLoud'); } catch (e) { /* 無法儲存時只影響這次 */ } };
@@ -78,9 +78,6 @@
     const r = mascot().getBoundingClientRect();
     return { right: Math.max(8, window.innerWidth - r.right), bottom: Math.max(8, window.innerHeight - r.top + 8), left: r.left, top: r.top, w: r.width };
   }
-  // 手機寬度（UX21）：值勤不主動跳泡泡（會蓋住結論卡的按鈕），改在口袋按鈕顯示 ⛑️ 件數，點開面板看「先看哪一項」與前往
-  const NARROW_MAX = 720;
-  const narrow = () => window.innerWidth <= NARROW_MAX;
   function pocketBtn() {
     let b = $('alpaca-pocket-btn');
     if (!b) {
@@ -91,7 +88,7 @@
     }
     const a = anchor();
     css(b, { right: (window.innerWidth - a.left + 4) + 'px', top: (a.top + 2) + 'px' });
-    const dutyMark = duty && narrow() ? '⛑️' + duty.n + ' ' : '';
+    const dutyMark = duty ? '⛑️' + duty.n + ' ' : '';
     b.textContent = dutyMark + '🎒' + (unread ? ' ' + unread : '');
     b.title = dutyMark ? dutyText(duty.n, duty.top, curLang()) : t('open', curLang());
     b.setAttribute('aria-label', b.title);
@@ -220,14 +217,12 @@
     if (!ready) { pendingBubble = [String(msg), Math.max(dur || 0, 4000)]; return; }
     bubble(String(msg), Math.max(dur || 0, 4000));
   }
-  // 值勤模式：info＝{n, top, go}；null 解除。同一組 n＋top 只主動跳一次泡泡
+  // 值勤模式：info＝{n, top, go}；null 解除。不主動跳泡泡（UX44：會蓋住結果），
+  // 羊駝戴頭盔、口袋按鈕顯示 ⛑️ 件數，點開面板看「先看哪一項」與前往
   function setDuty(info) {
     duty = info && info.n > 0 ? { n: info.n, top: info.top || '', go: info.go || null } : null;
     if (!hasDoc || !ready) return;  // 載入完成前只記狀態，start() 再補畫
     helmet(); pocketBtn();
-    const key = duty ? duty.n + '|' + duty.top : '';
-    if (duty && key !== dutyShownKey) { dutyShownKey = key; if (!narrow()) bubble(dutyText(duty.n, duty.top, curLang()), 9000, duty.go); }
-    if (!duty) dutyShownKey = '';
     if ($('alpaca-panel') && $('alpaca-panel').style.display !== 'none') renderPanel();
   }
   // 切換語言或視窗大小改變時重畫位置與文字
@@ -264,8 +259,8 @@
     else window.addEventListener('load', () => setTimeout(start, 300));
     window.addEventListener('resize', refresh);
   }
-  const api = { say, setDuty, refresh, togglePanel, pocket: () => pocket.map(x => x.text), classify, dutyText, TEXT, LANGS, POCKET_MAX, ACTIVE_MS, NARROW_MAX,
-    _reset() { pendingBubble = null; pocket.length = 0; unread = 0; duty = null; dutyShownKey = ''; lastAct = 0; } };
+  const api = { say, setDuty, refresh, togglePanel, pocket: () => pocket.map(x => x.text), classify, dutyText, TEXT, LANGS, POCKET_MAX, ACTIVE_MS,
+    _reset() { pendingBubble = null; pocket.length = 0; unread = 0; duty = null; lastAct = 0; } };
   if (typeof window !== 'undefined') window.AlpacaBuddy = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

@@ -261,7 +261,8 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
      導覽列改為橫向圖示列 */
   #app{flex-direction:column}
   /* 側欄最多佔 26% 畫面高，第一屏就看得到拖放區（第二十九輪 NU2），選項仍可在側欄內捲動 */
-  #sidebar{width:100%;max-height:26vh;overflow-y:auto;border-right:none;border-bottom:1px solid var(--border)}
+  /* UX44：側欄（導覽與選項）排在主要內容之後，先看到頂端與結果 */
+  #sidebar{width:100%;max-height:26vh;overflow-y:auto;border-right:none;border-top:1px solid var(--border);order:2}
   .sidebar-logo{display:none}
   .nav-group-label{display:none}
   .sidebar-nav{flex:0 0 auto;overflow:visible;padding:6px 8px}
@@ -291,6 +292,13 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
   .lang-btn{padding:4px 8px;font-size:10px}
 }
 .global-tip{position:fixed;display:none;z-index:99999;pointer-events:none;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px 11px;font-size:11px;line-height:1.6;max-width:260px;white-space:pre-wrap;word-break:break-word;box-shadow:0 4px 14px rgba(0,0,0,.45);font-weight:400;font-family:inherit;text-transform:none;letter-spacing:0}
+/* UX44：送到其他工具選單（沿用原本綠色強調），面板內是選工具的下拉與送出按鈕 */
+.tb-menu[hidden]{display:none}
+.send-sum{background:color-mix(in srgb,var(--green) 25%,var(--bg2));border-color:var(--green);color:var(--green)}
+.send-panel{padding:8px}
+.send-panel small{display:block;font-size:11px;color:var(--text-dim);margin-bottom:6px}
+.send-panel select{width:100%;margin-bottom:6px}
+.tb-menu-panel #btn-send-to-tool{text-align:center;border:1px solid var(--green);color:var(--green)}
 #anon-summary{display:none;flex-wrap:wrap;gap:8px;padding:10px 14px;margin-bottom:10px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-size:12px;color:var(--text-dim)}
 #anon-summary .sum-item{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;background:rgba(0,212,255,.08);color:var(--accent);font-weight:600}
 #anon-summary .sum-label{color:var(--text-dim);font-weight:400}
@@ -441,16 +449,21 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
       <a href="network-analyzer.html#glossary" style="display:block;padding:6px 10px;border-radius:6px;color:var(--text);text-decoration:none;font-size:12px;margin-bottom:2px;border-top:1px solid var(--border);margin-top:4px;padding-top:8px" data-i18n="nav.glossary">📖 術語小辭典</a>
       </div>
       <button class="topbar-btn" id="btn-reset" onclick="resetAll()" disabled><span data-i18n="btn.reset">重置</span></button>
-      <button class="topbar-btn" id="btn-copy" onclick="copyToClipboard()" disabled><span data-i18n="btn.copy">複製</span></button>
-      <button class="topbar-btn" id="btn-export-map" onclick="exportMapping()" disabled data-tip-key="tip.export_map"><span data-i18n="btn.export_map">匯出對照表</span></button>
-      <button class="topbar-btn" id="btn-export-encrypted" onclick="showEncryptModal()" disabled data-i18n-title="btn.encrypt_title" title="下載加密還原包（.acmap），日後可用密碼還原 IP / 主機名稱">🔐 <span data-i18n="btn.encrypt">加密還原包</span></button>
+      <details class="tb-menu" id="anon-export-menu"><summary class="topbar-btn" data-i18n="menu.export">⬇ 匯出 ▾</summary><div class="tb-menu-panel">
+        <button type="button" id="btn-copy" onclick="copyToClipboard()" disabled><b><span data-i18n="btn.copy">複製</span></b><small data-i18n="menu.d_copy">把去識別化後的內容複製到剪貼簿</small></button>
+        <button type="button" id="btn-export-map" onclick="exportMapping()" disabled data-tip-key="tip.export_map"><b><span data-i18n="btn.export_map">匯出對照表</span></b><small data-i18n="menu.d_map">原值與假值的對照，含原始資料，請另外保管</small></button>
+        <button type="button" id="btn-export-encrypted" onclick="showEncryptModal()" disabled data-i18n-title="btn.encrypt_title" title="下載加密還原包（.acmap），日後可用密碼還原 IP / 主機名稱"><b>🔐 <span data-i18n="btn.encrypt">加密還原包</span></b><small data-i18n="menu.d_enc">以密碼加密，日後可還原 IP 與主機名稱</small></button>
+      </div></details>
       <button class="topbar-btn primary" id="btn-download" onclick="downloadAnonymized()" disabled><span data-i18n="btn.download">下載檔案</span></button>
-      <select id="send-to-tool-select" style="display:none" onchange="this.dataset.touched='1'">
-        <option value="0" data-i18n="nav.tool_fw">防火牆分析</option>
-        <option value="1" data-i18n="nav.tool_switch">交換器解析</option>
-        <option value="2" data-i18n="nav.tool_gen">交換器產生器</option>
-      </select>
-      <button class="topbar-btn" id="btn-send-to-tool" onclick="_sendToAnalysisTool()" style="display:none;background:color-mix(in srgb,var(--green) 25%,var(--bg2));border-color:var(--green);color:var(--green)">🔀 <span data-i18n="btn.send_to_tool">送往分析工具</span></button>
+      <details class="tb-menu" id="send-menu" hidden><summary class="topbar-btn send-sum" data-i18n="menu.send">➜ 送到其他工具 ▾</summary><div class="tb-menu-panel send-panel">
+        <small data-i18n="menu.d_send">選擇工具後送出去識別化後的內容</small>
+        <select id="send-to-tool-select" onchange="this.dataset.touched='1'">
+          <option value="0" data-i18n="nav.tool_fw">防火牆分析</option>
+          <option value="1" data-i18n="nav.tool_switch">交換器解析</option>
+          <option value="2" data-i18n="nav.tool_gen">交換器產生器</option>
+        </select>
+        <button type="button" class="topbar-btn" id="btn-send-to-tool" onclick="_sendToAnalysisTool()">🔀 <span data-i18n="btn.send_to_tool">送往分析工具</span></button>
+      </div></details>
     </header>
     <div id="content">
       <div id="map-remind" class="handoff-bar" role="status" hidden></div>

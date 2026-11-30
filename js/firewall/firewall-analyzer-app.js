@@ -930,7 +930,7 @@ function onParsed(){
     _fwHit.text=''; _fwHit.res=null; _fwHit.hc=null;
     const d=PARSED, info=d.deviceInfo;
     $('tb-title').textContent=`${info.vendor} — ${info.hostname}`;
-    $('tb-meta').textContent=`${info.firmware} · ${new Date().toLocaleString('zh-TW')}`;
+    $('tb-meta').dataset.fw=info.firmware; $('tb-meta').dataset.ts=String(Date.now()); fwRenderTbMeta();
     $('tb-actions').style.display='flex';
     $('nav-data-group').style.display='block';
     $('nav-tools-group').style.display='block';
@@ -3920,7 +3920,7 @@ function onParsed(){
     // 完全無效果（檔案/chip 殘留），一併補上並加入新增的 Zyxel（z）／EdgeRouter（r）／OpenWrt（u）
     ['f','s','c','p','j','x','w','m','a','t','z','r','u','g','v','n','k','h','e','b','o','l'].forEach(v=>{ST[v]=null;ST.raw[v]='';const inp=$(inpMap[v]);if(inp)inp.value='';$(chipMap[v]).style.display='none';});
     $('nav-data-group').style.display='none';$('nav-tools-group').style.display='none';
-    $('tb-actions').style.display='none';$('tb-title').textContent=tr('title');$('tb-meta').textContent='';
+    $('tb-actions').style.display='none';$('tb-title').textContent=tr('title');$('tb-meta').textContent='';delete $('tb-meta').dataset.ts;
     ACTIVE_VDOM='__all__'; const bar=$('vdom-bar'); if(bar)bar.style.display='none';
     updBtn();showView('upload');
   }

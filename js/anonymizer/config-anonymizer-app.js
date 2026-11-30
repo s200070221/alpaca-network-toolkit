@@ -703,11 +703,11 @@ function runAnonymize() {
 
   // Phase 4 第 18 項：原本僅在 hub「去識別化後分析」流程才顯示，改為匿名化完成就一律顯示
   // 送往工具的按鈕＋選單，讓使用者可主動選擇轉送目標（不限於 hub 流程帶入的那一個）
-  var _chainBtn = document.getElementById('btn-send-to-tool');
   var _chainSel = document.getElementById('send-to-tool-select');
-  if (_chainBtn) _chainBtn.style.display = '';
+  // UX44：送出按鈕與目標下拉收在頂端「送到其他工具」選單內，匿名化完成才顯示選單
+  var _sendMenu = document.getElementById('send-menu');
+  if (_sendMenu) _sendMenu.hidden = false;
   if (_chainSel) {
-    _chainSel.style.display = '';
     if (_anonChainTarget) {
       var _idx = TOOL_HREFS.indexOf(_anonChainTarget.href);
       if (_idx >= 0) _chainSel.value = String(_idx);
@@ -1817,3 +1817,4 @@ function setTheme(t){document.body.dataset.theme=t;const b=document.getElementBy
   });
   if (btn) { btn.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter'); btn.title = (btn.title ? btn.title + ' ' : '') + '(Ctrl/⌘+Enter)'; }
 })();
+tkTbMenu();   // 頂端「匯出」「送到其他工具」選單（共用 toolkit-common.js，UX44）
