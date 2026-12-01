@@ -799,9 +799,8 @@
   window.fillVendorCounts = fillVendorCounts;
   // 頁面自己的 setLang 會再呼叫一次；這裡先依共用語言偏好畫出來
   document.addEventListener('DOMContentLoaded', () => {
-    let lang = '';
-    try { lang = localStorage.getItem('cw_lang') || ''; } catch (e) {}
-    renderToolkitVersion(lang || 'zhTW');
+    // 與各頁相同的語言判斷（toolkit-common loadLangPref：已存偏好，否則依瀏覽器語言）
+    renderToolkitVersion(typeof loadLangPref === 'function' ? loadLangPref() : 'zhTW');
   });
   // 離線使用（第三十三輪 XN2）：只在 https 且非本機開發主機時註冊 sw.js（GitHub Pages 或自架 https 站）；
   // file:// 與 localhost 不註冊，避免開發時讀到快取的舊模組。sw.js 不存在（工具各自的 result／dist 單檔）時註冊失敗、忽略

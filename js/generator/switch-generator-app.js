@@ -569,8 +569,13 @@ function discardDraft(){try{localStorage.removeItem(DRAFT_KEY);}catch(e){}_close
     return out;
   }
   function go(id){var c=document.getElementById(id);if(c)c.scrollIntoView({behavior:'smooth',block:'start'});}
+  var lastKey='';
   function build(){
     var list=visibleCards();
+    // 跳轉選單 #sec-nav-sel 在被監看的 .wrap 內，重建會再觸發自己；內容（卡片與語言）沒變就只更新位置，避免每 150ms 重建一次的循環
+    var key=tr('gen.secnav_title')+'|'+list.map(function(x){return x.id+'='+x.title;}).join('|');
+    if(key===lastKey){place();return;}
+    lastKey=key;
     nav.textContent='';
     var h=document.createElement('div');h.className='sn-title';h.textContent=tr('gen.secnav_title');nav.appendChild(h);
     list.forEach(function(x){var a=document.createElement('a');a.href='#'+x.id;a.dataset.sec=x.id;a.textContent=x.title;a.title=x.title;nav.appendChild(a);});

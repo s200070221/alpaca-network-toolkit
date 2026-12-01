@@ -622,7 +622,7 @@ function renderPorts(){
     // 無堆疊成員資訊的廠牌（ProCurve 等）原本顯示 Mundefined（2026-10-01）
     member_html:i.member!=null?`<span class="pill p-stack">M${esc(i.member)}</span>`:'<span style="color:var(--text-muted)">—</span>',
     type_html:`<span class="pill p-${i.type==='svi'?'svi':i.type==='stack'?'stack':'info'}">${i.type==='stack'?tr('port.type_stack'):i.type}</span>`,
-    mode_html:i.type==='stack'?`<span class="pill p-stack">${tr('port.type_stack')}</span>`:i.mode?`<span class="pill p-${i.mode==='trunk'?'trunk':i.mode==='hybrid'?'hybrid':'access'}">${i.mode}</span>`:`<span class="pill p-${i.type==='svi'?'svi':'gray'}">${i.type}</span>`,
+    mode_html:i.type==='stack'?`<span class="pill p-stack">${tr('port.type_stack')}</span>`:i.mode?`<span class="pill p-${i.mode==='trunk'?'trunk':i.mode==='hybrid'?'hybrid':'access'}">${i.mode}</span>`:i.type==='physical'?`<span class="pill p-gray" title="${esc(tr('port.mode_none_tip'))}">${esc(tr('port.mode_none'))}</span>`:`<span class="pill p-${i.type==='svi'?'svi':'gray'}">${i.type}</span>`,
     vlans_html:i.vlans?`<span class="pill p-vlan">${esc(i.vlans.substring(0,26)+(i.vlans.length>26?'…':''))}</span>`:'<span style="color:var(--text-muted)">—</span>',
     hybrid_html:i.mode==='hybrid'?hybridCell(i):'—',
     ip_html:i.ip?`<span class="mono" style="font-size:11px">${esc(i.ip)}</span>`:'—',

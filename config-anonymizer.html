@@ -77,6 +77,8 @@ body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans TC',syste
 .opts-subtitle{font-size:9px;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);margin-bottom:6px;font-weight:600}
 #desc-warn button{margin-left:4px;padding:3px 10px;background:none;border:1px solid var(--accent);border-radius:5px;color:var(--accent);font:inherit;font-size:12px;cursor:pointer}
 #desc-warn button:hover{background:var(--accent);color:var(--bg)}
+.txt{padding:5px 9px;border:1px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--text);font:inherit;font-size:12px}
+.txt:focus{outline:none;border-color:var(--accent)}
 .opts-add-btn{width:100%;padding:5px 0;background:none;border:1px dashed var(--border2);border-radius:5px;color:var(--text-dim);font-size:11px;cursor:pointer;margin-top:4px}
 .opts-add-btn:hover{border-color:var(--accent);color:var(--accent)}
 .rule-row{display:flex;flex-direction:column;gap:3px;padding:6px 0;border-bottom:1px solid var(--border)}
@@ -416,7 +418,7 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
         <button class="opts-add-btn" onclick="document.getElementById('mapping-import-input').click()" data-tip-key="tip.import_mapping" data-i18n="btn.import_map">📥 匯入既有對照表</button>
         <input type="file" id="mapping-import-input" accept=".json" style="display:none" onchange="onMappingImportSelect(event)">
         <span id="mapping-import-status" class="file-name" style="display:none;font-size:10px"></span>
-        <span class="opts-subtitle" style="font-weight:400;font-size:10px;opacity:.75" data-i18n="hint.crossToolMapping">若這份設定檔與《日誌分析》工具去識別化的是同一批設備，建議匯出/匯入對照表以保持假值一致</span>
+        <span class="opts-subtitle" style="font-weight:400;font-size:10px;opacity:.75;text-transform:none;letter-spacing:0;line-height:1.4" data-i18n="hint.crossToolMapping">若這份設定檔與《日誌分析》工具去識別化的是同一批設備，建議匯出/匯入對照表以保持假值一致</span>
       </div>
       <hr class="opts-divider">
       <h4 class="opts-subtitle" data-i18n="opt.custom_rules_title">自訂替換規則</h4>
