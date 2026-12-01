@@ -30,6 +30,8 @@ function _isLogJsonObj(o) {
   // Azure Activity Log、GCP Cloud Audit Logs（第二十輪 FE，與 log_analyzer cloudAuthInfo() 一致）
   if ((typeof o.operationName === 'string' && typeof o.resourceId === 'string' && o.time && 'resultType' in o) ||
       (o.protoPayload && /google\.cloud\.audit\.AuditLog$/.test(String(o.protoPayload['@type'] || '')) && o.timestamp)) return true;
+  // Entra ID 稽核 log（UX49，與 log_analyzer XN80 判斷一致：category AuditLogs＋properties.activityDisplayName）
+  if (o.category === 'AuditLogs' && o.properties && typeof o.properties.activityDisplayName === 'string') return true;
   // Duo 驗證 log（第二十三輪 IF）：Admin API 回應或逐筆項目
   if ((o.response && Array.isArray(o.response.authlogs)) || (typeof o.txid === 'string' && typeof o.result === 'string' && typeof o.event_type === 'string')) return true;
   // Kubernetes 稽核 log（第二十三輪 ID）：單筆 Event 或 EventList
@@ -71,6 +73,8 @@ const LOG_HEAD_SIGS = [
   // 事件檢視器 CSV 與 PowerShell Export-Csv 的 Windows 事件
   [/^[A-Z][a-z]{2} [A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2} \d{4}\s*\n[ \t]+[A-Za-z][\w-]* = /m, 'radacct'],
   [/^\[\d{2}\/\w{3}\/\d{4}:\d{2}:\d{2}:\d{2}(?:\.\d+)?\s*[+-]\d{4}\] conn=\d+ |^[0-9a-f]{8}\.[0-9a-f]{8} (?:0x[0-9a-f]+ )?conn=\d+ /m, 'ldap'],
+  // 389 DS errors log（[時間] - 等級 - 子系統 -）與 OpenLDAP 2.6 服務訊息（十六進位時間＋執行緒 ID，無 conn=），與 log_analyzer DS389_ERR_RE／isOpenLdap26SvcLine() 對應（UX49）
+  [/^\[\d{2}\/\w{3}\/\d{4}:\d{2}:\d{2}:\d{2}(?:\.\d+)?\s*[+-]\d{4}\] - (?:EMERG|ALERT|CRIT|ERR|WARN|NOTICE|INFO|DEBUG) - |^[0-9a-f]{8}\.[0-9a-f]{8} 0x[0-9a-f]+ (?:slapd |mdb_|backend_|bdb_|daemon: )/m, 'ldap'],
   [/^(?:Level|Keywords|層級|關鍵字),(?:Date and Time|日期和時間),(?:Source|來源),(?:Event ID|事件識別碼),/m, 'winevent'],
   [/^"?(?:Message|Id)"?,(?=[^\n]*"?ProviderName"?)(?=[^\n]*"?TimeCreated"?)/m, 'winevent'],
   [/^(?:<\d{1,3}>)?(?:\d+:\s+)?(?:[*.]?(?:(?:[A-Z][a-z]{2}\s+\d{1,2}(?:\s+\d{4})?\s+)?\d{1,2}:\d{2}:\d{2}(?:\.\d+)?(?:\s+[A-Za-z]{2,5})?|\d+[ywdh]\d+[ywdhm](?:\d+[dhm])?)\s*:\s*)?%[A-Z][A-Z0-9_]*-\d-[A-Z0-9_]+:/m, 'ciscoios'],
@@ -316,7 +320,8 @@ function detectTool(text) {
     return {idx:1, vendor: h3c && !hpe ? 'h3c' : hpe && !h3c ? 'hpe' : null};
   }
   // MikroTik RouterOS 純交換器訊號（VLAN filtering／橋接，無 /ip firewall 規則時走到這裡）
-  if (/\/interface bridge/i.test(t))                                        return {idx:1, vendor:null};
+  // CRS1xx/2xx 交換晶片 VLAN（/interface ethernet switch …，RouterOS 6.x，UX49）同屬交換器設定
+  if (/\/interface bridge|^\/interface ethernet switch\b/im.test(t))        return {idx:1, vendor:null};
   // RouterOS 匯出但沒有 /ip firewall、也沒有橋接（純路由器，如 CHR）：交給防火牆分析器的 MikroTik（第十三輪 NA）
   if (/^\/(?:interface ethernet|ip address|system identity)\s*$/m.test(t) && (/\[\s*find\s+default-name=/.test(t) || /^#.*\bRouterOS\b/m.test(t) || /^#\s+(?:software id|version):/m.test(t))) return {idx:0, vendor:'m'};
   // 2026-08-20 稽核修復：Dell OS10／Netgear M4300／EdgeSwitch／Extreme／Alcatel／Brocade
@@ -479,7 +484,7 @@ function _detectToolReasons(text) {
     { reason: '命中 HP/Aruba ProCurve 註解表頭、`trunk ... TrkN` 語法，或帶引號 hostname＋VLAN 內以埠號開頭的 untagged／tagged', test: () => /^;\s*(?:HP\s|Aruba\s|J\d{4}[A-Z])/m.test(t) || /^oobm$/m.test(t) || /^trunk\s+\S+\s+[Tt]rk\d+/m.test(t) || (/^hostname\s+"[^"\n]*"\s*$/m.test(t) && /^\s+(?:un)?tagged\s+[A-Z]?\d/m.test(t)) },
     { reason: '命中 `feature vpc/lacp` 或 `vlan database`', test: () => /feature\s+(vpc|lacp)|vlan database/i.test(t) },
     { reason: '命中 Comware（H3C／HPE）`sysname` 或 `irf domain`；含 H3C／HPE 廠牌字樣時分開標示', test: () => /sysname\s+\w|irf domain/i.test(t) },
-    { reason: '命中 MikroTik RouterOS 橋接區塊 `/interface bridge`（無防火牆規則，判定為純交換器）', test: () => /\/interface bridge/i.test(t) },
+    { reason: '命中 MikroTik RouterOS 橋接區塊 `/interface bridge` 或交換晶片 `/interface ethernet switch`（無防火牆規則，判定為純交換器）', test: () => /\/interface bridge|^\/interface ethernet switch\b/im.test(t) },
     { reason: '命中 MikroTik RouterOS 匯出（`/interface ethernet` 等區塊＋`[ find default-name=`），沒有防火牆也沒有橋接 → 防火牆分析器的 MikroTik', test: () => /^\/(?:interface ethernet|ip address|system identity)\s*$/m.test(t) && (/\[\s*find\s+default-name=/.test(t) || /^#.*\bRouterOS\b/m.test(t) || /^#\s+(?:software id|version):/m.test(t)) },
     { reason: '命中 Dell OS10／Brocade／Juniper 等交換器介面命名簽章（ethernet slot/port、vlt-domain、ManagementEthernet 等）', test: () => /^interface\s+ethernet\d+\/\d+\/\d+/im.test(t) || /^vlt-domain\s+\d+/m.test(t) || /^!\s*Dell (?:EMC )?Networking OS/m.test(t) || /^interface\s+ManagementEthernet/m.test(t) || /^interface\s+fortyGigE\s/m.test(t) || /^stack-unit\s+\d+/m.test(t) },
     { reason: '命中 Netgear M4300 表頭 `!Current Configuration:` + NETGEAR/M4300 字樣', test: () => /^!Current Configuration:/m.test(t) && /(NETGEAR|M4300)/i.test(t) },
