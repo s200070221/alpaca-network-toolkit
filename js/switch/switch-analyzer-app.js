@@ -93,16 +93,8 @@ function startRain(alpaca){
 })();
 
 // ── 彩蛋：Rage quit（連按 Esc 三次）────────────────────────
-(function(){
-  var _rq=0,_rqT;
-  document.addEventListener('keydown',function(e){
-    if(e.key!=='Escape')return;
-    clearTimeout(_rqT);
-    _rq++;
-    _rqT=setTimeout(function(){_rq=0;},1500);
-    if(_rq>=3){_rq=0;_showSwitchToast(tr('egg.rage_quit'));resetAll();}
-  });
-})();
+// 有結果時先確認再清除（UX47，共用 tkEscEgg）
+tkEscEgg({ msg: function(){ return tr('egg.rage_quit'); }, hasData: function(){ return !!parsed; }, clear: function(){ resetAll(); }, toast: function(m){ _showSwitchToast(m); }, labels: function(){ return { q: tr('egg.clear_q'), yes: tr('egg.clear_yes'), no: tr('egg.clear_no') }; } });
 
 function startMatrixRain(){
   if(document.querySelector('.matrix-overlay'))return;

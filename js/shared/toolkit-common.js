@@ -207,3 +207,62 @@ function tkTbMenu(){
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(null); });
   window.addEventListener('resize', function () { closeAll(null); });
 }
+
+// ── 連按三次 Esc 彩蛋（UX47）：保留吐槽，但有分析結果時先問要不要清除，不再直接清掉 ──
+// opt：{ msg()：吐槽文字, hasData()：目前有沒有結果, clear()：清除函式, toast(text)：工具自己的提示, labels()：{q, yes, no} }
+// Esc 也是收選單、關視窗的按鍵，容易連按；確認列開著時再按 Esc 只收起確認列（等於「保留」）
+function tkEscEgg(opt) {
+  if (typeof document === 'undefined' || !document.addEventListener) return;
+  var n = 0, timer = null, hideTimer = null;
+  function close() { var el = document.getElementById('tk-esc-confirm'); if (el) el.remove(); clearTimeout(hideTimer); }
+  function ask() {
+    close();
+    var L = opt.labels(), el = document.createElement('div');
+    el.id = 'tk-esc-confirm'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-live', 'assertive');
+    var m = document.createElement('div'); m.className = 'tk-esc-msg'; m.textContent = opt.msg(); el.appendChild(m);
+    var q = document.createElement('div'); q.className = 'tk-esc-q'; q.textContent = L.q; el.appendChild(q);
+    var row = document.createElement('div'); row.className = 'tk-esc-row';
+    var yes = document.createElement('button'); yes.type = 'button'; yes.className = 'tk-esc-yes'; yes.textContent = L.yes;
+    var no = document.createElement('button'); no.type = 'button'; no.className = 'tk-esc-no'; no.textContent = L.no;
+    yes.addEventListener('click', function () { close(); opt.clear(); });
+    no.addEventListener('click', close);
+    row.appendChild(yes); row.appendChild(no); el.appendChild(row);
+    document.body.appendChild(el);
+    no.focus();
+    hideTimer = setTimeout(close, 10000);
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (document.getElementById('tk-esc-confirm')) { close(); n = 0; return; }
+    clearTimeout(timer);
+    n++;
+    timer = setTimeout(function () { n = 0; }, 1500);
+    if (n < 3) return;
+    n = 0;
+    if (opt.hasData()) ask(); else opt.toast(opt.msg());
+  });
+}
+
+// ── 鍵盤可操作（UX47）：側欄 .nav-item、摘要 .sum-card、匯出 .export-card 原本是只能滑鼠點的 div ──
+// 補上 tabindex／role=button；焦點在上面時按 Enter／空白鍵觸發 click。分析後才產生的元素以 MutationObserver 補
+function tkKbdClickables() {
+  if (typeof document === 'undefined' || !document.addEventListener || typeof MutationObserver === 'undefined') return;
+  var SEL = '.nav-item[onclick],.sum-card[onclick],.export-card[onclick]';
+  function mark() {
+    document.querySelectorAll(SEL).forEach(function (el) {
+      if (!el.hasAttribute('tabindex')) { el.setAttribute('tabindex', '0'); el.setAttribute('role', 'button'); }
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var t = e.target;
+    if (t && t.matches && t.matches(SEL)) { e.preventDefault(); t.click(); }
+  });
+  var pending = false;
+  new MutationObserver(function () { if (pending) return; pending = true; setTimeout(function () { pending = false; mark(); }, 50); })
+    .observe(document.body, { childList: true, subtree: true });
+  mark();
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  if (document.body) tkKbdClickables(); else document.addEventListener('DOMContentLoaded', tkKbdClickables);
+}

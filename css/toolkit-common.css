@@ -49,6 +49,14 @@
 #tools-nav-panel>span{color:var(--accent);font-weight:600}
 #tools-nav-panel>a.tk-nav-gl{border-top:1px solid var(--border);margin-top:4px;padding-top:8px}
 
+/* 連按三次 Esc 的確認列（UX47，toolkit-common.js tkEscEgg()）與鍵盤焦點外框（tkKbdClickables()） */
+#tk-esc-confirm{position:fixed;right:16px;bottom:90px;z-index:10002;max-width:min(340px,calc(100vw - 32px));padding:12px 14px;border-radius:10px;border:1px solid var(--accent,#0aa);background:var(--surface2,var(--surface,#fff));color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:13px;line-height:1.5}
+#tk-esc-confirm .tk-esc-q{margin-top:6px;font-weight:600}
+#tk-esc-confirm .tk-esc-row{display:flex;gap:8px;margin-top:10px;justify-content:flex-end}
+#tk-esc-confirm button{padding:5px 12px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;font-size:12px}
+#tk-esc-confirm .tk-esc-yes{border-color:var(--red,#dc2626);color:var(--red,#dc2626)}
+.nav-item[role=button]:focus-visible,.sum-card[role=button]:focus-visible,.export-card[role=button]:focus-visible{outline:2px solid var(--accent,#0aa);outline-offset:2px}
+
 /* 彩蛋提示動畫 */
 @keyframes qapla-in{from{opacity:0;top:0}to{opacity:1;top:24px}}
 @keyframes qapla-out{to{opacity:0;top:0}}

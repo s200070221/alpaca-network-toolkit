@@ -3845,16 +3845,8 @@ function onParsed(){
   // Konami Code → Matrix Rain 彩蛋只保留 firewall-analyzer-eggs.js 那份（RV10-C1，原本兩份各自註冊 keydown）
 
 // ── 彩蛋：Rage quit（連按 Esc 三次）────────────────────────
-(function(){
-  var _rq=0,_rqT;
-  document.addEventListener('keydown',function(e){
-    if(e.key!=='Escape')return;
-    clearTimeout(_rqT);
-    _rq++;
-    _rqT=setTimeout(function(){_rq=0;},1500);
-    if(_rq>=3){_rq=0;showEggToast(tr('egg.rage_quit'));resetAll();}
-  });
-})();
+// 連按三次 Esc：有結果時先確認再清除（UX47，共用 tkEscEgg）
+  tkEscEgg({ msg: function(){ return tr('egg.rage_quit'); }, hasData: function(){ return $('tb-actions').style.display!=='none'; }, clear: resetAll, toast: function(m){ showEggToast(m); }, labels: function(){ return { q: tr('egg.clear_q'), yes: tr('egg.clear_yes'), no: tr('egg.clear_no') }; } });
 
 
   // ── 廠牌擬人化：tb-meta 連點 3 下 → 廠牌個性 ──────────────

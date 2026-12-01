@@ -419,6 +419,8 @@ function renderDeidSummary() {
 }
 function doDownloadDeid() {
   if (!ANON_EVENTS) doRunDeid();
+  // 沒有事件可去識別化時提示，不往下執行（UX47：原本 ANON_EVENTS 為 null 會拋錯）
+  if (!ANON_EVENTS) { alert(tr('deid.no_events')); return; }
   const text = tr('notice.disclaimer') + '\n' + anonEventsToText(ANON_EVENTS) + '\n';
   const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -430,6 +432,8 @@ function doDownloadDeid() {
 // （或本工具下次匯入）可以沿用同一組假值，比照 config_anonymizer 的 Blob/download 寫法
 function exportMapping() {
   if (!ANON_EVENTS) doRunDeid();
+  // 沒有事件可去識別化時提示，不往下執行（UX47：原本 ANON_EVENTS 為 null 會拋錯）
+  if (!ANON_EVENTS) { alert(tr('deid.no_events')); return; }
   const obj = {
     sourceTool: 'log_analyzer',
     generatedAt: new Date().toISOString(),

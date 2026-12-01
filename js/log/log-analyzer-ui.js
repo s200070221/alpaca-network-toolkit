@@ -223,24 +223,12 @@ document.querySelectorAll('.lang-egg').forEach(el => {
     }
   });
 })();
-// 彩蛋：連續按 Esc 三次（1500ms 內）視為「不想分析了」，顯示吐槽 toast 並清空目前分析結果
-// （doClear() 為既有「清空」按鈕呼叫的同一個函式，等同重新開啟分析器）。與 _EGG 那組「切換
+// 彩蛋：連續按 Esc 三次（1500ms 內）視為「不想分析了」，顯示吐槽；有分析結果時先問要不要清除
+// （按「清除」才呼叫既有「清空」按鈕的 doClear()）。與 _EGG 那組「切換
 // 語言」彩蛋不同——這則 toast 不綁定特定語言，改走 i18n（'egg.escToast'，11 語言皆已補齊），
 // 顯示內容會依使用者目前選擇的介面語言呈現
-(function(){
-  let n = 0, t;
-  document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape') return;
-    clearTimeout(t);
-    n++;
-    t = setTimeout(() => { n = 0; }, 1500);
-    if (n >= 3) {
-      n = 0;
-      showEggToast(tr('egg.escToast'));
-      doClear();
-    }
-  });
-})();
+// UX47：有結果時先確認再清除（共用 tkEscEgg），沒有結果只顯示吐槽
+tkEscEgg({ msg: () => tr('egg.escToast'), hasData: () => EVENTS.length > 0, clear: () => doClear(), toast: m => showEggToast(m), labels: () => ({ q: tr('egg.clear_q'), yes: tr('egg.clear_yes'), no: tr('egg.clear_no') }) });
 
 // 彩蛋：Konami Code（↑↑↓↓←→←→BA）→ Log Rain，比照防火牆工具的 Matrix Rain，雨滴換成各廠牌 log 片段（2026-10-14）
 (function(){
