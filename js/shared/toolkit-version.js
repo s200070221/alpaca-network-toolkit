@@ -3,8 +3,29 @@
 // 切換語言時呼叫 renderToolkitVersion(lang)。版本號＝GitHub Release tag，發版時只改這個檔案：
 // 把 TOOLKIT_VERSION 改成發版日期，CHANGELOG 最前面插入一筆（items 只寫 zhTW／en，其餘語言顯示 en）。
 (function () {
-  const TOOLKIT_VERSION = '2026.11.30';
+  const TOOLKIT_VERSION = '2026.12.01';
   const CHANGELOG = [
+    {
+      version: '2026.12.01',
+      items: {
+        zhTW: [
+          '入口頁自動判斷：389 Directory Server 錯誤 log、OpenLDAP 服務 log、Entra ID 稽核 log 會交給 log 工具；MikroTik 交換晶片 VLAN 匯出改交給交換器分析',
+          '交換器設定產生器：貼上匯入一律使用交換器分析的完整解析，拿掉手動上傳分析頁的進階選項；頁尾顯示支援的廠牌數',
+          '交換器分析：埠清單沒有設定交換埠模式的實體埠顯示「未設定」並附說明',
+          '介面：拓樸設計頁空畫布不再重複出現「載入範例設計」；log 健檢卡依分數顯示一句建議；情資整理頁手機版網址欄可閱讀；去識別化輸入框與說明文字樣式統一',
+          '英文與日文介面：頂端主題與切換工具按鈕提示、防火牆設定轉換提示字、第一次開啟時的版本列都跟著介面語言',
+          '修正：產生器段落導覽開頁後不停重建、拖慢頁面',
+        ],
+        en: [
+          'Hub auto-detect: 389 Directory Server error logs, OpenLDAP service logs and Entra ID audit logs now go to the log analyzer; MikroTik switch-chip VLAN exports go to the switch analyzer',
+          'Switch config generator: paste-to-import always uses the switch analyzer\'s full parser, and the advanced manual analyzer upload is removed; the footer shows the number of supported vendors',
+          'Switch analyzer: physical ports with no switchport mode show "Not set" with an explanation in the port list',
+          'Interface: the empty topology canvas no longer shows "Load example design" twice; the log health card shows a one-line recommendation; the intel builder\'s URL column is readable on phones; anonymizer inputs and hint text are styled consistently',
+          'English and Japanese interfaces: the theme and tool-switch button tooltips, the firewall convert placeholders and the version label on first visit follow the interface language',
+          'Fixed: the generator\'s section navigation kept rebuilding after the page loaded, slowing it down',
+        ],
+      },
+    },
     {
       version: '2026.11.30',
       items: {
