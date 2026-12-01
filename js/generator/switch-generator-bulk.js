@@ -310,11 +310,8 @@ function processBulkCSV(){
 // 2026-09 資安審查修復：CSV 儲存格若以 =/+/-/@ 開頭，Excel/Sheets 開啟時會當成公式執行
 // （devicename 來自使用者上傳的批次 CSV，非本工具自己產生的可信內容）；補上開頭字元中和——
 // 命中時前綴一個單引號強制視為純文字，Excel 顯示時會自動隱藏這個前綴單引號。
-function csvCell(v){
-  let s=String(v==null?'':v);
-  if(/^[=+\-@\t\r]/.test(s))s="'"+s;
-  return `"${s.replace(/"/g,'""')}"`;
-}
+// 實作在 toolkit-common.js tkCsvCell()（RV21，各工具共用）
+const csvCell = tkCsvCell;
 // 2026-09（續）資安審查修復（Zip Slip）：devicename 同樣來自使用者上傳的批次 CSV，且完全不
 // 經過任何 <input> 元素（不像 hostname/介面描述等欄位天生受瀏覽器 value 消毒演算法保護），
 // 直接被當成 window.bulkConfigs 的鍵、最終寫入 ZIP 壓縮檔的項目名稱（見 createZip()（toolkit-data.js））。若不清理，惡意 CSV 內容如 "../../evil" 會讓下載的 ZIP 內含路徑穿越項目名稱，

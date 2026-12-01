@@ -157,20 +157,10 @@
   // 通用 key-based 陣列比對：回傳新增/刪除/變更三類，changed 附上實際變更的欄位清單
   // excludeFields（選填，2026-09-01 新增，功能4 HA 降噪模式用）：從 compareFields 中排除
   // 指定欄位再比對，不影響 added/removed 判斷（僅影響 changed 的欄位差異偵測）
+  // 共用 toolkit-common.js tkDiffByKey()（RV21，預設以 String(值 ?? '') 比對）；excludeFields 先從比對欄位移除
   function diffArrayByKey(oldArr, newArr, keyFn, compareFields, excludeFields) {
     const fields = excludeFields && excludeFields.length ? compareFields.filter(f => !excludeFields.includes(f)) : compareFields;
-    const oldMap = new Map((oldArr || []).map(o => [keyFn(o), o]));
-    const newMap = new Map((newArr || []).map(n => [keyFn(n), n]));
-    const added = [...newMap.keys()].filter(k => !oldMap.has(k)).map(k => newMap.get(k));
-    const removed = [...oldMap.keys()].filter(k => !newMap.has(k)).map(k => oldMap.get(k));
-    const changed = [];
-    for (const [k, oldItem] of oldMap) {
-      if (!newMap.has(k)) continue;
-      const newItem = newMap.get(k);
-      const diffFields = fields.filter(f => String(oldItem[f] ?? '') !== String(newItem[f] ?? ''));
-      if (diffFields.length) changed.push({ key: k, old: oldItem, new: newItem, diffFields });
-    }
-    return { added, removed, changed };
+    return tkDiffByKey(oldArr, newArr, keyFn, fields);
   }
 
   // Policy 主鍵是同 VDOM 內的 edit 序號，規則重排會漂移；先以 id 比對，

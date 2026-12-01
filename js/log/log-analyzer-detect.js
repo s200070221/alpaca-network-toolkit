@@ -2534,18 +2534,12 @@ function buildMitreLayer(issues) {
 // 基準線比對模式（2026-09-15 新增）：通用鍵值比對 diff 函式，獨立實作一份（不跨檔案 import
 // firewall_analyzer 的同名函式，沿用本專案「各工具各自維護一份純函式」慣例）。回傳
 // {added, removed, changed}，changed 項目帶 {key, old, new, diffFields}
+// 共用 toolkit-common.js tkDiffByKey()（RV21）：欄位以嚴格相等比對；changed 維持依新清單的順序
 function diffArrayByKey(oldArr, newArr, keyFn, compareFields) {
-  const oldMap = new Map((oldArr || []).map(o => [keyFn(o), o]));
-  const newMap = new Map((newArr || []).map(o => [keyFn(o), o]));
-  const added = [], removed = [], changed = [];
-  newMap.forEach((n, k) => {
-    if (!oldMap.has(k)) { added.push(n); return; }
-    const o = oldMap.get(k);
-    const diffFields = (compareFields || []).filter(f => o[f] !== n[f]);
-    if (diffFields.length) changed.push({ key: k, old: o, new: n, diffFields });
-  });
-  oldMap.forEach((o, k) => { if (!newMap.has(k)) removed.push(o); });
-  return { added, removed, changed };
+  const r = tkDiffByKey(oldArr, newArr, keyFn, compareFields, (a, b) => a === b);
+  const order = new Map((newArr || []).map((n, i) => [keyFn(n), i]));
+  r.changed.sort((x, y) => order.get(x.key) - order.get(y.key));
+  return r;
 }
 // 基準線快照：比照 buildCSVRows() 已算好的扁平列形狀（category/severityNorm/count/confidence/
 // firstSeen/lastSeen），只存精簡摘要，不含 relatedEvents/relatedHosts 等含 PII 的完整事件物件

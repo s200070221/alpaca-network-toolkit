@@ -23,19 +23,9 @@ function _fieldsEqual(a, b) {
   return String(a ?? '') === String(b ?? '');
 }
 // diffArrayByKey — 逐字搬自 firewall-analyzer-audit.js（通用 Map 比對，vendor/domain 無關）
+// 共用 toolkit-common.js tkDiffByKey()（RV21）；陣列欄位用 _fieldsEqual 不計順序比對
 function diffArrayByKey(oldArr, newArr, keyFn, compareFields) {
-  const oldMap = new Map((oldArr || []).map(o => [keyFn(o), o]));
-  const newMap = new Map((newArr || []).map(n => [keyFn(n), n]));
-  const added = [...newMap.keys()].filter(k => !oldMap.has(k)).map(k => newMap.get(k));
-  const removed = [...oldMap.keys()].filter(k => !newMap.has(k)).map(k => oldMap.get(k));
-  const changed = [];
-  for (const [k, oldItem] of oldMap) {
-    if (!newMap.has(k)) continue;
-    const newItem = newMap.get(k);
-    const diffFields = compareFields.filter(f => !_fieldsEqual(oldItem[f], newItem[f]));
-    if (diffFields.length) changed.push({ key: k, old: oldItem, new: newItem, diffFields });
-  }
-  return { added, removed, changed };
+  return tkDiffByKey(oldArr, newArr, keyFn, compareFields, _fieldsEqual);
 }
 
 // 巢狀資料（ACL rules、OSPF areas/networks、BGP peers 等）的通用比對外殼：先用 diffArrayByKey

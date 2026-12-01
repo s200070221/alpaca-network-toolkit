@@ -11,11 +11,7 @@ const Reporter = (() => {
   // 單引號強制視為純文字，Excel 顯示時會自動隱藏這個前綴單引號。這是全部 exportCSV() 分支
   // 唯一的格式化出口，改這一行即涵蓋所有 section。
   function toCSV(rows, headers) {
-    const q = v => {
-      let s = String(v == null ? '' : v);
-      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
-      return `"${s.replace(/"/g, '""')}"`;
-    };
+    const q = tkCsvCell;   // 共用 toolkit-common.js（RV21）
     return [headers, ...rows].map(row => row.map(q).join(',')).join('\r\n');
   }
 

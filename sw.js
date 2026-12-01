@@ -50,6 +50,7 @@ const FILES = [
   'js/firewall/firewall-analyzer-parser-edgerouter.js',
   'js/firewall/firewall-analyzer-parser-fortigate.js',
   'js/firewall/firewall-analyzer-parser-h3c.js',
+  'js/shared/junos-common.js',
   'js/firewall/firewall-analyzer-parser-juniper.js',
   'js/firewall/firewall-analyzer-parser-mikrotik.js',
   'js/firewall/firewall-analyzer-parser-netfilter.js',

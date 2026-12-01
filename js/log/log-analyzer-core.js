@@ -150,58 +150,11 @@ function issueSample(is) {
 // 解壓失敗丟出錯誤由呼叫端提示。gzipFileLabel() 顯示名稱去掉 .gz
 // 多個 gzip 成員串接（cat a.gz b.gz > all.gz）時 Chromium 的 DecompressionStream 會拒絕，
 // 失敗時依成員檔頭（1f 8b 08）切開逐段解壓；檔頭位元組也可能出現在壓縮資料中，該處解壓失敗就繼續往後找
-async function gunzipText(buf) {
-  const one = b => new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-  try { return await one(buf); } catch (e) {
-    const parts = [];
-    let start = 0;
-    for (let i = 1; i + 2 < buf.length; i++) {
-      if (buf[i] !== 0x1f || buf[i + 1] !== 0x8b || buf[i + 2] !== 0x08) continue;
-      try { parts.push(await one(buf.subarray(start, i))); start = i; } catch (e2) { /* 不是成員邊界 */ }
-    }
-    if (!parts.length) throw e;
-    parts.push(await one(buf.subarray(start)));
-    return parts.join('');
-  }
-}
-async function decodeLogBytes(buf) {
-  if (buf.length >= 2 && buf[0] === 0x1f && buf[1] === 0x8b) return gunzipText(buf);
-  // 依 BOM 判斷 UTF-16（與 FileReader.readAsText 相同行為），其餘 UTF-8
-  const enc = buf[0] === 0xff && buf[1] === 0xfe ? 'utf-16le' : (buf[0] === 0xfe && buf[1] === 0xff ? 'utf-16be' : 'utf-8');
-  return new TextDecoder(enc).decode(buf);
-}
+// 解壓、編碼判斷與 zip 讀取共用 toolkit-common.js（RV21，入口頁拖放同一份）；保留原名稱給頁面其他程式與測試
+const gunzipText = tkGunzipText, decodeLogBytes = tkDecodeBytes, isZipBytes = tkIsZip, readZipEntries = tkReadZipEntries;
 // .zip（2026-10-14，第二十五輪 LC）：由檔尾的 End of Central Directory 找中央目錄，逐筆讀本地檔頭後的資料；
 // 只支援不壓縮（method 0）與 deflate（method 8，DecompressionStream('deflate-raw')）。加密、zip64、其他壓縮方式
 // 丟出 Error('zip…')，由呼叫端提示；資料夾與 macOS 的 __MACOSX／._ 附屬檔略過
-function isZipBytes(buf) { return buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04; }
-async function readZipEntries(buf) {
-  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-  let eocd = -1;
-  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
-  if (eocd < 0) throw new Error('zipFormat');
-  const count = dv.getUint16(eocd + 10, true), cdOff = dv.getUint32(eocd + 16, true);
-  if (count === 0xffff || cdOff === 0xffffffff) throw new Error('zip64');
-  const out = [];
-  let p = cdOff;
-  for (let n = 0; n < count; n++) {
-    if (p + 46 > buf.length || dv.getUint32(p, true) !== 0x02014b50) throw new Error('zipFormat');
-    const flags = dv.getUint16(p + 8, true), method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
-    const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), loff = dv.getUint32(p + 42, true);
-    const name = new TextDecoder('utf-8').decode(buf.subarray(p + 46, p + 46 + nlen));
-    p += 46 + nlen + elen + clen;
-    if (name.endsWith('/') || /(^|\/)__MACOSX\//.test(name) || /(^|\/)\._/.test(name)) continue;
-    if (flags & 1) throw new Error('zipEncrypted');
-    if (csize === 0xffffffff || loff === 0xffffffff) throw new Error('zip64');
-    const start = loff + 30 + dv.getUint16(loff + 26, true) + dv.getUint16(loff + 28, true);
-    const data = buf.subarray(start, start + csize);
-    let bytes;
-    if (method === 0) bytes = data;
-    else if (method === 8) bytes = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
-    else throw new Error('zipMethod');
-    out.push({ name, bytes });
-  }
-  return out;
-}
 // 上傳檔案展開成 [{name,size,text}]：zip 內每個檔案各為一筆（名稱「壓縮檔/內部路徑」），其餘一個檔案一筆
 async function readUploadEntries(file) {
   const buf = new Uint8Array(await file.arrayBuffer());

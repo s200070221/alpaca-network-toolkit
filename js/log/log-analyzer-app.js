@@ -569,11 +569,8 @@ function onMappingImportSelect(e) { if (e.target.files[0]) importMappingFile(e.t
 // （如日誌內容/主機名剛好是 `=cmd|'/c calc'!A1` 這類字串），單純跳脫雙引號無法防範；補上開頭
 // 字元中和——命中時前綴一個單引號強制視為純文字，Excel 顯示時會自動隱藏這個前綴單引號。
 // doExportCSV()/doExportEventsCSV() 共用同一顆函式。
-function csvCell(v) {
-  let s = String(v == null ? '' : v);
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
-  return `"${s.replace(/"/g, '""')}"`;
-}
+// 實作在 toolkit-common.js tkCsvCell()（RV21，各工具共用）
+const csvCell = tkCsvCell;
 function doExportCSV() {
   const rows = buildCSVRows(ISSUES);
   const csv = rows.map(r => r.map(csvCell).join(',')).join('\n');

@@ -5,60 +5,8 @@
 // 設為 _dropPending 再呼叫既有 _dispatchWithPending()，沿用同一套一次性交接 key 與彈出視窗攔截
 // 偵測，不另建交接機制（交接 key 一次只存一份，故採逐檔手動開啟而非一次全部自動開啟）
 let _dropMultiItems = [];
-// .gz 檔（2026-10-14，JA）：開頭為 gzip 標記 1f 8b 時以瀏覽器內建 DecompressionStream 解壓後再判斷工具，
-// 交接內容為解壓後文字、名稱去掉 .gz；與 log-analyzer.html 的 readTextFile() 為同一份邏輯（另行維護）
-// 多個 gzip 成員串接（cat a.gz b.gz > all.gz）時 Chromium 的 DecompressionStream 會拒絕，
-// 失敗時依成員檔頭（1f 8b 08）切開逐段解壓；檔頭位元組也可能出現在壓縮資料中，該處解壓失敗就繼續往後找
-async function gunzipText(buf) {
-  const one = b => new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
-  try { return await one(buf); } catch (e) {
-    const parts = [];
-    let start = 0;
-    for (let i = 1; i + 2 < buf.length; i++) {
-      if (buf[i] !== 0x1f || buf[i + 1] !== 0x8b || buf[i + 2] !== 0x08) continue;
-      try { parts.push(await one(buf.subarray(start, i))); start = i; } catch (e2) { /* 不是成員邊界 */ }
-    }
-    if (!parts.length) throw e;
-    parts.push(await one(buf.subarray(start)));
-    return parts.join('');
-  }
-}
-async function _decodeBytes(buf) {
-  if (buf.length >= 2 && buf[0] === 0x1f && buf[1] === 0x8b) return gunzipText(buf);
-  // 依 BOM 判斷 UTF-16（與 FileReader.readAsText 相同行為），其餘 UTF-8
-  const enc = buf[0] === 0xff && buf[1] === 0xfe ? 'utf-16le' : (buf[0] === 0xfe && buf[1] === 0xff ? 'utf-16be' : 'utf-8');
-  return new TextDecoder(enc).decode(buf);
-}
-// .zip（2026-10-14，第二十五輪 LC）：與 log-analyzer.html 的 readZipEntries() 為同一份邏輯（另行維護）；
-// 只支援不壓縮與 deflate，加密／zip64／其他壓縮方式丟出錯誤，該檔視為讀不到
-async function _readZipEntries(buf) {
-  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-  let eocd = -1;
-  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
-  if (eocd < 0) throw new Error('zipFormat');
-  const count = dv.getUint16(eocd + 10, true), cdOff = dv.getUint32(eocd + 16, true);
-  if (count === 0xffff || cdOff === 0xffffffff) throw new Error('zip64');
-  const out = [];
-  let p = cdOff;
-  for (let n = 0; n < count; n++) {
-    if (p + 46 > buf.length || dv.getUint32(p, true) !== 0x02014b50) throw new Error('zipFormat');
-    const flags = dv.getUint16(p + 8, true), method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
-    const nlen = dv.getUint16(p + 28, true), elen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), loff = dv.getUint32(p + 42, true);
-    const name = new TextDecoder('utf-8').decode(buf.subarray(p + 46, p + 46 + nlen));
-    p += 46 + nlen + elen + clen;
-    if (name.endsWith('/') || /(^|\/)__MACOSX\//.test(name) || /(^|\/)\._/.test(name)) continue;
-    if (flags & 1) throw new Error('zipEncrypted');
-    if (csize === 0xffffffff || loff === 0xffffffff) throw new Error('zip64');
-    const start = loff + 30 + dv.getUint16(loff + 26, true) + dv.getUint16(loff + 28, true);
-    const data = buf.subarray(start, start + csize);
-    let bytes;
-    if (method === 0) bytes = data;
-    else if (method === 8) bytes = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
-    else throw new Error('zipMethod');
-    out.push({ name, bytes });
-  }
-  return out;
-}
+// .gz／.zip 解壓與文字解碼共用 toolkit-common.js 的 tkDecodeBytes()／tkIsZip()／tkReadZipEntries()（RV21，與 log 工具同一份）；
+// 交接內容為解壓後文字、名稱去掉 .gz
 // 拖放檔案展開成 [{name,text}]：zip 內每個檔案各一筆（名稱「壓縮檔/內部路徑」），.gz 解壓後名稱去掉 .gz
 async function _readDropEntries(file) {
   const label = n => String(n).replace(/\.gz$/i, '');
@@ -71,11 +19,11 @@ async function _readDropEntries(file) {
   // 這一步只看檔頭與副檔名（text 給非空白的佔位字，讓 empty／binary 判斷留到解碼之後）
   const pre = window.FileHowto ? FileHowto.classify({ name: file.name, head, text: 'x' }) : 'text';
   if (pre !== 'text' && pre !== 'binary') return [{ name: label(file.name), text: '', head, kind: pre }];
-  if (!(buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04)) return [{ name: label(file.name), text: await _decodeBytes(buf) }];
+  if (!tkIsZip(buf)) return [{ name: label(file.name), text: await tkDecodeBytes(buf) }];
   const out = [];
   let entries;
-  try { entries = await _readZipEntries(buf); } catch (e) { return [{ name: file.name, text: '', head, error: e.message }]; }
-  for (const e of entries) out.push({ name: file.name + '/' + label(e.name), text: await _decodeBytes(e.bytes) });
+  try { entries = await tkReadZipEntries(buf); } catch (e) { return [{ name: file.name, text: '', head, error: e.message }]; }
+  for (const e of entries) out.push({ name: file.name + '/' + label(e.name), text: await tkDecodeBytes(e.bytes) });
   return out;
 }
 function _readDroppedFiles(files) {

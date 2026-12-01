@@ -1,10 +1,6 @@
 // switch-analyzer-report.js — CSV／JSON 匯出、ACL、健檢歷史、稽核、安全、QoS、STP、列印與 HTML 報表（RV18-3 由 app.js 依原順序切出）
-function csvCell(c){
-  // 用 ==null 判斷，避免數值 0（如 STP priority 0、cost 0）被當成空值匯出成空白
-  let s=String(c==null?'':c);
-  if(/^[=+\-@\t\r]/.test(s))s="'"+s;
-  return `"${s.replace(/"/g,'""')}"`;
-}
+// CSV 儲存格共用 toolkit-common.js tkCsvCell()（RV21）
+const csvCell = tkCsvCell;
 function dlCSV(rows,hdrs,fn){
   const lines=[hdrs.map(csvCell).join(','),...rows.map(r=>r.map(csvCell).join(','))];
   const b=new Blob(['\uFEFF'+lines.join('\n')],{type:'text/csv;charset=utf-8;'});
