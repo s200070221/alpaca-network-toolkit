@@ -1333,6 +1333,7 @@
   function render() {
     $('td-canvas').innerHTML = D.devices.length ? canvasSvg(D, sel, T, viewOpts())
       : `<div class="hint">${esc(tr('td.empty_canvas'))}</div><div class="row" style="margin-top:6px"><button class="btn" type="button" data-td-empty="add">${esc(tr('td.empty_add'))}</button><button class="btn" type="button" data-td-empty="demo">${esc(tr('td.demo'))}</button></div>`;
+    $('td-demo').hidden = !D.devices.length;   // 空畫布時提示裡已有「載入範例設計」
     fillEnd('a'); fillEnd('b');
     fillCfgForm('l');
     if (editing && !D.links[editing.i]) editing = null;

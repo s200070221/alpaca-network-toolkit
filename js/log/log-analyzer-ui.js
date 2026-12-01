@@ -1501,7 +1501,7 @@ function _doLogHealthCheck() {
   const sevIcon = { Critical: '🔴', High: '🟠', Medium: '🟡', Low: '🔵', Info: '⚪' };
   let h = `<div style="display:flex;align-items:center;gap:14px;margin-bottom:12px">
     <div style="font-size:48px;font-weight:700;color:${res.gradeColor};line-height:1">${res.grade}</div>
-    <div><div style="font-size:13px;color:var(--text-dim)">${tr('health.title')}</div>
+    <div><div style="font-size:13px;color:var(--text-dim)">${tr(/[AB]/.test(res.grade) ? 'health.lv_good' : res.grade === 'F' ? 'health.lv_bad' : 'health.lv_warn')}</div>
     <div style="font-size:20px;font-weight:600;color:${res.gradeColor}">${res.score} / 100</div></div>
   </div>`;
   if (!res.issues.length) {
