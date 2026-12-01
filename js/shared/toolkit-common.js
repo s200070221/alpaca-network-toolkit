@@ -421,3 +421,19 @@ function tkDiffByKey(oldArr, newArr, keyFn, fields, eq) {
   });
   return { added: added, removed: removed, changed: changed };
 }
+
+// 頂端 🌙 主題、🧭 切換工具按鈕的提示（UX51）：6 頁共用，依語言設定 title 與 aria-label；
+// 由 toolkit-version.js renderToolkitVersion()（各頁 setLang 與初次繪製都會呼叫）帶入目前語言
+var TK_CHROME_TITLES = {
+  zhTW: { theme: '切換明/暗模式', tools: '切換工具' },
+  en: { theme: 'Toggle light/dark theme', tools: 'Switch tool' },
+  ja: { theme: 'ライト／ダークテーマ切替', tools: 'ツールを切り替え' }
+};
+function tkChromeTitles(lang) {
+  if (typeof document === 'undefined' || !document.getElementById) return;
+  var L = TK_CHROME_TITLES[lang] || TK_CHROME_TITLES[TK_LANG_FALLBACK[lang]] || TK_CHROME_TITLES.zhTW;
+  [['theme-btn', L.theme], ['tools-nav-btn', L.tools]].forEach(function (x) {
+    var el = document.getElementById(x[0]);
+    if (el && el.setAttribute) { el.title = x[1]; el.setAttribute('aria-label', x[1]); }
+  });
+}

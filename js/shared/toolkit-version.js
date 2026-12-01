@@ -735,7 +735,7 @@
   // 只有 zhTW 用繁中內容；ja 與彩蛋語言之中，中文系彩蛋（bureau／cat／bean／alpaca／yanse／wuxia）也用繁中
   const contentLang = lang => (['zhTW', 'bureau', 'cat', 'bean', 'alpaca', 'yanse', 'wuxia'].includes(lang) ? 'zhTW' : 'en');
 
-  let current = 'zhTW';
+  let current = 'zhTW', pageLang = false;   // pageLang：頁面已指定過語言
   function openDialog() {
     let dlg = document.getElementById('toolkit-whatsnew');
     if (dlg) dlg.remove();
@@ -778,7 +778,8 @@
   function renderToolkitVersion(lang) {
     // 各頁 setLang() 先呼叫本函式才套用 data-i18n 文字，數字等目前這輪語言切換完成後再填
     setTimeout(fillVendorCounts, 0);
-    if (lang) current = lang;
+    if (lang) { current = lang; pageLang = true; }
+    if (typeof window.tkChromeTitles === 'function') window.tkChromeTitles(current);
     const L = lbl(current);
     document.querySelectorAll('[data-toolkit-version]').forEach(el => {
       el.textContent = '';
@@ -799,8 +800,16 @@
   window.fillVendorCounts = fillVendorCounts;
   // 頁面自己的 setLang 會再呼叫一次；這裡先依共用語言偏好畫出來
   document.addEventListener('DOMContentLoaded', () => {
-    // 與各頁相同的語言判斷（toolkit-common loadLangPref：已存偏好，否則依瀏覽器語言）
-    renderToolkitVersion(typeof loadLangPref === 'function' ? loadLangPref() : 'zhTW');
+    // 頁面已用自己的語言畫過（如情資整理頁可選彩蛋語言）就沿用；否則與各頁相同：已存的正式語言偏好，沒有時依瀏覽器語言
+    // （情資整理頁沒有載入 toolkit-common，loadLangPref 不存在時用同一套規則）
+    if (pageLang) { renderToolkitVersion(current); return; }
+    let lang = typeof loadLangPref === 'function' ? loadLangPref() : '';
+    if (!lang) {
+      try { const v = localStorage.getItem('cw_lang'); if (v === 'zhTW' || v === 'en' || v === 'ja') lang = v; } catch (e) {}
+      const n = ((typeof navigator !== 'undefined' && navigator.language) || '').toLowerCase();
+      if (!lang) lang = n.indexOf('ja') === 0 ? 'ja' : (n.indexOf('zh') === 0 || !n ? 'zhTW' : 'en');
+    }
+    renderToolkitVersion(lang);
   });
   // 離線使用（第三十三輪 XN2）：只在 https 且非本機開發主機時註冊 sw.js（GitHub Pages 或自架 https 站）；
   // file:// 與 localhost 不註冊，避免開發時讀到快取的舊模組。sw.js 不存在（工具各自的 result／dist 單檔）時註冊失敗、忽略
