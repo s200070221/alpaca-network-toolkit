@@ -2,9 +2,6 @@
 // ── 跨廠牌轉換（XN39）：目標型號埠對應＋轉換摘要（XN40 交換器部分）──────────────────────
 // 純函式在 switch-generator-portmap.js（SwPortMap）；本段只處理畫面。對應與轉換前的 model 只存記憶體 _swc
 const _swc={target:'',model:'',map:null,undo:null,summary:null,rtSeq:0,last:null,csvMsg:''};
-const SWC_PARSERS={comware:'parseComware',cisco:'parseCisco',aruba:'parseAruba',fortiswitch:'parseFortiSwitch',juniper:'parseJuniper',cisco_nxos:'parseNXOS',
-  arista:'parseArista',ruijie:'parseRuijie',netgear:'parseNetgear',edgeswitch:'parseEdgeSwitch','dell-os10':'parseDellOS10',brocade:'parseBrocade',
-  alcatel:'parseAlcatel',extreme:'parseExtremeXOS',procurve:'parseProCurve',routeros:'parseRouterOS',sonic:'parseSONiC',planet:'parsePlanet'};
 const _swcVendor=v=>v==='h3c'?'comware':v;
 function swcWarnText(w){
   return tr('swpm.w_'+w.code).replace('{port}',esc(w.port||'')).replace('{dst}',esc(w.dst||'')).replace('{other}',esc(w.other||''))
@@ -121,16 +118,12 @@ function swcApply(){
   if(dmSel&&_swc.model){dmSel.value=_swc.model;updateAppliedModelNotice();}
   const summary=SwPortMap.conversionSummary(before,ad.model,VENDOR_UNSUPPORTED[tv],VENDOR_INCAPABLE[tv]);
   summary.notes=ad.notes;
-  // 讀回驗證（XN43）：產生目標文字後以交換器分析 parser 讀回比對。已上傳合併版分析頁（_parserFnsCache）時直接解析，
-  // 否則以隱藏 iframe 開交換器分析頁（swcReadback），結果非同步更新摘要
+  // 讀回驗證（XN43）：產生目標文字後以隱藏 iframe 開交換器分析頁讀回比對（swcReadback），結果非同步更新摘要
   const seq=++_swc.rtSeq;
   let txt='';
   if(!validateForm().valid)summary.rtError=tr('swpm.rt_invalid');
   else{
     try{ generate(false,true); txt=(document.getElementById('output').value||'').replace(/\r\n/g,'\n'); }catch(e){summary.rtError=e.message;}
-  }
-  if(txt&&_parserFnsCache&&SWC_PARSERS[tv]&&_parserFnsCache[SWC_PARSERS[tv]]){
-    try{ summary.rt=SwPortMap.roundTripCheck(collectModel(),_parserFnsCache[SWC_PARSERS[tv]](txt)); }catch(e){summary.rtError=e.message;}
   }
   // 讀回（未上傳解析器時的一致性比對）與轉換前後安全稽核比對（XN45）共用同一個 iframe：
   // 來源廠牌文字以套用前的 model 產生（與轉換後同一條產生路徑，比對的是轉換造成的差異）

@@ -35,10 +35,6 @@ function setLang(lang){
   if(configFileNameEl && configFileNameEl.dataset.i18n && !document.getElementById('import-config-file').files.length){
     configFileNameEl.textContent=tr(configFileNameEl.dataset.i18n);
   }
-  const parserFileNameEl=document.getElementById('import-parser-file-name');
-  if(parserFileNameEl && parserFileNameEl.dataset.i18n && !document.getElementById('import-parser-file').files.length){
-    parserFileNameEl.textContent=tr(parserFileNameEl.dataset.i18n);
-  }
   // 重新應用設備型號翻譯並恢復選擇
   updateDeviceModelOptions();
   if(deviceModelSel && savedModelValue){
@@ -46,7 +42,6 @@ function setLang(lang){
   }
   updateAppliedModelNotice();
   updateModeOptions(); // 重新翻譯 #classmap-scope-hint 等依語言即時組字串的提示文字
-  renderParserTrust();
   // 檢查面板的訊息在驗證當下組成，切換語言時重新驗證一次重繪
   const vp=document.querySelector('.validation-panel');
   if(vp)showValidationResults(validateForm(),vp.dataset.fromImport==='1');
@@ -92,16 +87,7 @@ window.addEventListener('afterprint',function(){
   });
 })();
 
-function showEggToast(msg, duration=3500){
-  // 彩蛋改由右下角羊駝呈現（XN49，alpaca-buddy.js）：主動彩蛋出泡泡、被動彩蛋收進口袋
-  if (window.AlpacaBuddy) return window.AlpacaBuddy.say(msg, duration);
-  const t=document.createElement('div');
-  t.className='egg-toast';
-  t.textContent=msg;
-  document.body.appendChild(t);
-  setTimeout(()=>t.classList.add('show'),20);
-  setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),400);},duration);
-}
+// showEggToast() 在共用 toolkit-common.js（RV20）
 
 // ── 彩蛋：羊駝飄落動畫 ─────────────────────────────────────────────
 function startRain(alpaca){
@@ -182,35 +168,7 @@ function eggMouseOver(){
   });
 })();
 
-function startMatrixRain(){
-  if(document.querySelector('.matrix-overlay'))return;
-  const overlay=document.createElement('div');
-  overlay.className='matrix-overlay';
-  document.body.appendChild(overlay);
-  const words=['VLAN','TRUNK','ACCESS','STP','LACP','OSPF','BGP','VRRP','VLT','IRF','VSF','MAC','ARP','ACL','QoS','PVID','TAGGED','DHCP','SNMP','REDACTED_SECRET','10.x.x.x','██████████','░░░░░░░░░░'];
-  const cols=Math.floor(window.innerWidth/96)+2;
-  for(let i=0;i<cols;i++){
-    const col=document.createElement('div');
-    col.className='matrix-col';
-    col.style.left=(i*96)+'px';
-    const dur=5+Math.random()*6;
-    col.style.animation=`matrixDrop ${dur}s linear forwards`;
-    col.style.animationDelay=(Math.random()*2.5)+'s';
-    const lines=12+Math.floor(Math.random()*10);
-    for(let j=0;j<lines;j++){
-      const span=document.createElement('span');
-      span.textContent=words[Math.floor(Math.random()*words.length)];
-      const br=0.25+Math.random()*0.75;
-      span.style.color=j===lines-1?'#ffffff':`rgba(0,200,240,${br})`;
-      span.style.textShadow=j===lines-1?'0 0 8px #00c8f0':'none';
-      col.appendChild(span);
-    }
-    overlay.appendChild(col);
-  }
-  const close=()=>overlay.remove();
-  overlay.addEventListener('click',close);
-  setTimeout(close,9000);
-}
+function startMatrixRain(){ tkMatrixRain(['VLAN','TRUNK','ACCESS','STP','LACP','OSPF','BGP','VRRP','VLT','IRF','VSF','MAC','ARP','ACL','QoS','PVID','TAGGED','DHCP','SNMP','REDACTED_SECRET','10.x.x.x','██████████','░░░░░░░░░░']); }   // 共用 toolkit-common.js（RV20），這裡只留字詞
 
 // ── 彩蛋：lang-egg 代表物三連擊 ──────────────────────────────────────
 const _EGG={
@@ -452,17 +410,8 @@ function _focusRemediationField(findingId){
 // access/trunk，見 `parseAndImport()`）。`_netAnalyzer_anonThenOpen` 本工具仍非其消費目標，
 // 僅在過期時順手清掉。
 (function(){
-  var TTL = {_netAnalyzer_pending:10000, _netAnalyzer_anonThenOpen:30000, _netAnalyzer_anonResult:30000, _netAnalyzer_swParsedModel:30000, _netAnalyzer_fwQuery:30000, _netAnalyzer_swPortQuery:30000, _netAnalyzer_route:30000};
-  var parsed = {};
-  Object.keys(TTL).forEach(function(k){
-    var raw = localStorage.getItem(k);
-    if (!raw) return;
-    try {
-      var d = JSON.parse(raw);
-      if (Date.now() - d.ts > TTL[k]) { localStorage.removeItem(k); return; }
-      parsed[k] = d;
-    } catch(e) { localStorage.removeItem(k); }
-  });
+  // 交接 key 清單與過期清理在共用 toolkit-common.js（RV20）
+  var parsed = tkHandoffScan();
 
   // 結構化交接優先權最高：直接呼叫 applyParsedConfigToForm()，略過 parseAndImport() 對原始
   // 文字的重新解析

@@ -1,17 +1,12 @@
 // switch-generator-import.js — 匯入既有設定：分析頁解析函式載入與雜湊信任、BasicParser、回填表單（RV18-3 由 app.js 依原順序切出）
 // ══════════════════════════════════════════════════════════════════
-// 匯入既有設定檔：動態載入 switch_analyzer 的 parser 邏輯（同目錄下的
-// switch-config-parser.html），解析貼上的設定檔文字並帶入表單。
-// 兩種載入路徑：(1) fetch 同目錄檔案（伺服器情境）(2) 使用者上傳 parser 檔案
-// （file:// 直接開啟時 fetch 會被 CORS 擋下，此為備援）。
-// 注意：只抽取 "STATE" 標記之前的純函式區段（detectVendor/parseComware/parseCisco/
-// parseAruba/parseFortiSwitch/parseLACP），該標記之後的程式碼會操作 switch_analyzer
-// 自己頁面的 DOM 元素，在本工具頁面執行會因找不到對應元素而出錯，故不延伸擷取範圍。
-// 這也代表 VRRP（parseVRRP 定義在 STATE 之後）無法透過匯入功能自動帶入，需手動填寫。
+// 匯入既有設定檔：貼上或選檔的設定文字，以隱藏 iframe 請同目錄的交換器分析頁（switch-config-parser.html?structcheck=1）
+// 完整解析（_naSwParse，UX45），結果走與交換器分析交接相同的 applyParsedConfigToForm()；
+// 找不到分析頁（例如只拿產生器單一檔案）或逾時才用本檔的內建 BasicParser（只認 4 家廠牌）。
+// 原本「上傳分析頁檔＋SHA-256 信任清單＋new Function 執行」的機制（XN85）已於 RV20 移除。
 // ══════════════════════════════════════════════════════════════════
 
-// 讓使用者直接上傳「自己的交換器設定檔」到 textarea（跟下面 import-parser-file
-// 這個給解析引擎本體備援用的檔案輸入是兩回事，容易混淆，故分開兩個欄位）
+// 讓使用者直接上傳「自己的交換器設定檔」到 textarea
 async function handleConfigFileUpload(e){
   const f=e.target.files[0];
   if(!f){
@@ -22,44 +17,8 @@ async function handleConfigFileUpload(e){
   document.getElementById('import-text').value=await f.text();
 }
 
-// 上傳分析頁的來源判斷結果（XN85）：已知官方版本顯示綠字；未知則顯示警告與確認勾選框
-function renderParserTrust(){
-  const shaEl=document.getElementById('import-parser-sha'), cfRow=document.getElementById('import-parser-confirm-row'), t=window._parserTrust;
-  if(!shaEl||!t)return;
-  const ver=t.version==='this'?tr('lbl.parserThisBuild'):t.version;
-  shaEl.textContent=(t.sha?tr('lbl.parserSha').replace('{hash}',t.sha)+'\n':'')+(ver?tr('lbl.parserKnown').replace('{ver}',ver):tr('lbl.parserUnknown'));
-  shaEl.style.color=ver?'var(--green)':'var(--orange,#f59e0b)';
-  if(cfRow)cfRow.style.display=ver?'none':'';
-}
-function handleParserFileUpload(e){
-  const f=e.target.files[0];
-  if(!f){
-    document.getElementById('import-parser-file-name').textContent=tr('btn.noFileSelected');
-    return;
-  }
-  document.getElementById('import-parser-file-name').textContent=f.name;
-  // 上傳的程式會以 new Function() 執行：顯示 SHA-256 供使用者與 Release 的 SHA256SUMS.txt 比對（不支援 crypto.subtle 時不顯示）
-  const shaEl=document.getElementById('import-parser-sha');
-  _parserFnsCache=null; window._parserTrust=undefined;
-  const cf=document.getElementById('import-parser-confirm'), cfRow=document.getElementById('import-parser-confirm-row');
-  if(cf)cf.checked=false; if(cfRow)cfRow.style.display='none';
-  if(shaEl){
-    shaEl.textContent='';
-    if(window.crypto&&crypto.subtle)f.arrayBuffer().then(b=>crypto.subtle.digest('SHA-256',b)).then(h=>{
-      const sha=[...new Uint8Array(h)].map(x=>x.toString(16).padStart(2,'0')).join('');
-      window._parserTrust={sha,version:parserTrustOf(sha)};
-      renderParserTrust();
-    }).catch(()=>{ window._parserTrust={sha:'',version:null}; renderParserTrust(); });
-    else { window._parserTrust={sha:'',version:null}; renderParserTrust(); }
-  }
-  const reader=new FileReader();
-  reader.onload=evt=>{window._parserHTML=evt.target.result;};
-  reader.readAsText(f);
-}
-
 // ══════════════════════════════════════════════════════════════════
-// BasicParser：內建基礎解析（fallback 第三層）。當 loadParserFunctions() 的
-// fetch + 手動上傳兩層都失敗時使用。只涵蓋 VLAN 與 Interface（access/trunk），
+// BasicParser：內建基礎解析（備援）。找不到同目錄的交換器分析頁、無法完整解析時使用。只涵蓋 VLAN 與 Interface（access/trunk），
 // 不含 hybrid/LACP/VRRP/OSPF/BGP/RIP/靜態路由——這些留給完整版 switch_analyzer。
 // 語法對照本檔案自己的 renderXXXVLAN/renderXXXInterface（而非抄 switch_analyzer
 // 原始碼），天生跟本工具輸出格式一致，且 VLAN/access/trunk 是最穩定多年沒變過的
@@ -164,80 +123,6 @@ const BasicParser={
   parseFortiSwitch(text){return{sys:{hostname:''},vlans:basicParseVLANs(text,'fortiswitch'),interfaces:basicParseInterfaces(text,'fortiswitch'),ospf:[],bgp:[],rip:[],routes:[]};},
 };
 
-let _parserFnsCache=null;
-// 已發佈的合併版分析頁 SHA-256（XN85）：上傳檔案的雜湊在表內才直接執行，否則須勾選確認。
-// __PARSER_SHA256_THIS_BUILD__ 由 build-standalone.ps1 在建置時換成同一次建置的 switch-config-parser.html 雜湊；
-// 每次發版後把該版 Release 的雜湊補進表內（GitHub Pages 的分頁版才認得最新 Release 的單檔）
-const PARSER_KNOWN_SHA256={
-  '__PARSER_SHA256_THIS_BUILD__':'this',
-  '9d4a7d23e4d46ce3ab70db0eb18ccf4fcfb1f7bacdb688e80213970315c430f2':'v2026.11.03.1',
-  '3639a817edac4e0911143bf3e93575d4c7d53a437e989bb60215693f6b41d019':'v2026.11.04',
-  '33b0bdd03378634ce563166b710bbd53254b4e654a519df4e6bc41a1d74b348a':'v2026.11.04.1',
-  'dd53aeb201685a01bd0c6d7b8dbeb713d8dd0828d48ac819462f08a7c325fb30':'v2026.11.05',
-  '8b2713220490f26d6c2119ddb6ce2376babc74e24b14728b5f8d5b29d1f0b0cb':'v2026.11.05.1',
-  '0b79922821a84679d23acb4ccc61b8fa14819e28e6ff106bd26368eac67676f6':'v2026.11.06',
-  'a20a11e97a9729efd12c4102424e98dc42009e9fa65173ffe5c44e0b9cc09baf':'v2026.11.07',
-  'b3e48b8f5967d6d6cd8c9f4b5c27ac797d905f299c2352927b4e61fd1bece162':'v2026.11.07.1',
-  '7a4c9f7e5e5185aa0887c490c6781aaa9a1fcf629fb5022e21a727bd6df55dd1':'v2026.11.10',
-  '10954b185125dfd498f3f758cd9778c1240c28e9e63ac1b3443d5e575ac645ba':'v2026.11.11',
-  '356df3fd309a0c6abddee62ad1f85b338ca97b965d3083aa4524259d0580b2b0':'v2026.11.12',
-  'a19cb7171e2beb395d2755040ca418d08939d3f4504b7aa582cb53dbd3c79d9d':'v2026.11.12.1',
-  '9f6259f01b86c9afa2f6c2724f1484ee19405ddee8274df850b2dba8fb4f5aa1':'v2026.11.14','6559503067550d04725a828eab3ff88d34f92ed454f1148b322c28a659b74a33':'v2026.11.16','328ab433c4051853e936c2f39b09f4a5a89a3640e44356cd79fcb06e178d3ab3':'v2026.11.16.1','fbb6acc74ca6f76c42277f981695787adff8b2a58d006a83a4af0d6f063928c7':'v2026.11.17','8683c23d8c8b6ad94b830603631c866a8b4a8c8594f34a35fdbd6eca16e03a94':'v2026.11.17.1','e29aa7f0cb3a0a812eceb088824fada910a44dadf7778fa0b48a23395418d240':'v2026.11.18','a002fb57741d3ced0f23a089ed4caa8d7acd13b62838ded8fbf4f95576818e6f':'v2026.11.18.1','bebdff5fe55bd527ec6241eb9df2370ce277f66bcbe6fc04dd0cd7ff4c56893b':'v2026.11.19','2a6e6a01bd9622769206fe8445c63c202bcb3fc2928c8830308c78694b633e25':'v2026.11.20',
-  '71345d520d1fe708e8e0f2f215c02e745b676bba12b62c6823398978c0117f8d':'v2026.11.23',
-  '1fa49bd05102c188114465ddf4b377a6582895e379fc47e9accd1062ff02c497':'v2026.11.24',
-  '6a6907cb6f4eddbc37f3ce7e0f7953e482a7c494f9edaded9867984d39ed6bdc':'v2026.11.24.1',
-  'f0433a2e7ea624b153b93c33f4d1baa6016a5365022a0e1328c2ba3d41fe43c6':'v2026.11.26',
-  '1a8d9ce0dd8a080b188d205443e74c906f117a11dfa2d72532e2c188837fd2fc':'v2026.11.27',
-  '70c02bb6a902e7950d8d16cc236906f986565e836676867f2016d7df879c1a33':'v2026.11.27.1',
-  '95f398287319998dc5aa9a500cdbd2a7c38a7940e8230d54d975f156a89fd088':'v2026.11.28',
-  'f9ac144825c4641aaaafe0689dcfe566e3b44a09dfcf12b2f578e72ba07c4600':'v2026.11.30',
-  '3f87e05047ffb42df6107dc9038f599ea7e9ce5a13f0a052ab619966bd28ed8b':'v2026.11.03',
-  '37c3fdfd720b3446a916a876d2ca6b6447e1f2873b4be1d9af83722e26d3ce26':'v2026.11.02',
-  '0295bf054e039b415ba21c48543dea0331c5333c703d365b4663c191e90730e0':'v2026.11.01',
-  'b5d8f6b3ff12ba41147d80e061baa3bb9eb6032069d2aca646589e8fa7388118':'v2026.10.31',
-  '0fe49b32cc48e00f236150668c2ca0b30bf52af3d587657fa1fabf541ec304c4':'v2026.10.30',
-  '89aae0312ff88514f97eefd03cd1721a0847de2af99dc0f6cdd7486d976402c2':'v2026.10.29',
-  '36c7ff0cdb9eaf4b6e2070c08a36847a8872a2acaf4eeced5778dfd8c25be376':'v2026.10.28',
-  '80832dbc4d53c804e76a611ca8194dd741f9d3cecf523126b99f381cb36389f7':'v2026.10.25',
-  'b260d347eb035b21f66e2f23dfd63c49af0eb6287717e8d846a6583475f5ef16':'v2026.10.22.1',
-  '8cd35a2e7a914da0f20a96c5b4b40466846b4ad4b8a10b0550885a8fa4a50afc':'v2026.10.22',
-  '0707a62a58f51a6b4981ef29d10214a488ad0f23cd8d5b47af851279811e0ad7':'v2026.10.21'
-};
-// { sha, version }：version 為已知版本、'this'（同一次建置）或 null（未知）；undefined＝尚未算完
-window._parserTrust=undefined;
-function parserTrustOf(sha){ return Object.prototype.hasOwnProperty.call(PARSER_KNOWN_SHA256,sha)?PARSER_KNOWN_SHA256[sha]:null; }
-window.renderParserTrust=renderParserTrust;
-
-async function loadParserFunctions(){
-  if(_parserFnsCache)return _parserFnsCache;
-  let src=null;
-  // 注：移除了 fetch() 調用，改為完全離線模式
-  // 用戶必須上傳 switch-config-parser.html 檔案
-  const fileInput=document.getElementById('import-parser-file');
-  if(fileInput.files&&fileInput.files[0])src=await fileInput.files[0].text();
-  if(!src)throw new Error('NO_PARSER_SOURCE - 請上傳 switch-config-parser.html 檔案');
-  // 只有雜湊是已知官方版本，或使用者勾選確認，才執行上傳檔的程式（XN85）
-  const t=window._parserTrust, ok=t&&t.version;
-  const cf=document.getElementById('import-parser-confirm');
-  if(!ok&&!(cf&&cf.checked))throw new Error('PARSER_UNTRUSTED');
-  const scriptMatch=src.match(/<script>([\s\S]*)<\/script>/);
-  if(!scriptMatch)throw new Error('NO_SCRIPT_TAG');
-  const script=scriptMatch[1];
-  const stateIdx=script.indexOf('STATE');
-  const pure=stateIdx>0?script.slice(0,stateIdx):script;
-  // parseComware/parseCisco/parseAruba 內部都會呼叫 parseVRRP 與 parseVXLAN，但兩者定義在 STATE
-  // 標記之後；不能直接延伸擷取範圍，因為 STATE 後緊接著會操作 switch_analyzer 自己頁面 DOM 的
-  // 頂層程式碼（例如 logo-btn 的 addEventListener），在本頁面執行會因找不到對應元素而拋錯。
-  // parseVRRP/parseVXLAN 本身都是純函式（無 DOM 依賴），故單獨抽出兩者（到下一個會操作 DOM 的
-  // renderVRRP 之前為止）後以獨立函式附加，不牽動其餘範圍。
-  const extraStart=script.indexOf('function parseVRRP');
-  const extraEnd=script.indexOf('function renderVRRP');
-  const extraFnText=(extraStart>0&&extraEnd>extraStart)?script.slice(extraStart,extraEnd):'function parseVRRP(){return [];}\nfunction parseVXLAN(){return {vtep:"",vnis:[],evpn:[],tunnelMode:""};}';
-  const sandboxFn=new Function(pure+'\n'+extraFnText+'\nreturn { detectVendor:detectVendor, parseComware:parseComware, parseCisco:parseCisco, parseAruba:parseAruba, parseFortiSwitch:parseFortiSwitch, parseJuniper:parseJuniper, parseNXOS:parseNXOS, parseArista:parseArista, parseRuijie:parseRuijie, parseNetgear:parseNetgear, parseEdgeSwitch:parseEdgeSwitch, parseDellOS10:parseDellOS10, parseBrocade:parseBrocade, parseAlcatel:parseAlcatel, parseExtremeXOS:parseExtremeXOS, parseProCurve:parseProCurve, parseRouterOS:parseRouterOS, parseSONiC:parseSONiC, parsePlanet:parsePlanet, parseLACP:parseLACP, parseDHCP:parseDHCP, parseACL:parseACL, parseQoS:parseQoS, parseSecurity:parseSecurity, parseSTP:parseSTP, parseVRRP:parseVRRP, parseClassMaps:parseClassMaps, parseServicePolicy:parseServicePolicy, parseAristaClassMaps:parseAristaClassMaps, parseAristaServicePolicy:parseAristaServicePolicy, parseDellOS10ClassMaps:parseDellOS10ClassMaps, parseDellOS10ServicePolicy:parseDellOS10ServicePolicy };');
-  _parserFnsCache=sandboxFn();
-  return _parserFnsCache;
-}
-
 function showImportMsg(text,isError){
   const el=document.getElementById('import-msg');
   el.textContent=text;
@@ -278,25 +163,15 @@ async function parseAndImport(){
   // 可疑注入字串彩蛋（XN20，payload-sniff.js）：只提示，不影響分析
   if(typeof PayloadSniff!=='undefined')PayloadSniff.notify(text,_lang,m=>showEggToast(m,7000));
 
-  let fns=null;
-  try{
-    fns=await loadParserFunctions();
-  }catch(e){
-    /* 兩層都失敗，改用內建基礎解析 BasicParser；上傳檔未確認來源時提示（XN85） */
-    // 上傳檔未確認來源：停下來讓使用者決定，不默默改用基礎解析
-    if(e&&e.message==='PARSER_UNTRUSTED'){showImportMsg(tr('msg.parserUntrusted'),true);return;}
-  }
-  // UX45：沒上傳分析頁檔時，以隱藏 iframe 請同目錄的交換器分析頁完整解析（全部廠牌，與交換器分析交接同一份 parsed）；
+  // UX45：以隱藏 iframe 請同目錄的交換器分析頁完整解析（全部廠牌，與交換器分析交接同一份 parsed）；
   // 單檔版單獨開啟、找不到分析頁或逾時才用內建 BasicParser（只認 4 家，Arista／Brocade 等會被誤判成 Cisco）
   let framed=null;
-  if(!fns){
-    const btn=document.getElementById('import-btn');
-    if(btn)btn.disabled=true;
-    showImportMsg(tr('msg.importParsing'),false);
-    try{ const r=(await swAnalyzerFrame('_naSwParse','_naSwParseResult',[{text}],15000))[0]; if(r&&r.parsed&&r.parsed.vendor)framed=r.parsed; }
-    finally{ if(btn)btn.disabled=false; }
-  }
-  const api=fns||BasicParser;
+  const btn=document.getElementById('import-btn');
+  if(btn)btn.disabled=true;
+  showImportMsg(tr('msg.importParsing'),false);
+  try{ const r=(await swAnalyzerFrame('_naSwParse','_naSwParseResult',[{text}],15000))[0]; if(r&&r.parsed&&r.parsed.vendor)framed=r.parsed; }
+  finally{ if(btn)btn.disabled=false; }
+  const api=BasicParser;
 
   const vendor=framed?framed.vendor:api.detectVendor(text);
   if(!vendor||!['comware','cisco','aruba','fortiswitch','juniper','nxos','arista','dell-os10','brocade','alcatel','extreme','procurve','routeros','ruijie','netgear','edgeswitch','sonic','planet'].includes(vendor)){
@@ -335,7 +210,7 @@ async function parseAndImport(){
 
   // 解析結果幾乎是空的（介面與已宣告 VLAN 皆 0）：不改動使用者已填的表單（UX45，原本會清空並改廠牌），提示後改用交換器分析開啟
   if(importLooksSparse(parsed)){
-    showImportMsg(tr(fns||framed?'msg.importSparse':'msg.importNoVendor'),true);
+    showImportMsg(tr(framed?'msg.importSparse':'msg.importNoVendor'),true);
     appendImportAnalyzerButton();
     return;
   }
@@ -343,7 +218,7 @@ async function parseAndImport(){
   _importedOriginalText=text;
   const idBtn=document.getElementById('import-diff-btn');
   if(idBtn)idBtn.style.display='';
-  applyParsedConfigToForm(parsed,fns||(framed?buildAnalyzerFnsAdapter(parsed):null),text,vendor,genVendor);
+  applyParsedConfigToForm(parsed,framed?buildAnalyzerFnsAdapter(parsed):null,text,vendor,genVendor);
   snapshotImportedModel();
 }
 

@@ -165,16 +165,7 @@ function renderLangBar() {
   bar.querySelectorAll('.lang-btn').forEach(b => b.onclick = () => { currentLang = b.dataset.lang; saveLangPref(currentLang); renderAll(); });
 }
 
-function showEggToast(msg, duration) {
-  // 彩蛋改由右下角羊駝呈現（XN49，alpaca-buddy.js）：主動彩蛋出泡泡、被動彩蛋收進口袋
-  if (window.AlpacaBuddy) return window.AlpacaBuddy.say(msg, duration);
-  const t = document.createElement('div');
-  t.className = 'egg-toast';
-  t.textContent = msg;
-  document.body.appendChild(t);
-  setTimeout(() => t.classList.add('show'), 20);
-  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 400); }, duration || 3500);
-}
+// showEggToast() 在共用 toolkit-common.js（RV20）
 
 // 彩蛋：每個 .lang-egg 圖示各自對應一種語言，三連擊解鎖並立即切換＋顯示 toast
 const _EGG = {

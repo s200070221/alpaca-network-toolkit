@@ -1185,16 +1185,8 @@ document.addEventListener('DOMContentLoaded', () => {
   setLang(loadLangPref());
   autoLabelControls();
 // ── 彩蛋：Rage quit（連按 Esc 三次）────────────────────────
-(function(){
-  var _rq=0,_rqT;
-  document.addEventListener('keydown',function(e){
-    if(e.key!=='Escape')return;
-    clearTimeout(_rqT);
-    _rq++;
-    _rqT=setTimeout(function(){_rq=0;},1500);
-    if(_rq>=3){_rq=0;showEggToast(tr('egg.rage_quit'));}
-  });
-})();
+// 只吐槽、不清除（hasData 一律 false），計數在共用 tkEscEgg（RV20）
+tkEscEgg({ msg: function(){ return tr('egg.rage_quit'); }, hasData: function(){ return false; }, clear: function(){}, toast: function(m){ showEggToast(m); }, labels: function(){ return {}; } });
   // 2026-09 資安審查修復：JSON 解析失敗／已過期的 key 一律清除（不論是否為本工具負責消費的
   // key），讓任一工具頁面被開啟都能順手清掉整個交接命名空間裡的殘留，縮小放棄交接流程（如彈出
   // 視窗被攔截、使用者關掉分頁）後明碼機敏內容殘留的曝險窗口；本工具負責消費 `_netAnalyzer_pending`
@@ -1202,20 +1194,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // 「匿名化完成後轉送給下一個工具」改寫入獨立 key `_netAnalyzer_anonResult`（見 _sendToAnalysisTool()），
   // 不再沿用 `_netAnalyzer_pending`，避免與 hub 直接轉送的寫入互相搶寫/誤讀（故此處不消費該 key）。
   (function(){
-    var TTL = {_netAnalyzer_pending:10000, _netAnalyzer_anonThenOpen:30000, _netAnalyzer_anonResult:30000, _netAnalyzer_swParsedModel:30000, _netAnalyzer_fwQuery:30000, _netAnalyzer_swPortQuery:30000, _netAnalyzer_route:30000};
-    var parsed = {};
-    // 隱私模式或封鎖網站資料時 localStorage 存取會拋例外，整段略過（不影響頁面其餘功能）
-    Object.keys(TTL).forEach(function(k){
-      try {
-        var raw = localStorage.getItem(k);
-        if (!raw) return;
-        try {
-          var d = JSON.parse(raw);
-          if (Date.now() - d.ts > TTL[k]) { localStorage.removeItem(k); return; }
-          parsed[k] = d;
-        } catch(e) { localStorage.removeItem(k); }
-      } catch(e) {}
-    });
+    // 交接 key 清單與過期清理在共用 toolkit-common.js（RV20）
+    var parsed = tkHandoffScan();
     if (parsed['_netAnalyzer_pending']) {
       localStorage.removeItem('_netAnalyzer_pending');
       var d = parsed['_netAnalyzer_pending'];
@@ -1298,16 +1278,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 })();
 
-function showEggToast(msg, duration=3500) {
-  // 彩蛋改由右下角羊駝呈現（XN49，alpaca-buddy.js）：主動彩蛋出泡泡、被動彩蛋收進口袋
-  if (window.AlpacaBuddy) return window.AlpacaBuddy.say(msg, duration);
-  const t = document.createElement('div');
-  t.className = 'egg-toast';
-  t.textContent = msg;
-  document.body.appendChild(t);
-  setTimeout(() => t.classList.add('show'), 20);
-  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 400); }, duration);
-}
+// showEggToast() 在共用 toolkit-common.js（RV20）
 
 // ============================================================
 // EASTER EGGS
@@ -1356,44 +1327,7 @@ function startBeanRain() {
   });
 })();
 
-function startMatrixRain() {
-  if (document.querySelector('.matrix-overlay')) return;
-  const overlay = document.createElement('div');
-  overlay.className = 'matrix-overlay';
-  document.body.appendChild(overlay);
-
-  const words = [
-    'REDACTED_HASH','REDACTED_PSK','REDACTED_KEY',
-    'REDACTED_PASSWORD','REDACTED_COMMUNITY','REDACTED_COMMENT',
-    'REDACTED_CERT','REDACTED_TOKEN','REDACTED',
-    '192.0.2.x','198.51.100.x','203.0.113.x',
-    'user-001','fw-device-001','ssid-001','alias-001',
-    '██████████','░░░░░░░░░░'
-  ];
-  const cols = Math.floor(window.innerWidth / 96) + 2;
-  for (let i = 0; i < cols; i++) {
-    const col = document.createElement('div');
-    col.className = 'matrix-col';
-    col.style.left = (i * 96) + 'px';
-    const dur = 5 + Math.random() * 6;
-    col.style.animation = `matrixDrop ${dur}s linear forwards`;
-    col.style.animationDelay = (Math.random() * 2.5) + 's';
-    const lines = 12 + Math.floor(Math.random() * 10);
-    for (let j = 0; j < lines; j++) {
-      const span = document.createElement('span');
-      span.textContent = words[Math.floor(Math.random() * words.length)];
-      const brightness = 0.25 + Math.random() * 0.75;
-      span.style.color = j === lines - 1 ? '#ffffff' : `rgba(0,200,240,${brightness})`;
-      span.style.textShadow = j === lines - 1 ? '0 0 8px #00c8f0' : 'none';
-      col.appendChild(span);
-    }
-    overlay.appendChild(col);
-  }
-  // 點擊或 9 秒後關閉
-  const close = () => overlay.remove();
-  overlay.addEventListener('click', close);
-  setTimeout(close, 9000);
-}
+function startMatrixRain(){ tkMatrixRain([ 'REDACTED_HASH','REDACTED_PSK','REDACTED_KEY', 'REDACTED_PASSWORD','REDACTED_COMMUNITY','REDACTED_COMMENT', 'REDACTED_CERT','REDACTED_TOKEN','REDACTED', '192.0.2.x','198.51.100.x','203.0.113.x', 'user-001','fw-device-001','ssid-001','alias-001', '██████████','░░░░░░░░░░' ]); }   // 共用 toolkit-common.js（RV20），這裡只留字詞
 
 // ── 彩蛋 3：廠牌 badge 點 7 下 → 羊駝核可 ─────────────────
 (function setupBadgeSecret() {

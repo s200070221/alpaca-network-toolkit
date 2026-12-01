@@ -5,16 +5,8 @@ setLang(loadLangPref());
 checkAchievements();
 autoLabelControls();
 // ── 彩蛋：Rage quit（連按 Esc 三次）────────────────────────
-(function(){
-  var _rq=0,_rqT;
-  document.addEventListener('keydown',function(e){
-    if(e.key!=='Escape')return;
-    clearTimeout(_rqT);
-    _rq++;
-    _rqT=setTimeout(function(){_rq=0;},1500);
-    if(_rq>=3){_rq=0;showEggToast(tr('egg.rage_quit'));}
-  });
-})();
+// 只吐槽、不清除（hasData 一律 false），計數在共用 tkEscEgg（RV20）
+tkEscEgg({ msg: function(){ return tr('egg.rage_quit'); }, hasData: function(){ return false; }, clear: function(){}, toast: function(m){ showEggToast(m); }, labels: function(){ return {}; } });
 document.getElementById('alpaca-btn').title = tr('egg.alpaca');
 checkFiles();
 hubRoute();   // 首頁導引頁（UX39）：依網址 #<畫面 id> 開啟對應畫面

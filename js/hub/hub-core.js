@@ -201,15 +201,7 @@ async function checkFiles() {
 }
 
 // ── showEggToast（共用）────────────────────────────────────────────
-function showEggToast(msg) {
-  // 彩蛋改由右下角羊駝呈現（XN49，alpaca-buddy.js）：主動彩蛋出泡泡、被動彩蛋收進口袋
-  if (window.AlpacaBuddy) return window.AlpacaBuddy.say(msg, undefined);
-  const t = document.createElement('div');
-  t.className = 'qapla-toast';
-  t.textContent = msg;
-  document.body.appendChild(t);
-  t.addEventListener('animationend', e => { if(e.animationName==='qapla-out') t.remove(); });
-}
+// showEggToast() 在共用 toolkit-common.js（RV20）
 
 // 彩蛋：愚人節（本機日期 4/1）標題前加 🦙 並跳提示；window._aprilFools 供會重設標題的工具沿用（2026-10-14，6 個工具各一份）
 (function(){

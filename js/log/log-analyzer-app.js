@@ -1220,17 +1220,8 @@ renderAll();
 // 曝險窗口；本工具非匿名化轉送鏈的目標，故不消費 `_netAnalyzer_anonThenOpen`/`_netAnalyzer_anonResult`，
 // 僅在過期時順手清掉。
 (function(){
-  var TTL = {_netAnalyzer_pending:10000, _netAnalyzer_anonThenOpen:30000, _netAnalyzer_anonResult:30000, _netAnalyzer_swParsedModel:30000, _netAnalyzer_fwQuery:30000, _netAnalyzer_swPortQuery:30000, _netAnalyzer_route:30000};
-  var ownData = null;
-  Object.keys(TTL).forEach(function(k){
-    var raw = localStorage.getItem(k);
-    if (!raw) return;
-    try {
-      var d = JSON.parse(raw);
-      if (Date.now() - d.ts > TTL[k]) { localStorage.removeItem(k); return; }
-      if (k === '_netAnalyzer_pending') ownData = d;
-    } catch(e) { localStorage.removeItem(k); }
-  });
+  // 交接 key 清單與過期清理在共用 toolkit-common.js（RV20）
+  var ownData = tkHandoffScan()['_netAnalyzer_pending'];
   if (!ownData) return;
   localStorage.removeItem('_netAnalyzer_pending');
   var pa = document.getElementById('paste-area');

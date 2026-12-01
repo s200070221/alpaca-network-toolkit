@@ -266,3 +266,80 @@ function tkKbdClickables() {
 if (typeof document !== 'undefined' && document.addEventListener) {
   if (document.body) tkKbdClickables(); else document.addEventListener('DOMContentLoaded', tkKbdClickables);
 }
+
+// ── 一次性交接 key（RV20）：6 頁原本各有一份相同的清單與掃描迴圈，新增交接 key 只改這裡 ──
+// 開頁時 tkHandoffScan() 掃描全部 key：JSON 壞掉或過期的一律刪除（不論是不是本工具負責），回傳仍有效的 {key: data}；
+// 各工具只取自己負責的再 removeItem。封鎖儲存區時 localStorage 存取會拋錯，回傳空物件
+var TK_HANDOFF_TTL = { _netAnalyzer_pending: 10000, _netAnalyzer_anonThenOpen: 30000, _netAnalyzer_anonResult: 30000, _netAnalyzer_swParsedModel: 30000, _netAnalyzer_fwQuery: 30000, _netAnalyzer_swPortQuery: 30000, _netAnalyzer_route: 30000 };
+function tkHandoffScan() {
+  var out = Object.create(null);
+  try {
+    Object.keys(TK_HANDOFF_TTL).forEach(function (k) {
+      var raw = localStorage.getItem(k);
+      if (!raw) return;
+      try {
+        var d = JSON.parse(raw);
+        if (!d || Date.now() - d.ts > TK_HANDOFF_TTL[k]) { localStorage.removeItem(k); return; }
+        out[k] = d;
+      } catch (e) { localStorage.removeItem(k); }
+    });
+  } catch (e) { /* 封鎖儲存區 */ }
+  return out;
+}
+
+// ── 彩蛋提示與 Matrix 雨（RV20）：原本 6 頁各一份 showEggToast、4 頁各一份 startMatrixRain ──
+// 彩蛋改由右下角羊駝呈現（XN49，alpaca-buddy.js）；羊駝夥伴沒載入時才用 .egg-toast 淡入淡出
+function showEggToast(msg, duration) {
+  if (window.AlpacaBuddy) return window.AlpacaBuddy.say(msg, duration);
+  var t = document.createElement('div');
+  t.className = 'egg-toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(function () { t.classList.add('show'); }, 20);
+  setTimeout(function () { t.classList.remove('show'); setTimeout(function () { t.remove(); }, 400); }, duration || 3500);
+}
+// words：各工具自己的字詞清單（只差這個）
+function tkMatrixRain(words) {
+  if (document.querySelector('.matrix-overlay')) return;
+  var overlay = document.createElement('div');
+  overlay.className = 'matrix-overlay';
+  document.body.appendChild(overlay);
+  var cols = Math.floor(window.innerWidth / 96) + 2;
+  for (var i = 0; i < cols; i++) {
+    var col = document.createElement('div');
+    col.className = 'matrix-col';
+    col.style.left = (i * 96) + 'px';
+    col.style.animation = 'matrixDrop ' + (5 + Math.random() * 6) + 's linear forwards';
+    col.style.animationDelay = (Math.random() * 2.5) + 's';
+    var lines = 12 + Math.floor(Math.random() * 10);
+    for (var j = 0; j < lines; j++) {
+      var span = document.createElement('span');
+      span.textContent = words[Math.floor(Math.random() * words.length)];
+      var br = 0.25 + Math.random() * 0.75;
+      span.style.color = j === lines - 1 ? '#ffffff' : 'rgba(0,200,240,' + br + ')';
+      span.style.textShadow = j === lines - 1 ? '0 0 8px #00c8f0' : 'none';
+      col.appendChild(span);
+    }
+    overlay.appendChild(col);
+  }
+  var close = function () { overlay.remove(); };
+  overlay.addEventListener('click', close);
+  setTimeout(close, 9000);
+}
+
+// ── 語言切換列（RV20）：防火牆、交換器分析、去識別化原本各寫一份相同的 HTML（3 個正式語言＋11 個解鎖後才顯示的
+// 彩蛋語言按鈕＋10 個彩蛋圖示）。頁面放空的 <div class="lang-switcher"></div> 後緊接行內 tkFillLangSwitcher()，
+// 後面載入的程式看到的 DOM 與原本寫死時相同。入口頁、產生器、log 的切換列寫法不同，不用這個
+var TK_LANG_BTNS = [['zhTW', '繁中'], ['en', 'EN'], ['ja', '日本語'],
+  ['tlh', "Qo'noS", 'lang-klingon'], ['pirate', '☠ Arr'], ['leet', '1337'], ['emoji', '🌈'], ['uwu', 'UwU'], ['bureau', '公文'],
+  ['cat', 'nyaa'], ['bean', '🥕🫛🌽'], ['alpaca', '🦙咩'], ['yanse', '😮‍💨 算了'], ['wuxia', '武林']];
+var TK_LANG_EGGS = [['pirate', '⚓'], ['leet', '💾'], ['emoji', '🌈'], ['uwu', '🐾'], ['bureau', '📋'], ['cat', '🐱'], ['bean', '🫛'], ['alpaca', '🦙'], ['yanse', '😮‍💨'], ['wuxia', '⚔️']];
+function tkLangSwitcherHtml() {
+  return TK_LANG_BTNS.map(function (b, i) {
+    if (i < 3) return '<button class="lang-btn' + (i === 0 ? ' active' : '') + '" data-lang="' + b[0] + '" onclick="setLang(\'' + b[0] + '\')">' + b[1] + '</button>';
+    return '<button class="lang-btn" id="' + (b[2] || 'lang-' + b[0]) + '" data-lang="' + b[0] + '" onclick="setLang(\'' + b[0] + '\')" style="display:none">' + b[1] + '</button>';
+  }).join('') + TK_LANG_EGGS.map(function (e) { return '<span class="lang-egg" id="egg-' + e[0] + '">' + e[1] + '</span>'; }).join('');
+}
+function tkFillLangSwitcher() {
+  var all = document.querySelectorAll('.lang-switcher'), el = all[all.length - 1];
+  if (el && !el.children.length) el.innerHTML = tkLangSwitcherHtml();
+}

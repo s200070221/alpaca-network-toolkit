@@ -43,21 +43,8 @@ function _dispatchWithAnon(toolIdx, vendor) {
 // 使用者沒有理它），繞回首頁時不需要專屬處理程序也能清掉殘留，縮小明碼內容的曝險窗口。本頁本身
 // 是這些 key 的生產端、不消費任何一個，故只做過期即清，不讀取 .text 內容。
 // 一次性交接 key 與存活時間（ms）；入口頁「本機儲存資料」面板（XN104，hub-workspace.js）也用這份清單
-const HANDOFF_TTL = {_netAnalyzer_pending:10000, _netAnalyzer_anonThenOpen:30000, _netAnalyzer_anonResult:30000, _netAnalyzer_swParsedModel:30000, _netAnalyzer_fwQuery:30000, _netAnalyzer_swPortQuery:30000, _netAnalyzer_route:30000};
-(function(){
-  var TTL = HANDOFF_TTL;
-  // 瀏覽器封鎖儲存區時 localStorage 存取本身會丟錯，整段包起來避免中斷後續腳本
-  try {
-    Object.keys(TTL).forEach(function(k){
-      var raw = localStorage.getItem(k);
-      if (!raw) return;
-      try {
-        var d = JSON.parse(raw);
-        if (Date.now() - d.ts > TTL[k]) localStorage.removeItem(k);
-      } catch(e) { localStorage.removeItem(k); }
-    });
-  } catch(e) {}
-})();
+const HANDOFF_TTL = TK_HANDOFF_TTL;   // 清單在共用 toolkit-common.js（RV20）
+tkHandoffScan();   // 入口頁只清掉過期與壞掉的交接 key，不消費
 
 // Phase 4 第 17 項：顯示 config_anonymizer 寫入的 rolling-history（`_netAnalyzer_anonHistory`，
 // 最近 5 筆 {name,vendor,ts}，無 TTL——這是持續累積的小型歷史，不是一次性交接 key，故不與上面

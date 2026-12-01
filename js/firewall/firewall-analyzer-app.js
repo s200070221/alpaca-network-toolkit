@@ -3825,16 +3825,7 @@ function onParsed(){
   window.startBeanRain = startBeanRain;
 
   // ── Toast helper（供所有彩蛋使用）────────────────────────
-  function showEggToast(msg, duration=3500) {
-    // 彩蛋改由右下角羊駝呈現（XN49，alpaca-buddy.js）：主動彩蛋出泡泡、被動彩蛋收進口袋
-    if (window.AlpacaBuddy) return window.AlpacaBuddy.say(msg, duration);
-    const t = document.createElement('div');
-    t.className = 'egg-toast';
-    t.textContent = msg;
-    document.body.appendChild(t);
-    setTimeout(() => t.classList.add('show'), 20);
-    setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 400); }, duration);
-  }
+  // showEggToast() 在共用 toolkit-common.js（RV20）
   window.showEggToast = showEggToast;
 
   // checkAnalyzeEggs()（分析完成後觸發條件型彩蛋）已搬到 firewall-analyzer-eggs.js

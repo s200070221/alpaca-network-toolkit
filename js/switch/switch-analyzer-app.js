@@ -96,35 +96,7 @@ function startRain(alpaca){
 // 有結果時先確認再清除（UX47，共用 tkEscEgg）
 tkEscEgg({ msg: function(){ return tr('egg.rage_quit'); }, hasData: function(){ return !!parsed; }, clear: function(){ resetAll(); }, toast: function(m){ _showSwitchToast(m); }, labels: function(){ return { q: tr('egg.clear_q'), yes: tr('egg.clear_yes'), no: tr('egg.clear_no') }; } });
 
-function startMatrixRain(){
-  if(document.querySelector('.matrix-overlay'))return;
-  const overlay=document.createElement('div');
-  overlay.className='matrix-overlay';
-  document.body.appendChild(overlay);
-  const words=['VLAN','TRUNK','ACCESS','STP','LACP','OSPF','BGP','VRRP','VLT','IRF','VSF','MAC','ARP','ACL','QoS','PVID','TAGGED','DHCP','SNMP','REDACTED_SECRET','10.x.x.x','██████████','░░░░░░░░░░'];
-  const cols=Math.floor(window.innerWidth/96)+2;
-  for(let i=0;i<cols;i++){
-    const col=document.createElement('div');
-    col.className='matrix-col';
-    col.style.left=(i*96)+'px';
-    const dur=5+Math.random()*6;
-    col.style.animation=`matrixDrop ${dur}s linear forwards`;
-    col.style.animationDelay=(Math.random()*2.5)+'s';
-    const lines=12+Math.floor(Math.random()*10);
-    for(let j=0;j<lines;j++){
-      const span=document.createElement('span');
-      span.textContent=words[Math.floor(Math.random()*words.length)];
-      const br=0.25+Math.random()*0.75;
-      span.style.color=j===lines-1?'#ffffff':`rgba(0,200,240,${br})`;
-      span.style.textShadow=j===lines-1?'0 0 8px #00c8f0':'none';
-      col.appendChild(span);
-    }
-    overlay.appendChild(col);
-  }
-  const close=()=>overlay.remove();
-  overlay.addEventListener('click',close);
-  setTimeout(close,9000);
-}
+function startMatrixRain(){ tkMatrixRain(['VLAN','TRUNK','ACCESS','STP','LACP','OSPF','BGP','VRRP','VLT','IRF','VSF','MAC','ARP','ACL','QoS','PVID','TAGGED','DHCP','SNMP','REDACTED_SECRET','10.x.x.x','██████████','░░░░░░░░░░']); }   // 共用 toolkit-common.js（RV20），這裡只留字詞
 
 // ── 彩蛋 3：vendor badge 連點 7 下 → 羊駝核可 ──────────
 (function setupVendorBadge(){
@@ -171,16 +143,7 @@ function clearFile(){
   document.getElementById('file-chip').style.display='none';
   document.getElementById('paste-area').value='';
 }
-function showEggToast(msg, duration=3500) {
-  // 彩蛋改由右下角羊駝呈現（XN49，alpaca-buddy.js）：主動彩蛋出泡泡、被動彩蛋收進口袋
-  if (window.AlpacaBuddy) return window.AlpacaBuddy.say(msg, duration);
-  const t = document.createElement('div');
-  t.className = 'egg-toast';
-  t.textContent = msg;
-  document.body.appendChild(t);
-  setTimeout(() => t.classList.add('show'), 20);
-  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 400); }, duration);
-}
+// showEggToast() 在共用 toolkit-common.js（RV20）
 
 function checkSwitchEggs(p) {
   // 彩蛋2：特殊 hostname

@@ -15,17 +15,8 @@
 (function(){
   // 去識別化結構自檢用的隱藏頁面（?structcheck=1）不碰交接 key，避免搶走使用者另一個分頁要接收的內容
   if (/[?&]structcheck=1(?:&|$)/.test(location.search)) return;
-  var TTL = {_netAnalyzer_pending:10000, _netAnalyzer_anonThenOpen:30000, _netAnalyzer_anonResult:30000, _netAnalyzer_swParsedModel:30000, _netAnalyzer_fwQuery:30000, _netAnalyzer_swPortQuery:30000, _netAnalyzer_route:30000};
-  var parsed = {};
-  Object.keys(TTL).forEach(function(k){
-    var raw = localStorage.getItem(k);
-    if (!raw) return;
-    try {
-      var d = JSON.parse(raw);
-      if (Date.now() - d.ts > TTL[k]) { localStorage.removeItem(k); return; }
-      parsed[k] = d;
-    } catch(e) { localStorage.removeItem(k); }
-  });
+  // 交接 key 清單與過期清理在共用 toolkit-common.js（RV20）
+  var parsed = tkHandoffScan();
   var d = parsed['_netAnalyzer_pending'] || parsed['_netAnalyzer_anonResult'];
   if (d) {
     localStorage.removeItem(parsed['_netAnalyzer_pending'] ? '_netAnalyzer_pending' : '_netAnalyzer_anonResult');
@@ -96,35 +87,7 @@ autoLabelControls();
   });
 })();
 
-function startMatrixRain(){
-  if(document.querySelector('.matrix-overlay'))return;
-  const overlay=document.createElement('div');
-  overlay.className='matrix-overlay';
-  document.body.appendChild(overlay);
-  const words=['ALLOW','DENY','NAT','VPN','ACL','ZONE','POLICY','IPSEC','DMZ','THREAT','REDACTED_SECRET','10.x.x.x','██████████','░░░░░░░░░░'];
-  const cols=Math.floor(window.innerWidth/96)+2;
-  for(let i=0;i<cols;i++){
-    const col=document.createElement('div');
-    col.className='matrix-col';
-    col.style.left=(i*96)+'px';
-    const dur=5+Math.random()*6;
-    col.style.animation=`matrixDrop ${dur}s linear forwards`;
-    col.style.animationDelay=(Math.random()*2.5)+'s';
-    const lines=12+Math.floor(Math.random()*10);
-    for(let j=0;j<lines;j++){
-      const span=document.createElement('span');
-      span.textContent=words[Math.floor(Math.random()*words.length)];
-      const br=0.25+Math.random()*0.75;
-      span.style.color=j===lines-1?'#ffffff':`rgba(0,200,240,${br})`;
-      span.style.textShadow=j===lines-1?'0 0 8px #00c8f0':'none';
-      col.appendChild(span);
-    }
-    overlay.appendChild(col);
-  }
-  const close=()=>overlay.remove();
-  overlay.addEventListener('click',close);
-  setTimeout(close,9000);
-}
+function startMatrixRain(){ tkMatrixRain(['ALLOW','DENY','NAT','VPN','ACL','ZONE','POLICY','IPSEC','DMZ','THREAT','REDACTED_SECRET','10.x.x.x','██████████','░░░░░░░░░░']); }   // 共用 toolkit-common.js（RV20），這裡只留字詞
 
 // 彩蛋：愚人節（本機日期 4/1）標題前加 🦙 並跳提示；window._aprilFools 供會重設標題的工具沿用（2026-10-14，6 個工具各一份）
 (function(){

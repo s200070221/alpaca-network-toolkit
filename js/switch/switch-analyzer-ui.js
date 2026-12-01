@@ -61,17 +61,8 @@ _initParseCoverageMatrix();
 (function(){
   // 去識別化結構自檢用的隱藏頁面（?structcheck=1）不碰交接 key，避免搶走使用者另一個分頁要接收的內容
   if (/[?&]structcheck=1(?:&|$)/.test(location.search)) return;
-  var TTL = {_netAnalyzer_pending:10000, _netAnalyzer_anonThenOpen:30000, _netAnalyzer_anonResult:30000, _netAnalyzer_swParsedModel:30000, _netAnalyzer_fwQuery:30000, _netAnalyzer_swPortQuery:30000, _netAnalyzer_route:30000};
-  var parsed = {};
-  Object.keys(TTL).forEach(function(k){
-    var raw = localStorage.getItem(k);
-    if (!raw) return;
-    try {
-      var d = JSON.parse(raw);
-      if (Date.now() - d.ts > TTL[k]) { localStorage.removeItem(k); return; }
-      parsed[k] = d;
-    } catch(e) { localStorage.removeItem(k); }
-  });
+  // 交接 key 清單與過期清理在共用 toolkit-common.js（RV20）
+  var parsed = tkHandoffScan();
   // 本工具不消費 `_netAnalyzer_swParsedModel`（那是本工具自己送給 switch_config_generator 的
   // 結構化交接 key），若使用者剛好把這個分頁重新整理，僅需清掉過期值，不需讀取
   // log → 交換器介面對照（YH）：查詢先暫存在記憶體，載入設定後顯示該埠資料
