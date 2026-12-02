@@ -661,7 +661,8 @@ th{background:#2c3e50;color:#fff;padding:8px 9px;text-align:left;font-weight:600
 td{padding:7px 9px;border-bottom:1px solid #eee;vertical-align:top;word-break:break-word;overflow-wrap:break-word}
 tr:nth-child(even) td{background:#f9fafb}
 .mono{font-family:'Courier New',monospace;font-size:11px}
-.badge{display:inline-block;padding:1px 8px;border-radius:4px;font-size:11px;font-weight:700;color:#fff}
+.badge{display:inline-block;padding:1px 8px;border-radius:4px;font-size:11px;font-weight:700;color:#fff;white-space:nowrap}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .empty{text-align:center;color:#aaa;font-style:italic;padding:16px 0}
 .rpt-subtitle{color:#64748b;font-size:12px;margin-bottom:20px;font-family:monospace;border-left:4px solid #3498db;padding-left:8px}
 @media print{body{background:#fff;padding:0}.card{box-shadow:none;break-inside:avoid}th{-webkit-print-color-adjust:exact;print-color-adjust:exact}}`;
@@ -715,6 +716,8 @@ function buildReportSummaryText(issues, chains) {
   // 高風險數字（例：1 筆「嚴重」問題摘要顯示 0 筆高風險），與使用者直覺相反
   return tr('report.summary')
     .replace('{total}', issues.length)
+    .replace('{critical}', sum.Critical)
+    .replace('{highonly}', sum.High)
     .replace('{high}', sum.Critical + sum.High)
     .replace('{medium}', sum.Medium)
     .replace('{chains}', chains.length);
@@ -909,7 +912,7 @@ function exportLogReport(mode) {
   const fwvReportHtml = fwvRows.length ? `<div class="card"><h2>${esc(tr('fwv.report_title'))}</h2><p style="font-size:12px;color:#555">${esc(tr('fwv.report_note'))}</p><ul style="padding-left:20px">${fwvRows.map(x =>
     `<li style="margin:4px 0">${esc(issueCategoryLabel(x.is.category))}：${esc([x.v.accept ? tr('fwv.allow').replace('{n}', x.v.accept) : '', x.v.deny ? tr('fwv.deny').replace('{n}', x.v.deny) : '', x.v.unknown ? tr('fwv.unknown').replace('{n}', x.v.unknown) : ''].filter(Boolean).join('、'))}${x.v.reachable ? ' — ' + esc(tr('fwv.reachable').replace('{n}', x.v.reachable)) : ''}${x.v.mismatch ? ' — ' + esc(tr('fwv.mismatch').replace('{n}', x.v.mismatch)) : ''}</li>`).join('')}</ul></div>` : '';
 
-  const reportHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(tr('app.title'))} — ${esc(tr('report.title'))}</title>
+  let reportHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(tr('app.title'))} — ${esc(tr('report.title'))}</title>
 <style>${REPORT_CSS}</style></head><body><div class="wrap">
 <h1>${esc(tr('app.title'))} — ${esc(tr('report.title'))}</h1>
 <div class="rpt-subtitle">${esc(tr('report.generated_by'))} · ${esc(new Date().toLocaleString(tkLocale()))} · ${esc(tr('report.total_events'))}: ${EVENTS.length} · ${esc(tr('report.formats'))}: ${esc(formats.join(', ') || '-')}</div>
@@ -917,13 +920,15 @@ function exportLogReport(mode) {
 ${urgentHtml}
 ${fwvReportHtml}
 ${rotationTableHtml(buildRotationList(ISSUES), true)}
-<div class="card"><h2>${esc(tr('report.severity_summary'))}</h2><div class="meta-grid">${metaCards}</div></div>
+<div class="card"><h2>${esc(tr('report.severity_summary'))}</h2><div class="meta-grid">${metaCards}</div><p style="font-size:12px;color:#64748b;margin:8px 0 0">${esc(tr('report.severity_note'))}</p></div>
 <div class="card"><h2>${esc(tr('results.timeline_label'))}</h2>${buildReportTimelineSVG(EVENTS)}</div>
-<div class="card"><h2>${esc(tr('issues.title'))}</h2><table><thead><tr><th>${esc(tr('issues.col_category'))}</th><th>${esc(tr('issues.col_severity'))}</th><th>${esc(tr('issues.col_count'))}</th><th>${esc(tr('issues.col_confidence'))}</th><th>${esc(tr('issues.col_source'))}</th><th>${esc(tr('issues.col_basis'))}</th><th>${esc(tr('issues.col_sample'))}</th><th>${esc(tr('issues.col_note'))}</th><th>${esc(tr('issues.col_status'))}</th></tr></thead><tbody>${issuesRows}</tbody></table></div>
+<div class="card"><h2>${esc(tr('issues.title').replace(/^[\u2460-\u2473]\s*/, ''))}</h2><table><thead><tr><th>${esc(tr('issues.col_category'))}</th><th>${esc(tr('issues.col_severity'))}</th><th>${esc(tr('issues.col_count'))}</th><th>${esc(tr('issues.col_confidence'))}</th><th>${esc(tr('issues.col_source'))}</th><th>${esc(tr('issues.col_basis'))}</th><th>${esc(tr('issues.col_sample'))}</th><th>${esc(tr('issues.col_note'))}</th><th>${esc(tr('issues.col_status'))}</th></tr></thead><tbody>${issuesRows}</tbody></table></div>
 <div class="card"><h2>${esc(tr('chain.title'))}</h2><table><thead><tr><th>${esc(tr('chain.col_actor'))}</th><th>${esc(tr('issues.col_severity'))}</th><th>${esc(tr('chain.col_stages'))}</th><th>${esc(tr('chain.col_first'))}</th><th>${esc(tr('chain.col_last'))}</th><th>${esc(tr('chain.col_span'))}</th></tr></thead><tbody>${chainsRows}</tbody></table></div>
 <div class="card"><h2>${esc(tr('report.sample_events'))}（${sampleEvents.length}/${EVENTS.length}）</h2><table><thead><tr><th>${esc(tr('results.col_severity'))}</th><th>${esc(tr('results.col_time'))}</th><th>${esc(tr('results.col_host'))}</th><th>${esc(tr('results.col_format'))}</th><th>${esc(tr('results.col_category'))}</th><th>${esc(tr('results.col_msg'))}</th></tr></thead><tbody>${eventsRows}</tbody></table></div>
 </div></body></html>`;
 
+  // 表格包進可橫向捲動的容器（UX54），手機開報告時頁面本身不超出螢幕
+  reportHtml = reportHtml.replace(/<table\b/g, '<div class="tw"><table').replace(/<\/table>/g, '</table></div>');
   if (mode === 'print') {
     const printWin = window.open('', '_blank');
     if (!printWin) { alert(tr('err.popup_blocked')); return; }

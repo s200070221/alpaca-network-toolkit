@@ -925,7 +925,8 @@ td{padding:8px 10px;border-bottom:1px solid #eee;vertical-align:top;word-break:b
 tr:nth-child(even) td{background:#f9fafb}
 tr:hover td{background:#edf2f7}
 .mono{font-family:'Courier New',monospace;font-size:12px}
-.badge{display:inline-block;padding:1px 8px;border-radius:4px;font-size:11px;font-weight:700}
+.badge{display:inline-block;padding:1px 8px;border-radius:4px;font-size:11px;font-weight:700;white-space:nowrap}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .badge-allow{background:#d1fae5;color:#065f46}.badge-deny{background:#fee2e2;color:#991b1b}
 .up{color:#27ae60;font-weight:700}.down{color:#e74c3c;font-weight:700}
 .empty{text-align:center;color:#aaa;font-style:italic;padding:16px 0}
@@ -971,7 +972,7 @@ function exportHTMLReport(mode){
   // exportHTML 內動態 vendor 標籤（含 brocade/ruckus 品牌切換）必須在 template literal
   // 外面先計算，不可用 ${(() => {...})()} 內嵌（既有慣例，見 CLAUDE.md exportHTML 規則）
   const rptVendorLabel=(typeof SW_BRAND_LABEL!=='undefined'&&SW_BRAND_LABEL[p.sys&&p.sys.brand])||({'comware':'H3C / HPE Comware','arista':'Arista EOS','ruijie':'Ruijie RGOS','netgear':'Netgear M4300','edgeswitch':'Ubiquiti EdgeSwitch','cisco':'Cisco IOS/IOS-XE','nxos':'Cisco NX-OS','aruba':'Aruba CX','procurve':'Aruba ProCurve','fortiswitch':'FortiSwitch','juniper':'Juniper Networks','extreme':'Extreme Networks','alcatel':'Alcatel OmniSwitch','brocade':p.sys?.brand==='ruckus'?'Ruckus ICX':'Brocade FastIron/ICX','dell-os10':'Dell EMC Networking','planet':'Planet Technology','routeros':'MikroTik RouterOS','sonic':'SONiC','cumulus':'NVIDIA Cumulus Linux','voss':'Extreme VOSS / Fabric Engine','efos':'Broadcom EFOS','netgearsmart':'Netgear Smart Managed Pro','tplink':'TP-Link JetStream','dlink':'D-Link DGS','zyxelsw':'Zyxel GS/XGS','onyx':'NVIDIA Onyx','netgearsmart':'Netgear Smart Managed Pro'})[p.vendor]||p.vendor;
-  const reportHtml=`<!DOCTYPE html>
+  let reportHtml=`<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
@@ -989,7 +990,7 @@ function exportHTMLReport(mode){
   <h2>${tr('rpt.device_overview')}</h2>
   <div class="meta-grid">
     <div class="meta-item"><div class="meta-label">${tr('rpt.meta_hostname')}</div><div class="meta-value">${esc(p.sys.hostname)}</div></div>
-    <div class="meta-item"><div class="meta-label">${tr('rpt.meta_vendor')}</div><div class="meta-value">${esc(p.vendor||'—')}</div></div>
+    <div class="meta-item"><div class="meta-label">${tr('rpt.meta_vendor')}</div><div class="meta-value" style="font-size:13px">${esc(rptVendorLabel||p.vendor||'—')}</div></div>
     <div class="meta-item"><div class="meta-label">${tr('rpt.meta_version')}</div><div class="meta-value" style="font-size:13px">${esc(p.sys.version||'—')}</div></div>
     ${(p.stack?.members?.length||p.irf?.members?.length)?`<div class="meta-item clickable" onclick="document.getElementById('sec-irf').scrollIntoView({behavior:'smooth'})" title="${tr('rpt.click_to_irf')}"><div class="meta-label">${p.vendor==='arista'?'MLAG':p.vendor==='nxos'?'VPC':p.vendor==='brocade'?tr('rpt.meta_icx_members'):p.vendor==='cisco'?tr('rpt.meta_sw_members'):p.vendor==='aruba'?tr('rpt.meta_vsf_members'):p.vendor==='extreme'?tr('rpt.meta_extreme_members'):p.vendor==='alcatel'?tr('rpt.meta_als_members'):p.vendor==='procurve'?tr('rpt.meta_pcvsf_members'):tr('rpt.meta_irf_members')}</div><div class="meta-value" style="color:#3498db">${p.stack?.members?.length||p.irf?.members?.length||0}</div></div>`:''}
     <div class="meta-item clickable" onclick="document.getElementById('sec-vlan').scrollIntoView({behavior:'smooth'})" title="${tr('rpt.click_to_vlan')}"><div class="meta-label">${tr('rpt.meta_vlan_count')}</div><div class="meta-value">${p.vlans.length}</div></div>
@@ -997,7 +998,7 @@ function exportHTMLReport(mode){
     ${(p.lacp&&p.lacp.length)?`<div class="meta-item clickable" onclick="document.getElementById('sec-lacp').scrollIntoView({behavior:'smooth'})" title="${tr('rpt.click_to_lacp')}"><div class="meta-label">${tr('rpt.meta_lacp_groups')}</div><div class="meta-value">${(p.lacp||[]).length}</div></div>`:`<div class="meta-item"><div class="meta-label">${tr('rpt.meta_lacp_groups')}</div><div class="meta-value">${(p.lacp||[]).length}</div></div>`}
     <div class="meta-item clickable" onclick="document.getElementById('sec-routes').scrollIntoView({behavior:'smooth'})" title="${tr('rpt.click_to_routes')}"><div class="meta-label">${tr('rpt.meta_static_routes')}</div><div class="meta-value">${p.routes.length}</div></div>
     ${((p.ospf&&p.ospf.length)||(p.bgp&&p.bgp.length)||(p.rip&&p.rip.length))?`<div class="meta-item clickable" onclick="document.getElementById('sec-routing').scrollIntoView({behavior:'smooth'})" title="${tr('rpt.click_to_routing')}"><div class="meta-label">${tr('rpt.meta_ospf_proc')}</div><div class="meta-value">${(p.ospf||[]).length}</div></div>`:`<div class="meta-item"><div class="meta-label">${tr('rpt.meta_ospf_proc')}</div><div class="meta-value">${(p.ospf||[]).length}</div></div>`}
-    ${((p.ospf&&p.ospf.length)||(p.bgp&&p.bgp.length)||(p.rip&&p.rip.length))?`<div class="meta-item clickable" onclick="document.getElementById('sec-routing').scrollIntoView({behavior:'smooth'})" title="${tr('rpt.click_to_routing')}"><div class="meta-label">${tr('rpt.meta_bgp_as')}</div><div class="meta-value">${(p.bgp||[]).length}</div></div>`:`<div class="meta-item"><div class="meta-label">${tr('rpt.meta_bgp_as')}</div><div class="meta-value">${(p.bgp||[]).length}</div></div>`}
+    ${((p.ospf&&p.ospf.length)||(p.bgp&&p.bgp.length)||(p.rip&&p.rip.length))?`<div class="meta-item clickable" onclick="document.getElementById('sec-routing').scrollIntoView({behavior:'smooth'})" title="${tr('rpt.click_to_routing')}"><div class="meta-label">${tr('rpt.meta_bgp_as')}</div><div class="meta-value">${esc((p.bgp||[]).map(b=>b.asn).filter(Boolean).join(', ')||'—')}</div></div>`:`<div class="meta-item"><div class="meta-label">${tr('rpt.meta_bgp_as')}</div><div class="meta-value">${esc((p.bgp||[]).map(b=>b.asn).filter(Boolean).join(', ')||'—')}</div></div>`}
     ${(p.vrrp&&p.vrrp.length)?`<div class="meta-item clickable" onclick="document.getElementById('sec-vrrp').scrollIntoView({behavior:'smooth'})" title="${tr('rpt.click_to_vrrp')}"><div class="meta-label">${tr('rpt.meta_vrrp_groups')}</div><div class="meta-value">${p.vrrp.length}</div></div>`:''}
     ${(p.vxlan&&p.vxlan.vnis&&p.vxlan.vnis.length)?`<div class="meta-item clickable" onclick="document.getElementById('sec-vxlan').scrollIntoView({behavior:'smooth'})" title="${tr('rpt.click_to_vxlan')}"><div class="meta-label">${tr('rpt.meta_vxlan_vni')}</div><div class="meta-value">${p.vxlan.vnis.length}</div></div>`:''}
     ${(p.stp&&p.stp.ports&&p.stp.ports.length)?`<div class="meta-item clickable" onclick="document.getElementById('sec-stp').scrollIntoView({behavior:'smooth'})" title="${tr('rpt.sec_stp')}"><div class="meta-label">${tr('rpt.sec_stp')}</div><div class="meta-value">${p.stp.ports.length}</div></div>`:''}
@@ -1262,6 +1263,8 @@ ${(p.lldp&&p.lldp.length)?`<div class="card" id="sec-lldp">
   </tr>`).join('')}</tbody></table>
 </div>`:''}
 </body></html>`;
+  // 表格包進可橫向捲動的容器（UX54），手機開報告時頁面本身不超出螢幕
+  reportHtml=reportHtml.replace(/<table\b/g,'<div class="tw"><table').replace(/<\/table>/g,'</table></div>');
   if(mode==='print'){
     // 重用同一份報表 HTML（含既有 REPORT_CSS 內建的 @media print），開新視窗呼叫瀏覽器列印，
     // 使用者可選「另存為 PDF」；與現有 doPrint()（僅列印當前畫面單一區塊）互補，

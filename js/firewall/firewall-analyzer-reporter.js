@@ -433,6 +433,20 @@ b{font-weight:600}small{color:#64748b;font-size:11px}
         <div class="stat-num" style="color:${color}">${val}</div>
         <div class="stat-lbl">${label}</div>
       </div>`;
+    // 數字卡（UX54）：健康度、介面、政策固定顯示，其餘為 0 的不出卡，改列在下方「未設定」一行（比照工具畫面 XN51）
+    const allowN0 = parsed.policies.filter(p => p.action==='accept').length;   // 與下方 allowN 同一算法
+    const optStats = [
+      [tr('rpt.stat_allow'), allowN0, '#10b981', 'sec-policies'],
+      [tr('rpt.stat_deny'), parsed.policies.length - allowN0, '#ef4444', 'sec-policies'],
+      [tr('rpt.stat_static_rt'), parsed.routes.filter(r=>r.type==='static').length, '#b45309', 'sec-routes'],
+      [tr('rpt.stat_dyn_rt'), parsed.routes.filter(r=>r.type!=='static'&&r.type!=='policy').length, '#c2410c', 'sec-routes'],
+      [tr('rpt.stat_vpn'), parsed.vpn.length, '#6d28d9', 'sec-vpn'],
+      [tr('rpt.stat_addr'), parsed.addresses.length, '#0369a1', 'sec-addresses'],
+      [tr('rpt.stat_svc'), parsed.services.length, '#15803d'],
+      [tr('rpt.stat_user'), parsed.users.filter(u=>u.type==='local').length, '#be185d', 'sec-users'],
+      [tr('rpt.stat_group'), parsed.users.filter(u=>u.type==='group').length, '#c2410c', 'sec-users'],
+      [tr('rpt.stat_nat'), parsed.nat.length, '#b45309'],
+    ];
 
     // 健康度/合規稽核（2026-09-21 新增）：獨立可下載分享的 HTML 報表先前只有原始資料表格，
     // 核心分析價值（A-F 健康度分級、合規檢查發現）完全不存在於報表中，只存在即時互動畫面。
@@ -815,19 +829,11 @@ ${(()=>{ /* Palo Alto／Juniper SRX 數量上限（XN150）：只有超過或接
   ${stat(tr('rpt.stat_health')+' '+health.grade, health.score, health.gradeColor, 'sec-audit')}
   ${stat(tr('rpt.stat_iface'), parsed.interfaces.length, '#0e7490', 'sec-interfaces')}
   ${stat(tr('rpt.stat_policy'), parsed.policies.length, '#0369a1', 'sec-policies')}
-  ${stat(tr('rpt.stat_allow'), allowN, '#10b981', 'sec-policies')}
-  ${stat(tr('rpt.stat_deny'), denyN, '#ef4444', 'sec-policies')}
-  ${stat(tr('rpt.stat_static_rt'), parsed.routes.filter(r=>r.type==='static').length, '#b45309', 'sec-routes')}
-  ${stat(tr('rpt.stat_dyn_rt'), parsed.routes.filter(r=>r.type!=='static'&&r.type!=='policy').length, '#c2410c', 'sec-routes')}
-  ${stat(tr('rpt.stat_vpn'), parsed.vpn.length, '#6d28d9', 'sec-vpn')}
-  ${stat(tr('rpt.stat_addr'), parsed.addresses.length, '#0369a1', 'sec-addresses')}
-  ${stat(tr('rpt.stat_svc'), parsed.services.length, '#15803d')}
-  ${stat(tr('rpt.stat_user'), parsed.users.filter(u=>u.type==='local').length, '#be185d', 'sec-users')}
-  ${stat(tr('rpt.stat_group'), parsed.users.filter(u=>u.type==='group').length, '#c2410c', 'sec-users')}
-  ${stat(tr('rpt.stat_nat'), parsed.nat.length, '#b45309')}
+  ${optStats.filter(x => x[1]).map(x => stat(...x)).join('')}
   ${parsed.wwan&&parsed.wwan.modem5G ? stat('5G Modem', (parsed.wwan.modem5G.modem1?1:0)+(parsed.wwan.modem5G.modem2?1:0), '#0e7490', 'sec-wwan') : parsed.wwan&&((parsed.wwan.profiles?.length)||(parsed.wwan.lteInterfaces?.length)) ? stat('LTE/WWAN', (parsed.wwan.profiles?.length)||(parsed.wwan.lteInterfaces?.length)||0, '#0e7490', 'sec-wwan') : ''}
   ${parsed.wlan&&parsed.wlan.interfaces.length ? stat(tr('rpt.stat_wlan'), parsed.wlan.interfaces.length, '#15803d', 'sec-wlan') : ''}
 </div>
+${optStats.some(x => !x[1]) ? `<p style="font-size:12px;color:#64748b;margin:-6px 0 18px">${esc(tr('rpt.stat_none').replace('{list}', optStats.filter(x => !x[1]).map(x => x[0]).join(tr('rpt.list_sep'))))}</p>` : ''}
 
 <div class="section" id="sec-audit">
   <div class="section-title">🏥 ${tr('rpt.sec_audit')}（${health.grade} / ${health.score}）</div>
