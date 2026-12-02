@@ -586,6 +586,7 @@ body[data-theme="light"] .p-purple{background:rgba(167,139,250,.2);color:#6d28d9
   @page{margin:1.5cm}
 }
 
+.vendor-more{margin:0 auto 10px;max-width:740px;text-align:center}.vendor-more>summary{cursor:pointer;font-size:12px;color:var(--text-dim);list-style-position:inside}.vendor-more[open]>summary{margin-bottom:8px}
 </style>
 <link rel="stylesheet" href="css/toolkit-common.css">
 <script src="js/shared/toolkit-version.js"></script>
@@ -678,7 +679,8 @@ body[data-theme="light"] .p-purple{background:rgba(167,139,250,.2);color:#6d28d9
       <div class="up-sub" data-i18n="up.sub">自動偵測廠牌 · 純前端處理 · 資料不離開瀏覽器</div>
       <div id="tour" class="tour" role="note" hidden><div class="tour-title" data-i18n="tour.title">第一次使用？三步驟上手</div><ol class="tour-steps"><li data-i18n="tour.s1">上傳或貼上交換器設定檔；不知道怎麼取得，展開下方「如何取得設定檔？」</li><li data-i18n="tour.s2">按「⚡ 解析設定」，自動偵測廠牌並整理介面、VLAN、路由與安全稽核</li><li data-i18n="tour.s3">看結果上方的提示列：健康度、稽核問題與匯出報表；分享給別人前先去識別化</li></ol><button type="button" class="tour-ok" data-i18n="tour.ok" onclick="tourDone()">知道了，不再顯示</button></div>
 
-      <!-- Vendor support grid -->
+      <!-- Vendor support grid（UX52：收進折疊，分析按鈕留在第一屏）-->
+      <details class="vendor-more"><summary data-i18n="up.vendors" data-vendor-count="sw">支援的廠牌（{n}）</summary>
       <div class="vendor-grid">
         <div class="vc" style="color:var(--accent);border-color:rgba(0,200,240,.25);background:color-mix(in srgb,var(--accent) 8%,var(--surface))" tabindex="0" onclick="this.classList.toggle('open')" onblur="this.classList.remove('open')">
           H3C / HPE Comware
@@ -757,6 +759,7 @@ body[data-theme="light"] .p-purple{background:rgba(167,139,250,.2);color:#6d28d9
           <div class="vc-tip">Trunk / Access / Hybrid<br>port-channel（LACP）<br>VRRP（全域實例架構）<br>OSPF · BGP · 靜態路由<br>ACL（含具名 MAC ACL）· QoS<br>802.1X · Port Security · STP · DHCP</div>
         </div>
       </div>
+      </details>
 
       <!-- Drop zone -->
       <div class="up-card" id="drop-zone">

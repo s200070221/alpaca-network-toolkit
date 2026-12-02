@@ -563,6 +563,8 @@ function setButtons(enabled) {
   ['btn-copy','btn-export-map','btn-export-encrypted','btn-download','btn-reset'].forEach(id => {
     document.getElementById(id).disabled = !enabled;
   });
+  // 沒有結果時頂端的重置、匯出、下載整個隱藏（UX52，比照防火牆頂端按鈕）
+  ['btn-reset','anon-export-menu','btn-download'].forEach(id => { document.getElementById(id).hidden = !enabled; });
 }
 
 function onDragOver(e) { e.preventDefault(); document.getElementById('drop-zone').classList.add('dragover'); }
