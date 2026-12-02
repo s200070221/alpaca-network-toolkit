@@ -68,11 +68,12 @@ foreach ($file in $htmlFiles) {
     }
 
     # Egg-language strings live in separate *-i18n-eggs.js files that the page loads only when such a language is chosen
-    # (registered with tkRegisterEggs(LANG, 'path', ...)). A single-file build has nothing to fetch, so inline them before </body>.
+    # (registered with tkRegisterEggs(LANG, 'path', ...)), and some modules load on first use (tkLoadScript('path'), e.g. the
+    # firewall config converter). A single-file build has nothing to fetch, so inline them before </body>.
     $eggInline = ''
     $eggSeen = @{}
-    foreach ($em in [regex]::Matches($merged, "tkRegisterEggs\((\w+),\s*'([^']+-i18n-eggs\.js)'")) {
-        $eggRel = $em.Groups[2].Value
+    foreach ($em in [regex]::Matches($merged, "tkRegisterEggs\(\w+,\s*'([^']+-i18n-eggs\.js)'|tkLoadScript\('([^']+\.js)'")) {
+        $eggRel = if ($em.Groups[1].Success) { $em.Groups[1].Value } else { $em.Groups[2].Value }
         if ($eggSeen.ContainsKey($eggRel)) { continue }
         $eggSeen[$eggRel] = $true
         $eggPath = Join-Path $file.DirectoryName $eggRel

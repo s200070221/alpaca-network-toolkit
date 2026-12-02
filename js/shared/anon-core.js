@@ -132,5 +132,31 @@
     return { anonIP, anonIPSubnet, registerSubnetMapping, anonIPv6 };
   }
 
-  (typeof window !== 'undefined' ? window : globalThis).AnonCore = { isValidIPv4, classifyIP, canonIPv6, SUBNET_FAKE_RE, create };
+  // ── MAC（RV22，去識別化頁與 log 工具共用）──────────────────────────────────────
+  // 三種常見分隔格式：冒號、連字號、Cisco 點號（3 組 4 碼）；彼此不重疊，也與 IPv4（4 組十進位）結構不同
+  const MAC_COLON_RE = /\b([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b/g;
+  const MAC_HYPHEN_RE = /\b([0-9A-Fa-f]{2}-){5}[0-9A-Fa-f]{2}\b/g;
+  const MAC_DOT_RE = /\b([0-9A-Fa-f]{4}\.){2}[0-9A-Fa-f]{4}\b/g;
+  // 12 位十六進位假值依原文格式輸出（點號、連字號、12 位純十六進位，其餘冒號）
+  function formatMAC(hex, original) {
+    const bytes = hex.match(/.{2}/g);
+    if (/\./.test(original)) return bytes.join('').match(/.{4}/g).join('.');
+    if (/-/.test(original)) return bytes.join('-');
+    if (/^[0-9a-f]{12}$/i.test(original)) return bytes.join('');
+    return bytes.join(':');
+  }
+  // 假 MAC 的 12 位十六進位：預設固定 '02'（locally administered）＋10 位計數，可預期、好對照；
+  // random 為真時改用 crypto 隨機產生，保留 locally-administered bit、清掉 multicast bit，無法用序號反推裝置順序
+  function macHex(counter, random) {
+    if (random) {
+      const bytes = new Uint8Array(6);
+      crypto.getRandomValues(bytes);
+      bytes[0] = (bytes[0] & 0xfe) | 0x02;
+      return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    return '02' + String(counter).padStart(10, '0').slice(-10);
+  }
+
+  (typeof window !== 'undefined' ? window : globalThis).AnonCore = { isValidIPv4, classifyIP, canonIPv6, SUBNET_FAKE_RE, create,
+    MAC_COLON_RE, MAC_HYPHEN_RE, MAC_DOT_RE, formatMAC, macHex };
 })();

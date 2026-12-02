@@ -131,18 +131,13 @@ function anonUser(name) {
   stats.user++;
   return mapped;
 }
-function formatMAC(hex, original) {
-  const bytes = hex.match(/.{2}/g);
-  if (/\./.test(original)) return bytes.join('').match(/.{4}/g).join('.');
-  if (/-/.test(original)) return bytes.join('-');
-  if (/^[0-9a-f]{12}$/i.test(original)) return bytes.join('');
-  return bytes.join(':');
-}
+// MAC 格式化、假值產生與比對正則共用 anon-core.js（RV22，與去識別化頁同一份）
+const formatMAC = AnonCore.formatMAC;
 function anonMAC(mac) {
   const norm = mac.replace(/[:.-]/g, '').toLowerCase();
   if (mappings.mac.has(norm)) return formatMAC(mappings.mac.get(norm).hex, mac);
   ctrs.mac++;
-  const hex = '02' + String(ctrs.mac).padStart(10, '0').slice(-10);
+  const hex = AnonCore.macHex(ctrs.mac);
   mappings.mac.set(norm, { hex });
   stats.mac++;
   return formatMAC(hex, mac);
@@ -162,9 +157,7 @@ const IPv4_RE = /(?<!\d|\d\.)(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})(?!\d|\.\d)/g;
 // 供情資比對/掃描偵測的候選 IP 擷取共用，此處沿用同一份不重複定義
 // IPv6 正規化（2026-09-29 QB）：同一位址的不同寫法（大小寫、省略前導零、:: 縮寫與否）轉成
 // 8 組小寫、去前導零的標準形式；無法解析（含 IPv4 內嵌等）時回傳 null，維持原本逐字比對
-const MAC_COLON_RE = /\b([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b/g;
-const MAC_HYPHEN_RE = /\b([0-9A-Fa-f]{2}-){5}[0-9A-Fa-f]{2}\b/g;
-const MAC_DOT_RE = /\b([0-9A-Fa-f]{4}\.){2}[0-9A-Fa-f]{4}\b/g;
+const { MAC_COLON_RE, MAC_HYPHEN_RE, MAC_DOT_RE } = AnonCore;
 // 會被替換的 IPv6 至少 4 組（有 :: 或連續 3 組「十六進位:」），其餘行略過整段 IPv6 正則（第二十八輪 OP3）
 const IPV6_HINT_RE = /::|(?:[0-9a-fA-F]{1,4}:){3}/;
 function replaceIPsInLine(line, opts) {

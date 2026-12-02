@@ -437,3 +437,18 @@ function tkChromeTitles(lang) {
     if (el && el.setAttribute) { el.title = x[1]; el.setAttribute('aria-label', x[1]); }
   });
 }
+
+// 延後載入的模組（RV22）：同一路徑只載入一次，回傳 Promise；失敗時下次可再試。
+// 單檔版由 public build-standalone.ps1 依 tkLoadScript('…') 的路徑把該檔內嵌在 </body> 前，呼叫端先檢查全域名稱是否已定義
+var TK_LAZY = Object.create(null);
+function tkLoadScript(src) {
+  if (TK_LAZY[src]) return TK_LAZY[src];
+  TK_LAZY[src] = new Promise(function (resolve, reject) {
+    var s = document.createElement('script');
+    s.src = src;
+    s.onload = function () { resolve(); };
+    s.onerror = function () { delete TK_LAZY[src]; reject(new Error('load failed: ' + src)); };
+    document.head.appendChild(s);
+  });
+  return TK_LAZY[src];
+}

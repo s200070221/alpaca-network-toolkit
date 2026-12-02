@@ -417,30 +417,14 @@ function anonMAC(mac, opts) {
   const norm = mac.replace(/[:.-]/g, '').toLowerCase();
   if (mappings.mac.has(norm)) return formatMAC(mappings.mac.get(norm).hex, mac);
   ctrs.mac++;
-  let hex;
-  // MAC OUI 隨機化（2026-09-14 新增）：預設沿用既有固定 '02' 前綴＋遞增計數器（可預期、
-  // 好對照）；勾選後改用 crypto.getRandomValues() 隨機產生後 5 byte，讓輸出彼此無法用
-  // 遞增序號反推裝置順序，同時仍保留 locally-administered bit（第一 byte 第 2 低位元
-  // 設 1）＋清 multicast bit（第 1 低位元設 0），避免與真實廠牌 OUI 或群播位址混淆
-  if (opts && opts.macRandomOui) {
-    const bytes = new Uint8Array(6);
-    crypto.getRandomValues(bytes);
-    bytes[0] = (bytes[0] & 0xfe) | 0x02;
-    hex = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
-  } else {
-    // 第一 octet 設 U/L bit（locally administered），避免與真實廠牌 OUI 混淆
-    hex = '02' + String(ctrs.mac).padStart(10, '0').slice(-10);
-  }
+  // MAC OUI 隨機化（2026-09-14）：預設固定 '02' 前綴＋遞增計數器；勾選後改隨機產生（實作在 AnonCore.macHex）
+  const hex = AnonCore.macHex(ctrs.mac, !!(opts && opts.macRandomOui));
   mappings.mac.set(norm, { hex });
   stats.mac++;
   return formatMAC(hex, mac);
 }
-function formatMAC(hex, original) {
-  const bytes = hex.match(/.{2}/g);
-  if (/\./.test(original)) return bytes.join('').match(/.{4}/g).join('.');
-  if (/-/.test(original)) return bytes.join('-');
-  return bytes.join(':');
-}
+// MAC 格式化共用 anon-core.js（RV22，與 log 工具同一份；本頁的比對正則不會傳入 12 位純十六進位，輸出不變）
+const formatMAC = AnonCore.formatMAC;
 
 function anonHostname(name, prefix, opts) {
   if (!name || !name.trim()) return name;
@@ -639,9 +623,7 @@ function replaceIPsInLine(line, opts) {
 }
 
 // MAC address 三種常見分隔格式：冒號、連字號、Cisco 點號（3 組 4 碼）
-const MAC_COLON_RE = /\b([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b/g;
-const MAC_HYPHEN_RE = /\b([0-9A-Fa-f]{2}-){5}[0-9A-Fa-f]{2}\b/g;
-const MAC_DOT_RE = /\b([0-9A-Fa-f]{4}\.){2}[0-9A-Fa-f]{4}\b/g;
+const { MAC_COLON_RE, MAC_HYPHEN_RE, MAC_DOT_RE } = AnonCore;
 
 // Generic line-level MAC replacement — 三種格式各自獨立 replace，彼此不重疊，
 // 也與 IPv4_RE（4 組十進位）結構不同不會誤判

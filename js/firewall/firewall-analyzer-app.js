@@ -136,13 +136,6 @@ const App = (() => {
     return 'unknown';
   }
 
-  // Junos `display set` 扁平格式偵測（2026-08-24 新增，見 parser-juniper.js 開頭同日註解）：
-  // 大括號階層格式（parseJunosTree() 支援）幾乎必含 '{'；display set 匯出是連續多行裸
-  // "set ..." 指令、完全無大括號。純函式抽出以利測試（DOM 無關），呼叫端見 analyze()。
-  function isJunosDisplaySet(text) {
-    if (!text || /\{/.test(String(text).replace(/"[^"\n]*"/g, '""'))) return false;
-    return (text.match(/^set\s+\S/gm) || []).length >= 3;
-  }
 
   // 自動偵測上傳（PC，2026-09-29 新增）：依 detectFwVendor() 結果決定放進哪個廠牌欄位；
   // ciscoasa 簽章同時涵蓋 FTD（NGFW Version banner），有該 banner 時放 FTD 欄位。認不出回傳 ''
@@ -1105,7 +1098,7 @@ function onParsed(){
     // Fix: 非資料頁面隱藏 VDOM 選單列
     const bar=$('vdom-bar'); if(bar) bar.style.display='none';
     if(v==='upload'){const vu=$('view-upload');vu.style.display='flex';vu.scrollTop=0;document.querySelector('.nav-item').classList.add('active');}
-    else if(v==='convert'){$('view-convert').style.display='flex';$('view-convert').classList.add('show');}
+    else if(v==='convert'){$('view-convert').style.display='flex';$('view-convert').classList.add('show');_fwEnsureConverter().catch(()=>{});}
     else if(v==='export'){$('view-export').style.display='flex';}
     else if(v==='perms'){$('view-perms').style.display='flex';renderPermissions();}
     else if(v==='diff'){$('view-diff').style.display='flex';initDiffVendorSelect();}
@@ -2251,7 +2244,15 @@ function onParsed(){
     if(el)el.innerHTML='';
   }
   window.clearConversionPreview=clearConversionPreview;
+  // 設定轉換模組延後載入（RV22，243KB，只有轉換頁與轉換後的下載用到）：開頁後空閒時與進入轉換頁時預載，
+  // 轉換入口若尚未載入完成就等載入後再執行
+  function _fwEnsureConverter(){
+    return typeof Converter!=='undefined' ? Promise.resolve() : tkLoadScript('js/firewall/firewall-analyzer-converter.js');
+  }
+  window._fwEnsureConverter=_fwEnsureConverter;
+  window.addEventListener('load',()=>setTimeout(()=>{ _fwEnsureConverter().catch(()=>{}); },1500));
   function doConvert(srcVendor, targetVendor){
+    if(typeof Converter==='undefined'){ _fwEnsureConverter().then(()=>doConvert(srcVendor,targetVendor),()=>showErr('converter load failed')); return; }
     if(!PARSED){showErr(tr('err.upload_first'));return;}
     CONV_TARGET=targetVendor;
     if(_wz.target!==targetVendor){ _wz.target=targetVendor; _wz.model=''; }
@@ -2538,6 +2539,7 @@ function onParsed(){
   // 多 VDOM 一次轉完打包（XN161）：每個 VDOM 各轉一份（沿用逐一轉換的 VDOM 切分），附各自的轉換警語與總表；
   // 埠對應、型號與轉換驗證仍要逐一轉換時處理（各 VDOM 的介面不同）
   function downloadAllVdomPack(){
+    if(typeof Converter==='undefined'){ _fwEnsureConverter().then(downloadAllVdomPack,()=>showErr('converter load failed')); return; }
     const src=CONV_SRC_VENDOR, target=_wz.target||CONV_TARGET;
     if(!PARSED||!src){showErr(tr('err.upload_first'));return;}
     if(!target){showErr(tr('vdall.need_target'));return;}

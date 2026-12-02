@@ -499,9 +499,6 @@ function generateDocumentationAsText(){
   downloadDocumentationAsText(docData);
 }
 
-function generateDocumentation(){
-  generateDocumentationAsText();
-}
 
 function downloadDocumentationAsText(docData){
   let doc=`═══════════════════════════════════════════\n`;
