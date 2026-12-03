@@ -226,7 +226,8 @@ function invVlanSet(v) {
   });
   return out;
 }
-function invVlanMatrix(entries) {
+// splits（XN222，選填）：SwCabling.vlanSplits() 的 Map（VLAN → 未放行的接線端 [{node, port}]），有值時填 r.split
+function invVlanMatrix(entries, splits) {
   const devs = entries.map(e => {
     const p = e.parsed || {};
     // Juniper 介面的 vlans 為 VLAN 名稱，先換成編號
@@ -270,7 +271,8 @@ function invVlanMatrix(entries) {
     const names = new Set(cells.map(c => c.name.toLowerCase()).filter(Boolean));
     const nDecl = cells.filter(c => c.declared).length;
     return { id, cells, single: devs.length > 1 && nDecl === 1, nameMismatch: names.size > 1,
-      undeclared: cells.filter(c => !c.declared && (c.access || c.trunk)).map(c => c.host) };
+      undeclared: cells.filter(c => !c.declared && (c.access || c.trunk)).map(c => c.host),
+      split: (splits && splits.get(id)) || [] };
   });
   return { hosts: devs.map(d => d.host), rows };
 }
@@ -279,7 +281,7 @@ function invVlanMatrixRows(m) {
   const headers = ['vlan', ...m.hosts, 'flags'];
   const rows = m.rows.map(r => [r.id, ...r.cells.map(c => !c.declared && !c.access && !c.trunk ? '' :
     [c.declared ? (c.name || 'declared') : 'not declared', c.svi ? 'SVI' : '', c.access ? 'access ' + c.access : '', c.trunk ? 'trunk ' + c.trunk : ''].filter(Boolean).join(' / ')),
-    [r.single ? 'single' : '', r.nameMismatch ? 'name-mismatch' : '', r.undeclared.length ? 'undeclared:' + r.undeclared.join(' ') : ''].filter(Boolean).join('; ')]);
+    [r.single ? 'single' : '', r.nameMismatch ? 'name-mismatch' : '', r.undeclared.length ? 'undeclared:' + r.undeclared.join(' ') : '', (r.split || []).length ? 'split:' + r.split.map(b => b.node + ' ' + b.port).join(' ') : ''].filter(Boolean).join('; ')]);
   return { headers, rows };
 }
 

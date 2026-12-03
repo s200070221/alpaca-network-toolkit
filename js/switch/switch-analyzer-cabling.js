@@ -513,7 +513,7 @@
       + cb.links.map(l => `<tr${l.issues && l.issues.length ? ' data-ptopo-bad' : ''}><td>${esc2(endName(cb, l.a))}</td><td class="mono">${esc2(l.a.port)}</td><td>${esc2(endName(cb, l.b))}</td><td class="mono">${esc2(l.b.port)}</td><td>${esc2(T('ptopo.src_' + linkKind(l)) + (l.protocols.length ? ' (' + l.protocols.join('/') + ')' : ''))}</td><td style="color:var(--red,#ef4444)">${(l.issues || []).map(i => esc2(issueText(i))).join('<br>')}</td></tr>`).join('') + '</tbody></table></div></details>';
     else h += `<div class="nodata" style="font-size:12px">${esc2(T('ptopo.no_links'))}</div>`;
     // 二層分析、STP、單點故障只在拓樸設計頁做（RV15）
-    if (cb.links.length && TDS()) h += `<div data-ptopo-analyze-hint style="font-size:12px;color:var(--text-dim);margin-top:6px">${esc2(T('ptopo.analyze_hint'))} <a href="topology-designer.html" target="_blank" rel="noopener">${esc2(T('ptopo.open_designer'))}</a></div>`;
+    if (cb.links.length && TDS()) h += `<div data-ptopo-analyze-hint style="font-size:12px;color:var(--text-dim);margin-top:6px">${esc2(T('ptopo.analyze_hint'))} <button style="${btn};padding:2px 10px" data-ptopo-opendesign>${esc2(T('ptopo.open_designer'))}</button></div>`;
     if (cb.dupHosts.length) h += `<div style="font-size:11px;color:var(--orange,#f59e0b);margin-top:4px">${esc2(T('ptopo.dup_host', { list: cb.dupHosts.join('、') }))}</div>`;
     if (cb.conflicts.length) h += `<div style="font-size:11px;color:var(--orange,#f59e0b);margin-top:4px">${esc2(T('ptopo.conflict', { list: cb.conflicts.map(c => c.host + ' ' + c.port).join('、') }))}</div>`;
     if (cb.unmatched.length) h += `<details data-ptopo-sec="unmatched" style="margin-top:6px"><summary style="cursor:pointer;font-size:12px">${esc2(T('ptopo.unmatched', { n: cb.unmatched.length }))}</summary><div style="font-size:11px">`
@@ -616,6 +616,16 @@
         const a = document.createElement('a');
         a.href = url; a.download = drawio ? 'cabling_topology.drawio' : 'cabling_topology.mmd'; a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return;
+      }
+      // 在設計頁開啟（XN221）：同一份設計（不含 cabling 欄位）以一次性 key 交給設計頁；新分頁被擋就清掉
+      if (t.closest('[data-ptopo-opendesign]')) {
+        const r = cablingToDesign(buildCabling(_all(), { linksText: _linksText, modelOf, lldpOf }));
+        if (!r) return;
+        try { localStorage.setItem('_netAnalyzer_design', JSON.stringify({ ts: Date.now(), text: JSON.stringify(r.design) })); } catch (e) { return; }
+        const w = window.open('topology-designer.html', '_blank');
+        if (!w) { try { localStorage.removeItem('_netAnalyzer_design'); } catch (e) { /* 略過 */ } _designMsg = T('ptopo.open_blocked'); redraw(false); return; }
+        try { w.opener = null; } catch (e) { /* 略過 */ }
         return;
       }
       if (t.closest('[data-ptopo-todesign]')) {
@@ -827,7 +837,39 @@
 
   const IMPORT_ERR_CODES = ['json', 'format', 'host', 'ports', 'size'];
   const PROJ_ERR_CODES = ['json', 'format', 'firewall', 'size', 'nocabling'];
-  const api = { cablingToDesign, compareDesign, portCfg, SKIP_REASONS, CMP_KINDS, replaceDevice, lldpOf, cablingToDrawio, cablingToMermaid, projectData, parseProject, applyProject, reset, PROJ_ERR_CODES, linkIssues, DEMO, loadDemoExtras, parsePanelExport, IMPORT_ERR_CODES, lldpFromText, parseManualNeighbors, manualNeighbors, neighborOnly, portKey, hostKey, parseCustomLinks, buildCabling, cablingSvg, cablingHtml, cablingDownloadSvg, LINK_KINDS, REASONS, LINK_ERR_CODES: ['syntax', 'host', 'port', 'extmax'], setLinksText: t => { _linksText = String(t || ''); } };
+  // 多台 VLAN 一致性（XN222）：以目前串線狀態轉成設計，用設計頁的二層分析找「VLAN 在實際接線上被中繼斷開」；
+  // 只涵蓋轉得進設計的交換器（有型號），沒有接線或設計頁模組未載入時回傳 null。回傳 Map：VLAN → [{node, port}]（沒放行的那一端）
+  function vlanSplits() {
+    const td = TDS();
+    if (!td || typeof document === 'undefined') return null;
+    const cb = buildCabling(_all(), { linksText: _linksText, modelOf, lldpOf }), r = cablingToDesign(cb);
+    if (!r || !r.design.links.length) return null;
+    const pd = td.parseDesign(JSON.stringify(r.design));
+    if (!pd.ok) return null;
+    const d = pd.design, g = td.l2Graph(d), nodeOf = new Map();
+    g.nodes.forEach(n => (n.devs || [n.id]).forEach(id => { const dv = d.devices.find(x => x.id === id); if (dv) nodeOf.set(String(dv.hostname).toLowerCase(), n.id); }));
+    // 成員：接線兩端放行的設備＋有 access 埠在該 VLAN 的設備（設計只含接線，access 埠由設定檔補）
+    const users = new Map(), add = (v, id) => { if (id == null) return; if (!users.has(v)) users.set(v, new Set()); users.get(v).add(id); };
+    g.edges.forEach(e => d.vlans.forEach(x => { if (td.carries(e.a.cfg, x.id)) add(x.id, e.a.node); if (td.carries(e.b.cfg, x.id)) add(x.id, e.b.node); }));
+    cb.devices.forEach(dv => {
+      const id = nodeOf.get(String(dv.hostname).toLowerCase());
+      ((dv.parsed && dv.parsed.interfaces) || []).forEach(it => { if (it.mode === 'access') { const v = +String(it.vlan || it.vlans || '1').split(/[,\s]+/)[0]; if (v >= 1 && v <= 4094) add(v, id); } });
+    });
+    const out = new Map();
+    users.forEach((set, v) => {
+      if (set.size < 2) return;
+      // 只走放行此 VLAN 的線分群（union-find）
+      const up = new Map(), f = x => { while (up.has(x) && up.get(x) !== x) x = up.get(x); return x; };
+      g.nodes.forEach(n => up.set(n.id, n.id));
+      g.edges.forEach(e => { if (td.edgeCarries(e, v) === true) up.set(f(e.a.node), f(e.b.node)); });
+      if (new Set([...set].map(f)).size < 2) return;
+      const breaks = g.edges.filter(e => td.edgeCarries(e, v) === false && (td.carries(e.a.cfg, v) || td.carries(e.b.cfg, v)))
+        .map(e => { const bad = td.carries(e.a.cfg, v) ? e.b : e.a; return { node: (g.nodes.find(n => n.id === bad.node) || {}).name || '', port: bad.port }; });
+      if (breaks.length) out.set(v, breaks);
+    });
+    return out;
+  }
+  const api = { vlanSplits, cablingToDesign, compareDesign, portCfg, SKIP_REASONS, CMP_KINDS, replaceDevice, lldpOf, cablingToDrawio, cablingToMermaid, projectData, parseProject, applyProject, reset, PROJ_ERR_CODES, linkIssues, DEMO, loadDemoExtras, parsePanelExport, IMPORT_ERR_CODES, lldpFromText, parseManualNeighbors, manualNeighbors, neighborOnly, portKey, hostKey, parseCustomLinks, buildCabling, cablingSvg, cablingHtml, cablingDownloadSvg, LINK_KINDS, REASONS, LINK_ERR_CODES: ['syntax', 'host', 'port', 'extmax'], setLinksText: t => { _linksText = String(t || ''); } };
   if (typeof window !== 'undefined') window.SwCabling = api;
   return api;
 })();

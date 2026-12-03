@@ -1060,6 +1060,68 @@
     return out.join('\n') + '\n';
   }
 
+  // ── 線材與光模組清單（XN219）：每條實體線一列；線路速率取兩端較慢的一端，兩端速率不同時標記。
+  // 媒介只在看得出來時標 sfp（埠名含 sfp／qsfp／osfp，或自訂型號標 sfp），其餘為 unknown（依現場選用），
+  // 不臆測單模／多模或 DAC。summary 依速率＋媒介計條數，optics＝SFP 端的數量（需要的光模組數）
+  const SFP_NAME_RE = /sfp|qsfp|osfp/i;
+  // 線材媒介分類（td.bom_media_* 的後綴，test_i18n_dynamic 會列舉）
+  const BOM_MEDIA = ['sfp', 'mixed', 'unknown'];
+  function cableBom(d) {
+    const cache = new Map();
+    const portOf = (dev, port) => {
+      if (!cache.has(dev)) { const x = devById(d, dev); cache.set(dev, new Map(x ? portObjsOf(x).map(p => [p.name, p]) : [])); }
+      return cache.get(dev).get(port) || null;
+    };
+    const hostOf = id => (devById(d, id) || {}).hostname || '';
+    const isSfp = (port, po) => !!((po && po.sfp) || SFP_NAME_RE.test(port));
+    const rows = d.links.map((l, i) => {
+      const pa = portOf(l.a.dev, l.a.port), pb = portOf(l.b.dev, l.b.port);
+      const sa = pa ? speedBps(pa.speed) : null, sb = pb ? speedBps(pb.speed) : null;
+      const slow = sa && sb ? (sa <= sb ? pa : pb) : (sa ? pa : sb ? pb : null);
+      const fa = isSfp(l.a.port, pa), fb = isSfp(l.b.port, pb), g = l.lag ? lagById(d, l.lag) : null;
+      return {
+        no: 'C' + String(i + 1).padStart(3, '0'),
+        a: { host: hostOf(l.a.dev), port: l.a.port, speed: pa ? pa.speed : '' },
+        b: { host: hostOf(l.b.dev), port: l.b.port, speed: pb ? pb.speed : '' },
+        speed: slow ? slow.speed : '', bps: slow ? speedBps(slow.speed) : 0, speedMismatch: !!(sa && sb && sa !== sb),
+        media: BOM_MEDIA[fa && fb ? 0 : fa || fb ? 1 : 2], optics: (fa ? 1 : 0) + (fb ? 1 : 0),
+        lag: g ? 'Po' + g.a.num + (g.a.num === g.b.num ? '' : '/' + g.b.num) : '',
+      };
+    });
+    const byKey = new Map();
+    rows.forEach(r => {
+      const k = r.speed + '|' + r.media;
+      if (!byKey.has(k)) byKey.set(k, { speed: r.speed, bps: r.bps, media: r.media, count: 0, optics: 0 });
+      const x = byKey.get(k); x.count++; x.optics += r.optics;
+    });
+    const summary = [...byKey.values()].sort((x, y) => y.bps - x.bps || (x.media < y.media ? -1 : 1));
+    return { rows, summary, optics: rows.reduce((n, r) => n + r.optics, 0), mismatch: rows.filter(r => r.speedMismatch).length };
+  }
+  // ── 上行超額比與剩餘埠（XN220）：每個連通塊以 l2Analyze() 的中心為第 0 層、依跳數分層（pair 為一個單位）；
+  // 連到層數較小鄰居的線是上行。access＝未接線資料埠速率總和，ratio＝access÷uplink（中心或沒有上行為 null）
+  function uplinkStats(d) {
+    const g = l2Graph(d), adj = adjOf(g), dist = new Map();
+    l2Analyze(g, []).roots.forEach(r => hopsFrom(adj, r.node).forEach((h, id) => dist.set(id, h)));
+    const out = new Map();
+    d.devices.forEach(x => {
+      const ports = portObjsOf(x).filter(p => !p.mgmt), used = usedPorts(d, x.id), me = unitOf(d, x.id), myD = dist.get(me);
+      const bpsOf = name => { const p = ports.find(q => q.name === name); return p ? speedBps(p.speed) || 0 : 0; };
+      let uplink = 0;
+      d.links.forEach(l => {
+        const mine = l.a.dev === x.id ? l.a : l.b.dev === x.id ? l.b : null;
+        if (!mine) return;
+        const other = mine === l.a ? l.b : l.a, ou = unitOf(d, other.dev);
+        if (ou === me) return;   // pair 兩台之間（peer link）不算上行
+        const od = dist.get(ou);
+        if (myD != null && od != null && od < myD) uplink += bpsOf(mine.port);
+      });
+      const free = ports.filter(p => !used.has(lc(p.name)));
+      const access = free.reduce((n, p) => n + (speedBps(p.speed) || 0), 0);
+      out.set(x.id, { total: ports.length, free: free.length, access, uplink, ratio: uplink ? access / uplink : null, layer: myD == null ? null : myD });
+    });
+    return out;
+  }
+
   const api = {
     addPair, removePair, setPeer, pairIssues, PAIR_VENDORS, PAIR_ISSUE_TYPES, unitOf,
     readDesignRaw, changeDevice, canStack, devPortObjs, normMemberModels, isMixedStack, STACK_VENDORS, MAX_MEMBERS, parallelOffsets, l2Graph, carries, edgeCarries, l2Analyze, l2Path, L2P_REASONS, failureImpact, designFailures, FAIL_KINDS, setStpPri, stpTree, designStp, stpAdvice, demoDesign, stpCost, speedBps, STP_PRI_DEFAULT, autoLayout, makeHistory, designToSvg, designToDrawio, designToMermaid,
@@ -1067,6 +1129,7 @@
     usedPorts, buildDesign, parseDesign, canvasSvg, canvasH, DESIGN_ERR_CODES, ERR_CODES, MAX_DEVICES, MAX_LINKS, MAX_VLANS, CANVAS_W, CANVAS_H, MAX_H, BOX_W, BOX_H,
     addLag, removeLag, LAG_MODES, LAG_NUM_MAX,
     parseVlanList, vlanText, addVlan, removeVlan, normCfg, setEndCfg, linkIssues, linkState, LINK_ISSUE_TYPES, ISSUE_LEVEL, generatorModel,
+    cableBom, uplinkStats,
   };
   if (typeof window !== 'undefined') window.TopoDesigner = api;
   if (typeof document === 'undefined' || typeof LANG_TD === 'undefined') return;
@@ -1349,9 +1412,13 @@
         + D.vlans.map(v => `<tr><td>${v.id}</td><td>${esc(v.name)}</td><td><button class="btn btn-sm" data-td-rm-vlan="${v.id}">${esc(tr('td.rm'))}</button></td></tr>`).join('') + '</tbody></table>'
       : `<div class="hint">${esc(tr('td.no_vlans'))}</div>`;
     const hostOf = id => (devById(D, id) || {}).hostname || '';
+    const ups = D.devices.length ? uplinkStats(D) : new Map();
+    $('td-list-tools').hidden = !D.devices.length;
+    $('td-bom-csv').hidden = !D.links.length;
+    $('td-bom-sum').textContent = D.links.length ? bomSummaryText(cableBom(D)) : '';
     $('td-dev-list').innerHTML = D.devices.length
-      ? `<table><thead><tr><th>${esc(tr('td.col_host'))}</th><th>${esc(tr('td.col_vendor'))}</th><th>${esc(tr('td.col_model'))}</th><th>${esc(tr('td.col_ports'))}</th><th></th></tr></thead><tbody>`
-        + D.devices.map(x => { const m = findModel(x.vendor, x.model); return `<tr><td>${esc(x.hostname)}</td><td>${esc(vendorName(x.vendor))}</td><td>${esc(m ? m.label : '?')}${isMixedStack(x) ? x.memberModels.map((v, k) => (v ? `<div class="hint" style="margin:0">${esc(T('td.member_model', { k: k + 1 }))}: ${esc((findModel(x.vendor, v) || {}).label || v)}</div>` : '')).join('') : ''}</td><td>${usedPorts(D, x.id).size}／${devPorts(x).length}${x.members > 1 ? ' · ' + esc(T(isMixedStack(x) ? 'td.stack_mixed' : 'td.stack_badge', { n: x.members })) : ''}</td><td style="white-space:nowrap"><button class="btn btn-sm" data-td-send="${esc(x.id)}">${esc(tr('td.send'))}</button> <button class="btn btn-sm" data-td-edit-dev="${esc(x.id)}">${esc(tr('td.edit_dev'))}</button> <button class="btn btn-sm" data-td-rm-dev="${esc(x.id)}">${esc(tr('td.rm'))}</button></td></tr>`; }).join('') + '</tbody></table>'
+      ? `<table><thead><tr><th>${esc(tr('td.col_host'))}</th><th>${esc(tr('td.col_vendor'))}</th><th>${esc(tr('td.col_model'))}</th><th>${esc(tr('td.col_ports'))}</th><th title="${esc(tr('td.ratio_tip'))}">${esc(tr('td.col_ratio'))}</th><th></th></tr></thead><tbody>`
+        + D.devices.map(x => { const m = findModel(x.vendor, x.model), us = ups.get(x.id) || {}; return `<tr><td>${esc(x.hostname)}</td><td>${esc(vendorName(x.vendor))}</td><td>${esc(m ? m.label : '?')}${isMixedStack(x) ? x.memberModels.map((v, k) => (v ? `<div class="hint" style="margin:0">${esc(T('td.member_model', { k: k + 1 }))}: ${esc((findModel(x.vendor, v) || {}).label || v)}</div>` : '')).join('') : ''}</td><td>${usedPorts(D, x.id).size}／${us.total != null ? us.total : devPorts(x).length}${us.total != null ? ' · ' + esc(T('td.ports_free', { n: us.free })) : ''}${x.members > 1 ? ' · ' + esc(T(isMixedStack(x) ? 'td.stack_mixed' : 'td.stack_badge', { n: x.members })) : ''}</td><td title="${esc(tr('td.ratio_tip'))}">${us.ratio != null ? esc(us.ratio.toFixed(1) + ':1') : '—'}</td><td style="white-space:nowrap"><button class="btn btn-sm" data-td-send="${esc(x.id)}">${esc(tr('td.send'))}</button> <button class="btn btn-sm" data-td-edit-dev="${esc(x.id)}">${esc(tr('td.edit_dev'))}</button> <button class="btn btn-sm" data-td-rm-dev="${esc(x.id)}">${esc(tr('td.rm'))}</button></td></tr>`; }).join('') + '</tbody></table>'
       : `<div class="hint">${esc(tr('td.no_devices'))}</div>`;
     const color = { high: 'var(--red)', medium: 'var(--yellow)', info: 'var(--dim)' };
     $('td-link-list').innerHTML = D.links.length
@@ -1505,6 +1572,45 @@
     return true;
   }
 
+  // 全部送到產生器（XN218）：每台一筆，產生器逐台產生後打包 ZIP；key 為一次性（TTL 30 秒），新分頁被擋下時立刻清掉
+  const DESIGN_KEY = '_netAnalyzer_design';
+  const BATCH_KEY = '_netAnalyzer_swParsedBatch';
+  function sendAllToGenerator() {
+    const items = D.devices.map(dev => {
+      const parsed = generatorModel(D, dev.id);
+      if (!parsed) return null;
+      const m = findModel(dev.vendor, dev.model);
+      return { parsed, vendor: parsed.vendor, name: dev.hostname, deviceModel: m && !m.custom ? dev.model : '' };
+    }).filter(Boolean);
+    if (!items.length) return false;
+    try { localStorage.setItem(BATCH_KEY, JSON.stringify({ ts: Date.now(), items })); } catch (e) { return false; }
+    const w = window.open('switch-config-generator.html', '_blank');
+    if (!w) { try { localStorage.removeItem(BATCH_KEY); } catch (e) { /* 略過 */ } say(tr('td.send_blocked'), true); return false; }
+    try { w.opener = null; } catch (e) { /* 略過 */ }
+    say(T('td.sent_all', { n: items.length }));
+    return true;
+  }
+  // 線材清單 CSV（XN219）：先列彙總，再列逐條標籤
+  function bomCsv(b) {
+    const c = v => tkCsvCell(String(v == null ? '' : v));
+    const media = m => tr('td.bom_media_' + m);
+    const lines = [[tr('td.bom_col_speed'), tr('td.bom_col_media'), tr('td.bom_col_count'), tr('td.bom_col_optics')].map(c).join(',')];
+    b.summary.forEach(x => lines.push([x.speed || '?', media(x.media), x.count, x.optics].map(c).join(',')));
+    lines.push('');
+    lines.push([tr('td.bom_col_no'), tr('td.bom_col_a_host'), tr('td.bom_col_a_port'), tr('td.bom_col_b_host'), tr('td.bom_col_b_port'), tr('td.bom_col_speed'), tr('td.bom_col_media'), tr('td.bom_col_lag'), tr('td.bom_col_note'), tr('td.bom_col_label')].map(c).join(','));
+    b.rows.forEach(r => lines.push([r.no, r.a.host, r.a.port, r.b.host, r.b.port, r.speed || '?', media(r.media), r.lag,
+      r.speedMismatch ? T('td.bom_mismatch', { a: r.a.speed, b: r.b.speed }) : '', `${r.no} ${r.a.host} ${r.a.port} ↔ ${r.b.host} ${r.b.port}`].map(c).join(',')));
+    return '\ufeff' + lines.join('\r\n') + '\r\n';
+  }
+  function bomSummaryText(b) {
+    if (!b.rows.length) return '';
+    // 媒介判斷不出的線不計入光模組數，另外註明以免誤以為不需要
+    const unk = b.rows.filter(r => r.media === 'unknown').length;
+    return T('td.bom_sum', { list: b.summary.map(x => `${x.speed || '?'} ${tr('td.bom_media_' + x.media)} ×${x.count}`).join(T('td.list_sep')), optics: b.optics })
+      + (b.mismatch ? ' ' + T('td.bom_sum_mismatch', { n: b.mismatch }) : '')
+      + (unk ? ' ' + T('td.bom_sum_unknown', { n: unk }) : '');
+  }
+
   function init() {
     fillStatic();
     hist = makeHistory(50);
@@ -1515,6 +1621,12 @@
     if (draft) { $('td-draft-on').checked = true; draftWait = true; $('td-draft-bar').hidden = false; }
     render();
     if (/[?&]demo=1(&|$)/.test(location.search) && !draft) loadDemo();
+    // 交換器分析多台清冊「在設計頁開啟」（XN221）：一次性 key，讀到即移除；草稿列仍保留讓使用者選擇
+    const ho = typeof tkHandoffScan === 'function' ? tkHandoffScan()[DESIGN_KEY] : null;
+    if (ho) {
+      try { localStorage.removeItem(DESIGN_KEY); } catch (e) { /* 略過 */ }
+      if (typeof ho.text === 'string') loadText(ho.text.slice(0, 2000000));
+    }
     $('td-draft-restore').addEventListener('click', () => {
       draftWait = false; $('td-draft-bar').hidden = true;
       const r = loadText(draft || '');
@@ -1645,6 +1757,8 @@
       changed();
       say(T('td.pair_added', { pair: unitName(r.pair.id) }));
     });
+    $('td-send-all').addEventListener('click', sendAllToGenerator);
+    $('td-bom-csv').addEventListener('click', () => download('cabling-bom.csv', bomCsv(cableBom(D)), 'text/csv'));
     $('td-exp-svg').addEventListener('click', () => download('topology-design.svg', designToSvg(D, T), 'image/svg+xml'));
     $('td-exp-drawio').addEventListener('click', () => download('topology-design.drawio', designToDrawio(D), 'application/xml'));
     $('td-exp-mmd').addEventListener('click', () => download('topology-design.mmd', designToMermaid(D), 'text/plain'));
@@ -1702,6 +1816,8 @@
   api.render = () => render();
   api.loadText = loadText;
   api.send = sendToGenerator;
+  api.sendAll = sendAllToGenerator;
+  api.bomCsv = () => bomCsv(cableBom(D));
   api.add = o => { const r = addDevice(D, o); if (r.ok) changed(); return r; };
   api.addVlan = o => { const r = addVlan(D, o); if (r.ok) changed(); return r; };
   api.link = (a, b, cfg) => { const r = addLink(D, a, b, cfg); if (r.ok) changed(); return r; };

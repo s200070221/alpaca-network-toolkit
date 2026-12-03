@@ -748,10 +748,20 @@ function toggleDeltaCommands(){
       +(r.risks&&r.risks.length?`<div style="border:1px solid var(--yellow,#f59e0b);background:rgba(245,158,11,.1);border-radius:6px;padding:8px 10px;margin-bottom:8px"><div style="font-weight:600;margin-bottom:4px">⚠ ${escapeHtml(tr('delta.risk_title'))}</div><ul style="margin:0 0 4px 18px;padding:0">${r.risks.map(w=>`<li>${escapeHtml(deltaRiskText(w))}</li>`).join('')}</ul><div style="font-size:11px;color:var(--text-dim)">${escapeHtml(tr('delta.risk_hint'))}</div></div>`:'')
       +(r.text?`<textarea id="delta-text" readonly aria-label="${escapeHtml(tr('delta.title'))}" style="width:100%;height:220px;box-sizing:border-box;font-family:Menlo,'Courier New',monospace;font-size:11px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px">${escapeHtml(r.text)}</textarea>
         <button class="act-btn" style="margin-top:6px" onclick="copyDeltaCommands(this)">${escapeHtml(tr('delta.copy'))}</button>
-        <button class="act-btn" style="margin-top:6px" onclick="downloadChangePlan()" title="${escapeHtml(tr('mop.btn_tip'))}">${escapeHtml(tr('mop.btn'))}</button>`:`<div>${escapeHtml(tr('delta.none'))}</div>`);
+        <button class="act-btn" style="margin-top:6px" onclick="downloadChangePlan()" title="${escapeHtml(tr('mop.btn_tip'))}">${escapeHtml(tr('mop.btn'))}</button>`:`<div>${escapeHtml(tr('delta.none'))}</div>`)
+      +deltaVerifyHtml(verifyDelta(_importedModel,model,model.vendor));
   }
   box.innerHTML=html;
   box.style.display='block';
+}
+// 增量指令套用驗證（XN223）：verifyDelta() 在 switch-generator-core.js
+function deltaVerifyHtml(v){
+  if(!v.text&&!v.uncovered.length)return '';
+  const list=a=>`<ul style="margin:2px 0 4px 18px;padding:0">${a.slice(0,30).map(x=>`<li>${escapeHtml(x)}</li>`).join('')}${a.length>30?'<li>…</li>':''}</ul>`;
+  let h=`<div data-delta-verify style="margin-top:8px;font-family:inherit">`;
+  if(v.text)h+=v.ok?`<div style="color:var(--green,#22c55e)">✅ ${escapeHtml(tr('delta.verify_ok'))}</div>`:`<div style="color:var(--red,#ef4444)">⚠ ${escapeHtml(tr('delta.verify_bad'))}</div>${list(v.diffs)}`;
+  if(v.uncovered.length)h+=`<div style="color:var(--yellow,#f59e0b);margin-top:4px">${escapeHtml(tr('delta.verify_uncovered'))}</div>${list(v.uncovered)}`;
+  return h+`<div style="font-size:11px;color:var(--text-dim)">${escapeHtml(tr('delta.verify_note'))}</div></div>`;
 }
 // 變更計畫書（XC）：buildChangePlan() 在 switch-generator-core.js，這裡只負責下載
 function downloadChangePlan(){

@@ -82,6 +82,51 @@ function toggleBulkCard(){
   }
 }
 
+// 交接來的 parsed 套到表單（單台交接與拓樸設計頁批次共用，XN218）：item＝{parsed,vendor,deviceModel}
+function applyHandoffModel(item){
+  const p=item.parsed, v=item.vendor||p.vendor;
+  if(v==='nxos')normalizeNXOSInterfaceVlans(p);
+  applyParsedConfigToForm(p,buildAnalyzerFnsAdapter(p),'',v,v==='nxos'?'cisco_nxos':v);
+  // 拓樸設計頁（XN202）帶來的型號：在型號選單中才選取，並勾「保留目前介面表」，只標記型號、不重建已帶入的介面
+  if(typeof item.deviceModel==='string'&&item.deviceModel){
+    const dmSel=document.getElementById('device-model');
+    if(dmSel&&Array.prototype.some.call(dmSel.options,o=>o.value===item.deviceModel)){
+      const keepBox=document.getElementById('device-model-keep');
+      if(keepBox)keepBox.checked=true;
+      dmSel.value=item.deviceModel;
+      applyDeviceModel();
+    }
+  }
+}
+// 拓樸設計頁「全部送到產生器」（XN218）：逐台套到表單、檢查並產生，放進批量結果（沿用 downloadBulkZip()），
+// 完成後表單載回第一台。items 來自一次性交接 key _netAnalyzer_swParsedBatch
+function genBatchFromDesign(items){
+  const clone=x=>JSON.parse(JSON.stringify(x));
+  window.bulkConfigs={}; window.bulkGold={};
+  const results=[];
+  items.forEach(it=>{
+    const name=String(it.name||'device');
+    try{
+      applyHandoffModel(clone(it));
+      const errs=validateForm().errors.length;
+      const model=withSviInterfaces(collectModel());
+      const fname=sanitizeZipEntryName(name)+(model.vendor==='sonic'?'_config_db.json':'.cfg');
+      window.bulkConfigs[fname]=assembleConfigFor(model);
+      results.push({name,status:errs?tr('bulk.design_err').replace('{n}',errs):`✅ ${model.sysname||name} (${model.vendor})`,color:errs?'var(--yellow)':'var(--green)'});
+    }catch(e){
+      results.push({name,status:tr('msg.bulkGenerateFailed').replace('{error}',e.message),color:'var(--red)'});
+    }
+  });
+  applyHandoffModel(clone(items[0]));
+  const card=document.getElementById('bulk-card');
+  if(card)card.style.display='block';
+  document.getElementById('bulk-progress').innerHTML=`<div style="color:var(--green);font-weight:600">${esc(tr('bulk.from_design').replace('{n}',Object.keys(window.bulkConfigs).length).replace('{host}',String(items[0].name||'')))}</div>`;
+  document.getElementById('bulk-list').innerHTML=results.map(r=>`<div style="color:${r.color}">${esc(r.name)}: ${esc(r.status)}</div>`).join('');
+  document.getElementById('bulk-result').style.display='block';
+  if(card)card.scrollIntoView({block:'start'});
+  return results;
+}
+
 function showBulkTemplate(){
   alert(tr('msg.bulkTemplate'));
 }

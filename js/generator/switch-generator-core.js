@@ -408,6 +408,121 @@ function buildIncrementalCommands(oldModel,newModel,vendor){
   return {text:[...head,...tail,'',...(out.length?body:[]),''].join('\n'),counts,unsupported,total,risks};
 }
 
+// ── 增量指令套用驗證（XN223）────────────────────────────────────────────
+// applyDeltaCommands()：只解讀 buildIncrementalCommands() 會產生的指令，套到舊表單模型的複本上；
+// verifyDelta()：套用後與目前表單比對 VLAN（編號／名稱／IPv4 位址）、介面（模式、access、trunk 清單、
+// native、描述、shutdown）、靜態路由，並列出這三類以外有變更、沒有增量指令的項目（uncovered）。
+// 這是在模型上推算，不代表設備實際行為。
+function _dlLen(mask){
+  const p=String(mask||'').split('.').map(Number);
+  if(p.length!==4||p.some(x=>!(x>=0&&x<=255)))return null;
+  let bits=0;p.forEach(x=>{for(let b=7;b>=0;b--)if(x&(1<<b))bits++;});
+  return bits;
+}
+function applyDeltaCommands(oldModel,text,vendor){
+  const isCw=vendor==='comware';
+  const m=JSON.parse(JSON.stringify(oldModel||{}));
+  m.vlans=m.vlans||[];m.interfaces=m.interfaces||[];m.routes=m.routes||[];
+  const vlan=id=>{let v=m.vlans.find(x=>String(x.id)===String(id));if(!v){v={id:String(id),name:''};m.vlans.push(v);}return v;};
+  const iface=name=>{let i=m.interfaces.find(x=>_deltaKey(x.name)===_deltaKey(name));if(!i){i={name,mode:'',desc:'',accessVlan:'',trunkVlans:'',nativeVlan:'',shutdown:false};m.interfaces.push(i);}return i;};
+  const setMode=(i,mode)=>{ if(i.mode===mode)return; i.mode=mode; if(mode==='access')i.accessVlan=''; else {i.trunkVlans='';i.nativeVlan='';} };
+  const sviRe=isCw?/^Vlan-interface(\d+)$/i:/^Vlan(\d+)$/i;
+  const routeOf=t=>{
+    const w=t.split(/\s+/);let k=isCw?2:2;
+    if(w[k]===(isCw?'vpn-instance':'vrf'))k+=2;
+    const net=w[k], len=isCw?w[k+1]:_dlLen(w[k+1]), gw=w[k+2];
+    return net&&len!=null&&gw?{dst:`${net}/${len}`,gw,vrf:k>2?w[k-1]:''}:null;
+  };
+  const rk=r=>_deltaKey(r.dst)+'|'+_deltaKey(r.gw);
+  let cur=null;
+  String(text||'').split('\n').forEach(raw=>{
+    if(!raw.trim()||/^[!#](\s|$)/.test(raw))return;
+    if(/^\s/.test(raw)){
+      const t=raw.trim();
+      if(/^(exit|quit)$/.test(t)){cur=null;return;}
+      if(!cur)return;
+      const neg=/^(no|undo)\s+/.test(t), b=t.replace(/^(no|undo)\s+/,'');
+      if(cur.vlan){ if(/^name\b/.test(b))cur.vlan.name=neg?'':b.slice(5); return; }
+      if(cur.svi){ if(/^ip address\b/.test(b)){ if(neg)cur.svi.ip=''; else {const w=b.split(/\s+/),l=_dlLen(w[3]);cur.svi.ip=w[2]+'/'+l;} } return; }
+      const i=cur.iface;
+      if(/^description\b/.test(b)){i.desc=neg?'':b.slice(12);return;}
+      if(b==='shutdown'){i.shutdown=!neg;return;}
+      let x;
+      if((x=b.match(/^(?:switchport mode|port link-type) (access|trunk)$/))){setMode(i,x[1]);return;}
+      if((x=b.match(/^(?:switchport|port) access vlan(?: (\d+))?$/))){i.accessVlan=neg?'':x[1];return;}
+      if(b==='port trunk permit vlan all'&&neg){i.trunkVlans='';return;}
+      if((x=b.match(/^port trunk permit vlan (.+)$/))){i.trunkVlans=_deltaVlanList(i.trunkVlans).concat(_deltaVlanList(x[1])).join(' ');return;}
+      if((x=b.match(/^switchport trunk allowed vlan(?: (.+))?$/))){i.trunkVlans=neg?'':x[1];return;}
+      if((x=b.match(/^(?:switchport trunk native vlan|port trunk pvid vlan)(?: (\d+))?$/))||/^port trunk pvid$/.test(b)){i.nativeVlan=neg?'':(x&&x[1])||'';return;}
+      return;
+    }
+    const t=raw.trim(), neg=/^(no|undo)\s+/.test(t), b=t.replace(/^(no|undo)\s+/,'');
+    cur=null;
+    let x;
+    if((x=b.match(/^vlan (\d+)$/))){ if(neg)m.vlans=m.vlans.filter(v=>String(v.id)!==x[1]); else cur={vlan:vlan(x[1])}; return; }
+    if((x=b.match(/^interface (\S+)$/))){
+      const s=x[1].match(sviRe);
+      if(s){ if(neg){const v=m.vlans.find(v=>String(v.id)===s[1]);if(v)v.ip='';} else cur={svi:vlan(s[1])}; return; }
+      if(!neg)cur={iface:iface(x[1])};
+      return;
+    }
+    if(/^ip route(-static)?\s/.test(b)){
+      const r=routeOf(b);if(!r)return;
+      if(neg)m.routes=m.routes.filter(o=>rk(o)!==rk(r)); else if(!m.routes.some(o=>rk(o)===rk(r)))m.routes.push(r);
+    }
+  });
+  return m;
+}
+function verifyDelta(oldModel,newModel,vendor){
+  const r=buildIncrementalCommands(oldModel,newModel,vendor);
+  const got=applyDeltaCommands(oldModel,r.text,vendor);
+  const manual=new Set(r.unsupported.map(u=>_deltaKey(u.split(':')[0])));
+  const diffs=[];
+  const vmap=l=>new Map((l||[]).map(v=>[String(v.id),v]));
+  const gv=vmap(got.vlans), nv=vmap(newModel.vlans);
+  new Set([...gv.keys(),...nv.keys()]).forEach(id=>{
+    const a=gv.get(id), b=nv.get(id);
+    if(!a||!b){diffs.push(`VLAN ${id}`);return;}
+    if((a.name||'')!==(b.name||''))diffs.push(`VLAN ${id} name`);
+    const ip=String(b.ip||'');
+    if(!ip.includes(':')&&!String(a.ip||'').includes(':')&&String(a.ip||'')!==ip)diffs.push(`VLAN ${id} IP`);
+  });
+  const norm=i=>{
+    const o={mode:i.mode||'',desc:i.desc||'',shutdown:!!i.shutdown};
+    if(o.mode==='access')o.access=String(i.accessVlan||'');
+    if(o.mode==='trunk'){o.trunk=_deltaVlanList(i.trunkVlans).join(' ');o.native=String(i.nativeVlan||'');}
+    return o;
+  };
+  const gi=new Map((got.interfaces||[]).map(i=>[_deltaKey(i.name),i]));
+  (newModel.interfaces||[]).forEach(n=>{
+    const k=_deltaKey(n.name);
+    if(manual.has(k))return;
+    const a=gi.get(k), na=norm(n), ga=a?norm(a):null;
+    if(!ga){diffs.push(n.name);return;}
+    Object.keys(na).forEach(f=>{ if(na[f]!==ga[f])diffs.push(`${n.name} ${f}`); });
+  });
+  const rk=x=>_deltaKey(x.dst)+'|'+_deltaKey(x.gw);
+  const gr=new Set((got.routes||[]).map(rk)), nr=new Set((newModel.routes||[]).map(rk));
+  gr.forEach(k=>{if(!nr.has(k))diffs.push('route '+k.replace('|',' → '));});
+  nr.forEach(k=>{if(!gr.has(k))diffs.push('route '+k.replace('|',' → '));});
+  // 沒有增量指令的變更：三類以外的區段，以及同一筆 VLAN／介面／路由裡其他欄位
+  const empty=v=>v==null||v===''||v===false||(Array.isArray(v)&&!v.length)||(typeof v==='object'&&!Array.isArray(v)&&!Object.keys(v).length);
+  const rest=(o,keys)=>{const c={};Object.keys(o||{}).sort().forEach(k=>{if(!keys.includes(k)&&!empty(o[k]))c[k]=o[k];});return JSON.stringify(c);};
+  const uncovered=[];
+  new Set([...Object.keys(oldModel||{}),...Object.keys(newModel||{})]).forEach(k=>{
+    if(['vlans','interfaces','routes','vendor'].includes(k))return;
+    const a=(oldModel||{})[k], b=(newModel||{})[k];
+    if(!(empty(a)&&empty(b))&&JSON.stringify(a)!==JSON.stringify(b))uncovered.push(k);
+  });
+  const sub=(list,key,keys,label)=>{
+    const om=new Map((oldModel[list]||[]).map(x=>[key(x),x]));
+    (newModel[list]||[]).forEach(x=>{const o=om.get(key(x))||{};if(rest(o,keys)!==rest(x,keys))uncovered.push(label(x));});
+  };
+  sub('vlans',v=>String(v.id),['id','name','ip'],v=>`VLAN ${v.id}`);
+  sub('interfaces',i=>_deltaKey(i.name),['name','mode','desc','accessVlan','trunkVlans','nativeVlan','shutdown','hybrid'],i=>i.name);
+  return {ok:!diffs.length,diffs,uncovered,manual:r.unsupported,text:r.text};
+}
+
 // ── 變更計畫書（MOP，2026-09-30 新增，第八輪 XC）─────────────────────────────
 // 把差異指令擴充成一份可交付的變更單（Markdown）：摘要與斷線風險 → 預檢 → 變更 → 驗證與存檔 → 回退。
 // 回退指令以同一個 buildIncrementalCommands() 反向計算（新 → 舊），只涵蓋差異指令本身支援的範圍；
