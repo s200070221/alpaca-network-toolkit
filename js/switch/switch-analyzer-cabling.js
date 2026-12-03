@@ -537,7 +537,7 @@
       + `<button style="${btn}" data-ptopo-lldp-apply>${esc2(T('ptopo.lldp_apply'))}</button> <span style="font-size:11px">${esc2(_lldpMsg)}</span></details>`;
     // 加入防火牆：防火牆分析前面板卡片匯出的 JSON（交換器分析頁不載入防火牆解析器，改用匯出檔）
     h += `<details data-ptopo-sec="fw" style="margin-bottom:6px"><summary style="cursor:pointer;font-size:12px">${esc2(T('ptopo.fw_title', { n: _imported.length }))}</summary><div style="font-size:11px;color:var(--text-dim);margin:4px 0">${esc2(T('ptopo.fw_hint'))}</div>`
-      + `<input type="file" accept=".json,application/json" multiple data-ptopo-import> <span data-ptopo-import-msg style="font-size:11px">${esc2(_importMsg)}</span>`
+      + `<label style="${btn};display:inline-block">📂 ${esc2(T('ptopo.fw_pick'))}<input type="file" accept=".json,application/json" multiple data-ptopo-import></label> <span data-ptopo-import-msg style="font-size:11px">${esc2(_importMsg)}</span>`
       + _imported.map((x, i) => `<div style="font-size:12px;margin:3px 0"><b>${esc2(x.imported.hostname)}</b> ${esc2([x.imported.vendor, x.imported.model].filter(Boolean).join(' '))}（${esc2(T('pcu.ports', { n: x.imported.ports.length }))}） <button style="${btn};padding:2px 10px" data-ptopo-rm="${i}">${esc2(T('pcu.del'))}</button></div>`).join('') + '</details>';
     h += `<div style="font-size:12px;margin-top:8px">${esc2(T('ptopo.custom_title'))}</div><div style="font-size:11px;color:var(--text-dim)">${esc2(T('ptopo.custom_hint'))}</div>`
       + `<textarea id="ptopo-links" rows="4" spellcheck="false" style="width:100%;max-width:560px;font-family:monospace;font-size:11px" placeholder="CORE-SW Te1/1/1 &lt;-&gt; ACCESS-SW1 Te1/1/2">${xesc(_linksText)}</textarea><br>`
@@ -567,14 +567,14 @@
     h += `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><button style="${btn}" data-ptopo-dl>${esc2(T('swp.download'))}</button>`
       + `<button style="${btn}" data-ptopo-exp="drawio" title="${xesc(T('ptopo.exp_tip'))}">⬇ draw.io</button><button style="${btn}" data-ptopo-exp="mermaid" title="${xesc(T('ptopo.exp_tip'))}">⬇ Mermaid</button>`
       + `<label style="font-size:11px"><input type="checkbox" id="ptopo-mask" checked> ${esc2(T('swp.mask'))}</label></div>`
-      + `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><label style="font-size:12px">${esc2(T('ptopo.load'))} <input type="file" accept=".json,application/json" data-ptopo-load></label> <span style="font-size:11px" data-ptopo-proj-msg>${esc2(_projMsg)}</span></div>`;
+      + `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><label style="${btn}">${esc2(T('ptopo.load'))}<input type="file" accept=".json,application/json" data-ptopo-load></label> <span style="font-size:11px" data-ptopo-proj-msg>${esc2(_projMsg)}</span></div>`;
     if (TDS()) h += designHtml(cb, btn);
     return h + '</div>';
   }
   // 拓樸設計區（XN205）：存成設計檔、讀入設計檔比對
   function designHtml(cb, btn) {
     let h = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><button style="${btn}" data-ptopo-todesign title="${xesc(T('ptopo.to_design_tip'))}">${esc2(T('ptopo.to_design'))}</button>`
-      + `<label style="font-size:12px">${esc2(T('ptopo.cmp_load'))} <input type="file" accept=".json,application/json" data-ptopo-cmp-load></label> <span style="font-size:11px" data-ptopo-design-msg>${esc2(_designMsg)}</span></div>`;
+      + `<label style="${btn}">${esc2(T('ptopo.cmp_load'))}<input type="file" accept=".json,application/json" data-ptopo-cmp-load></label> <span style="font-size:11px" data-ptopo-design-msg>${esc2(_designMsg)}</span></div>`;
     if (!_design) return h;
     const r = compareDesign(_design, cb), c = r.count, col = { wrong: 'var(--red,#ef4444)', missing: 'var(--red,#ef4444)', extra: 'var(--orange,#f59e0b)', unverifiable: 'var(--text-dim)', ok: 'var(--green,#22c55e)' };
     const lk = (x, side) => esc2(x[side].host) + ' <span class="mono">' + esc2(x[side].port) + '</span>';

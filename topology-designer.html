@@ -74,7 +74,16 @@ main.td-grid>.notice{order:0}
 .td-out{font-size:13px;display:flex;flex-direction:column;gap:4px}
 details>summary{cursor:pointer}
 tr[data-td-lag-head] td{background:var(--chip);font-size:12px}
-@media (max-width:600px){main{padding:10px}.card{padding:12px}}
+/* 設備清單（UX57）：名稱不換行、操作鈕同一行；手機寬度改成一台一張卡片（欄名放在值前面），操作鈕不必橫捲 */
+.td-devtbl .td-devname{white-space:nowrap;font-weight:600}
+.td-devtbl .td-devact{white-space:nowrap}
+@media (max-width:600px){main{padding:10px}.card{padding:12px}
+.td-devtbl thead{display:none}
+.td-devtbl,.td-devtbl tbody,.td-devtbl tr,.td-devtbl td{display:block;width:auto}
+.td-devtbl tr{border-bottom:1px solid var(--border);padding:6px 0}
+.td-devtbl td{border:none;padding:2px 0}
+.td-devtbl td[data-label]::before{content:attr(data-label) "：";color:var(--dim)}
+.td-devtbl .td-devact{white-space:normal;padding-top:4px}}
 
 </style>
 <link rel="stylesheet" href="css/toolkit-common.css">

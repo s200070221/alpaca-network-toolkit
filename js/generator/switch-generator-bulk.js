@@ -173,6 +173,11 @@ function genBatchFromDesign(items){
   const n=results.filter(r=>r.color!=='var(--red)').length,host=String(items[0].name||'');   // 台數（增量模式另有 _delta.txt，不能用檔案數）
   showBulkView(()=>tr(isDelta?'bulk.from_design_delta':'bulk.from_design').replace('{n}',n).replace('{host}',host),results);
   designReadback(results.filter(r=>r.file&&!/\.json$/.test(r.file)));
+  // UX57：批次逐台套用時 generate() 會依精簡模式收合批量卡片，結果清單看不到——展開並捲到清單；
+  // 「本次變更」差異的基準改成目前表單（原本是拿上一台設備的設定互比）
+  if(card){card.classList.remove('folded');card.dataset.userOpen='1';card.dataset.userClosed='';if(card.firstElementChild)card.firstElementChild.setAttribute('aria-expanded','true');}
+  const cur=(document.getElementById('output')||{}).value||'';
+  renderSessionDiff(null,cur);_lastGeneratedCfg=cur;
   if(card)card.scrollIntoView({block:'start'});
   return results;
 }
