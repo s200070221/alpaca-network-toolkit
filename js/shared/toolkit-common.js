@@ -123,11 +123,11 @@ function toggleToolsNav(e) {
   if (open) tkFillToolsNav(p);
   p.style.display = open ? 'block' : 'none';
 }
-// 點選單外面時收起
+// 點選單外面時收起：用捕獲階段，頁面上呼叫 stopPropagation() 的元素（如入口頁卡片的廠牌清單）也收得到
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', function (e) {
-  var p = document.getElementById('tools-nav-panel');
-  if (p && p.style.display === 'block' && !p.contains(e.target) && e.target.id !== 'tools-nav-btn') p.style.display = 'none';
-});
+  var p = document.getElementById('tools-nav-panel'), t = e.target;
+  if (p && p.style.display === 'block' && !p.contains(t) && !(t && t.closest && t.closest('#tools-nav-btn'))) p.style.display = 'none';
+}, true);
 
 // ── 以下為防火牆／交換器分析／產生器／log／去識別化／入口頁共用的小型介面函式（RV17-C）──
 function toggleTheme(){setTheme(document.body.dataset.theme==='light'?'dark':'light');}
