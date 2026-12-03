@@ -1087,6 +1087,9 @@ function renderIssues() {
 
   const statusMode = document.getElementById('issues-status-filter').value;
   const visible = filterIssuesByStatus(filterIssuesBySuppressed(filterIssuesBySource(ISSUES, ISSUES_SOURCE_FILTER), SUPPRESSED_CATEGORIES), is => issueStatusOf(_baselineDiffKey(is)), statusMode);
+  // XN227：目前顯示的問題中有帶設備＋介面者，提供一次送到接線拓樸
+  const swb = document.getElementById('btn-issues-swports'), swn = buildSwPortBatch(visible).total;
+  if (swb) { swb.hidden = !swn; swb.textContent = tr('swq.batch_btn').replace('{n}', Math.min(swn, SW_PORT_BATCH_MAX)); swb.title = tr('swq.batch_tip'); swb.onclick = () => sendSwPortBatch(visible); }
   // UX28：沒有任何問題帶情資來源時不顯示「情資來源」欄（未匯入情資時整欄都是 -）；
   // 每格帶 data-label，手機寬度以 CSS 改成一個問題一張卡片（#issues-table 的 @media 規則）
   const hasSource = visible.some(is => getIssueIntelSources(is).length > 0);

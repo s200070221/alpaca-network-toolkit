@@ -68,6 +68,9 @@ _initParseCoverageMatrix();
   // log → 交換器介面對照（YH）：查詢先暫存在記憶體，載入設定後顯示該埠資料
   var pq = parsed['_netAnalyzer_swPortQuery'];
   if (pq) { localStorage.removeItem('_netAnalyzer_swPortQuery'); window._swSetPendingPortQuery(pq); }
+  // log → 接線拓樸（XN227）：批次埠事件只存記憶體，標在資產清冊的接線拓樸卡片
+  var pe = parsed['_netAnalyzer_swPortEvents'];
+  if (pe) { localStorage.removeItem('_netAnalyzer_swPortEvents'); if (window.SwCabling) window.SwCabling.setPortEvents(pe.items); }
   var d = parsed['_netAnalyzer_pending'] || parsed['_netAnalyzer_anonResult'];
   if (!d) return;
   localStorage.removeItem(parsed['_netAnalyzer_pending'] ? '_netAnalyzer_pending' : '_netAnalyzer_anonResult');

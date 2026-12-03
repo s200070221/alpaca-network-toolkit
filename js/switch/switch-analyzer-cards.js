@@ -22,7 +22,7 @@ function renderInventoryCard(){
   if(invFails.length)h+=`<div style="font-size:12px;color:var(--red);margin-bottom:8px">${esc(tr('inv.parse_fail').replace('{file}',invFails.join('、')))}</div>`;
   if(invReplaced.length)h+=`<div data-inv-replaced="${invReplaced.length}" style="font-size:12px;color:var(--text-dim);margin-bottom:8px">${esc(tr('inv.replaced').replace('{file}',invReplaced.join('、')))}</div>`;
   if(invNbOnly.length)h+=`<div data-inv-nbonly="${invNbOnly.length}" style="font-size:12px;color:var(--yellow);margin-bottom:8px">${esc(tr('inv.nb_only').replace('{file}',invNbOnly.join('、')))}</div>`;
-  if(!invRows.length)return h+`<div class="nodata">${esc(tr('inv.empty'))}</div></div>`;
+  if(!invRows.length)return h+(window.SwCabling?window.SwCabling.portEventsNote():'')+`<div class="nodata">${esc(tr('inv.empty'))}</div></div>`;
   const dup=invDuplicateHosts(invRows);
   if(dup.length)h+=`<div style="font-size:12px;color:var(--yellow);margin-bottom:8px">${esc(tr('inv.dup_warn').replace('{list}',dup.join('、')))}</div>`;
   const none=`<span style="color:var(--text-muted)">${esc(tr('inv.none_set'))}</span>`;

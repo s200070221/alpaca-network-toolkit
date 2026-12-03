@@ -192,6 +192,44 @@
     linkIssues(devices, links);
     return { devices, external, links, unmatched, conflicts, descHints, errors, dupHosts };
   }
+  // log 埠事件標到接線拓樸（XN227）：log 分析的介面反覆上下線／err-disable／PoE／MAC 飄移等問題帶設備與介面名稱過來，
+  // 設備名稱以 hostKey()、埠名稱以 portKey() 對到清冊；分成在接線上（link）、在其他埠（other）、設備不在清冊（nohost）。
+  // MAC 飄移的第二個埠另算一筆。回傳 byPort：端點 id → 事件、byLink：links 索引 → 事件
+  const EV_MAX = 500, EV_WHERE = ['link', 'other', 'nohost'];
+  const evText = e => (T('swq.kind_' + e.kind) !== 'swq.kind_' + e.kind ? T('swq.kind_' + e.kind) : e.kind) + (e.count ? ' ×' + e.count : '');
+  function matchPortEvents(cb, items) {
+    const out = { byPort: new Map(), byLink: new Map(), rest: [], count: { link: 0, other: 0, nohost: 0 } };
+    if (!cb || !Array.isArray(items)) return out;
+    const devBy = Object.create(null);
+    cb.devices.forEach(d => { if (!(d.key in devBy)) devBy[d.key] = d; });
+    const linkAt = Object.create(null);
+    cb.links.forEach((l, i) => [l.a, l.b].forEach(e => { if (e.dev != null) linkAt['d' + e.dev + '|' + lc(e.port)] = i; }));
+    const push = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
+    items.slice(0, EV_MAX).forEach(it => [it.iface, it.iface2].filter(Boolean).forEach(iface => {
+      const ev = { host: it.host, iface, kind: it.kind, count: it.count };
+      const d = it.host ? devBy[hostKey(it.host)] : null;
+      const port = d && d.byKey[portKey(iface)];
+      const where = !d ? 'nohost' : port && linkAt['d' + d.idx + '|' + lc(port)] != null ? 'link' : 'other';
+      out.count[where]++;
+      if (port) push(out.byPort, 'd' + d.idx + '|' + lc(port), ev);
+      if (where === 'link') push(out.byLink, linkAt['d' + d.idx + '|' + lc(port)], Object.assign({ port, hostname: d.hostname }, ev));
+      else out.rest.push(Object.assign({ where }, ev));
+    }));
+    return out;
+  }
+  // 交接進來的事件只存記憶體，逐筆檢查字元（同 log 端 buildSwPortPayload() 規則），不合格的略過
+  let _events = [];
+  const IFACE_RE = /^[A-Za-z][A-Za-z0-9\/.:\- ]{0,63}$/;
+  function setPortEvents(items) {
+    _events = (Array.isArray(items) ? items : []).slice(0, EV_MAX).map(x => {
+      if (!x || typeof x !== 'object' || !IFACE_RE.test(String(x.iface || ''))) return null;
+      const host = String(x.host || ''), iface2 = String(x.iface2 || '');
+      return { host: /^[\w.\-]{1,64}$/.test(host) ? host : '', iface: String(x.iface), iface2: IFACE_RE.test(iface2) ? iface2 : '',
+        kind: /^\w{1,32}$/.test(String(x.kind || '')) ? String(x.kind) : 'other', count: Math.max(0, Math.floor(Number(x.count)) || 0) };
+    }).filter(Boolean);
+    return _events.length;
+  }
+  const portEvents = () => _events;
   // 兩端都是清冊內交換器的線（LLDP 或自訂串線）：沿用 topology.js 的 checkLinkConsistency()（access／trunk、native、允許 VLAN、
   // hybrid、LACP 成員），結果放在 link.issues；設備名稱改用內部代號，避免同名或含網域時對錯設備
   function linkIssues(devices, links) {
@@ -223,6 +261,8 @@
       (peerOf[ib] = peerOf[ib] || []).push(endName(cb, l.a) + ' ' + l.a.port);
     });
     const rows = [], groups = [], ep = opts && opts.ep;
+    const evOf = id => (opts && opts.ev && opts.ev.byPort.get(id)) || null;
+    const evTip = id => { const e = evOf(id); return e ? '⚡ ' + e.map(evText).join('；') : ''; };
     let anyOv = false;
     cb.devices.forEach(d => {
       const ov = d.parsed && sp.overlayFor ? sp.overlayFor(d.parsed, ep, { strict: true }) : null;
@@ -231,7 +271,7 @@
         const ips = opts && opts.compact ? d.imp.ports.filter(p => !p.dim || peerOf['d' + d.idx + '|' + lc(p.name)]) : d.imp.ports;
         rows.push({ label: d.hostname + (d.imp.model ? ' · ' + d.imp.model : '') + ' · ' + T('ptopo.kind_' + (d.imp.kind === 'firewall' ? 'firewall' : 'other')), ports: ips.map((p, pi) => {
           const id = 'd' + d.idx + '|' + lc(p.name);
-          return { id, name: p.name, label: p.name, color: p.color, dim: p.dim && !peerOf[id], fiber: p.fiber, text: p.text, tip: [show(p.tip), (peerOf[id] || []).map(x => '↔ ' + x).join(' ')].filter(Boolean).join(' · ') };
+          return { id, name: p.name, label: p.name, color: p.color, dim: p.dim && !peerOf[id], fiber: p.fiber, text: p.text, tip: [show(p.tip), (peerOf[id] || []).map(x => '↔ ' + x).join(' '), evTip(id)].filter(Boolean).join(' · ') };
         }) });
         d.imp.groups.forEach(g => groups.push({ members: g.members.map(m => 'd' + d.idx + '|' + lc(m)), color: g.color, dashed: g.dashed, label: g.label }));
         return;
@@ -246,7 +286,7 @@
         const head = d.hostname + (d.pn.model ? ' · ' + d.pn.model : '') + (r.member ? ' · ' + T('swp.member', { n: r.member }) : '') + (r.extra ? ' · ' + T('ptopo.extra_row') : '');
         rows.push({ label: head, ports: r.ports.map((p, pi) => {
           const k = sp.kindOf(p), id = 'd' + d.idx + '|' + lc(p.name);
-          const tip = [d.hostname + ' ' + p.name, p.desc, p.ip ? show(p.ip) : '', (peerOf[id] || []).map(x => '↔ ' + x).join(' ')].filter(Boolean).join(' · ');
+          const tip = [d.hostname + ' ' + p.name, p.desc, p.ip ? show(p.ip) : '', (peerOf[id] || []).map(x => '↔ ' + x).join(' '), evTip(id)].filter(Boolean).join(' · ');
           return sp.overlayPort({ id, name: p.name, label: lbl[pi], color: sp.COLORS[k], dim: (k === 'unused' || k === 'shutdown') && !peerOf[id], text: k === 'access' ? (p.vlans || '1') : k === 'trunk' ? 'T' : k === 'routed' ? 'L3' : k === 'hybrid' ? 'H' : '', badge: p.stack ? 'S' : p.poe ? 'P' : '', tip }, ov, p.name);
         }) });
       });
@@ -475,6 +515,8 @@
     const btn = 'background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 14px;font-size:12px;cursor:pointer';
     let h = `<div id="ptopo-card" style="${box}"><div style="font-size:14px;font-weight:600;margin-bottom:4px">🔗 ${esc2(T('ptopo.title'))} <span data-experimental style="display:inline-block;margin-left:6px;padding:0 8px;border-radius:10px;font-size:11px;font-weight:600;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;vertical-align:middle">🧪 ${esc2(T('ptopo.experimental'))}</span></div>`
       + `<div style="font-size:12px;color:var(--text-dim);margin-bottom:6px">${esc2(T('ptopo.hint'))}</div>`;
+    const ev = _events.length ? matchPortEvents(cb, _events) : null;
+    if (ev) h += `<div data-ptopo-ev="${ev.count.link}" style="font-size:12px;color:var(--orange,#f59e0b);margin-bottom:6px">⚡ ${esc2(T('ptopo.ev_sum', { n: ev.count.link + ev.count.other + ev.count.nohost, link: ev.count.link, other: ev.count.other, nohost: ev.count.nohost }))} <button style="${btn};padding:2px 10px" data-ptopo-ev-clear>${esc2(T('ptopo.ev_clear'))}</button></div>`;
     // 兩台以上、有交換器既沒有鄰居資料也沒有任何接線：提醒鄰居輸出的擺放位置
     const noNb = cb.devices.filter(d => d.parsed && !((lldpOf(d.src) || d.parsed.lldp || []).length) && !cb.links.some(l => l.a.dev === d.idx || l.b.dev === d.idx));
     if (cb.devices.length >= 2 && noNb.length) {
@@ -503,14 +545,14 @@
     if (cb.errors.length) h += `<div style="font-size:11px;color:var(--red,#ef4444);margin-top:4px">${cb.errors.slice(0, 10).map(e => esc2(T('pcu.line', { n: e.line }) + ' ' + T('ptopo.err_' + e.code, { tok: e.tok }))).join('<br>')}</div>`;
     h += '</details>';
     h += `<label style="font-size:12px"><input type="checkbox" data-ptopo-compact${_compact ? ' checked' : ''}> ${esc2(T('swp.compact'))}</label>`;
-    const drawn = cablingSvg(cb, { withFlag: true, compact: _compact });
+    const drawn = cablingSvg(cb, { withFlag: true, compact: _compact, ev });
     h += `<div style="overflow-x:auto" data-ptopo-svg>${drawn.svg}</div>`;
     if (drawn.overlay) h += `<div style="font-size:11px;color:var(--text-dim)" data-ptopo-ov>${esc2(T('swp.ov_note'))}</div>`;
     const nBad = cb.links.filter(l => l.issues && l.issues.length).length;
     if (nBad) h += `<div style="font-size:12px;color:var(--red,#ef4444);margin:4px 0" data-ptopo-mismatch="${nBad}">⚠ ${esc2(T('ptopo.mismatch_n', { n: nBad }))}</div>`;
     h += `<div style="font-size:11px;margin:6px 0">${ps.legend(LINK_KINDS.map(k => [LINK_COLORS[k], T('ptopo.src_' + k)]).concat([[LINK_COLORS.mismatch, T('ptopo.lg_mismatch')]]), esc2)}<span style="color:var(--text-dim)">${esc2(T('ptopo.lg_note'))}</span></div>`;
-    if (cb.links.length) h += `<details data-ptopo-sec="links" style="margin-top:6px" open><summary style="cursor:pointer;font-size:12px">${esc2(T('ptopo.links', { n: cb.links.length }))}</summary><div style="overflow-x:auto"><table class="data-tbl"><thead><tr><th>${esc2(T('ptopo.col_dev'))}</th><th>${esc2(T('ptopo.col_port'))}</th><th>${esc2(T('ptopo.col_dev'))}</th><th>${esc2(T('ptopo.col_port'))}</th><th>${esc2(T('ptopo.col_src'))}</th><th>${esc2(T('ptopo.col_issue'))}</th></tr></thead><tbody>`
-      + cb.links.map(l => `<tr${l.issues && l.issues.length ? ' data-ptopo-bad' : ''}><td>${esc2(endName(cb, l.a))}</td><td class="mono">${esc2(l.a.port)}</td><td>${esc2(endName(cb, l.b))}</td><td class="mono">${esc2(l.b.port)}</td><td>${esc2(T('ptopo.src_' + linkKind(l)) + (l.protocols.length ? ' (' + l.protocols.join('/') + ')' : ''))}</td><td style="color:var(--red,#ef4444)">${(l.issues || []).map(i => esc2(issueText(i))).join('<br>')}</td></tr>`).join('') + '</tbody></table></div></details>';
+    if (cb.links.length) h += `<details data-ptopo-sec="links" style="margin-top:6px" open><summary style="cursor:pointer;font-size:12px">${esc2(T('ptopo.links', { n: cb.links.length }))}</summary><div style="overflow-x:auto"><table class="data-tbl"><thead><tr><th>${esc2(T('ptopo.col_dev'))}</th><th>${esc2(T('ptopo.col_port'))}</th><th>${esc2(T('ptopo.col_dev'))}</th><th>${esc2(T('ptopo.col_port'))}</th><th>${esc2(T('ptopo.col_src'))}</th><th>${esc2(T('ptopo.col_issue'))}</th>${ev ? `<th>${esc2(T('ptopo.col_ev'))}</th>` : ''}</tr></thead><tbody>`
+      + cb.links.map((l, li) => { const le = ev && ev.byLink.get(li); return `<tr${l.issues && l.issues.length ? ' data-ptopo-bad' : ''}${le ? ' data-ptopo-ev-row style="background:rgba(245,158,11,.12)"' : ''}><td>${esc2(endName(cb, l.a))}</td><td class="mono">${esc2(l.a.port)}</td><td>${esc2(endName(cb, l.b))}</td><td class="mono">${esc2(l.b.port)}</td><td>${esc2(T('ptopo.src_' + linkKind(l)) + (l.protocols.length ? ' (' + l.protocols.join('/') + ')' : ''))}</td><td style="color:var(--red,#ef4444)">${(l.issues || []).map(i => esc2(issueText(i))).join('<br>')}</td>${ev ? `<td style="color:var(--orange,#f59e0b)">${(le || []).map(e => esc2(e.hostname + ' ' + e.port + '：' + evText(e))).join('<br>')}</td>` : ''}</tr>`; }).join('') + '</tbody></table></div></details>';
     else h += `<div class="nodata" style="font-size:12px">${esc2(T('ptopo.no_links'))}</div>`;
     // 二層分析、STP、單點故障只在拓樸設計頁做（RV15）
     if (cb.links.length && TDS()) h += `<div data-ptopo-analyze-hint style="font-size:12px;color:var(--text-dim);margin-top:6px">${esc2(T('ptopo.analyze_hint'))} <button style="${btn};padding:2px 10px" data-ptopo-opendesign>${esc2(T('ptopo.open_designer'))}</button></div>`;
@@ -518,6 +560,8 @@
     if (cb.conflicts.length) h += `<div style="font-size:11px;color:var(--orange,#f59e0b);margin-top:4px">${esc2(T('ptopo.conflict', { list: cb.conflicts.map(c => c.host + ' ' + c.port).join('、') }))}</div>`;
     if (cb.unmatched.length) h += `<details data-ptopo-sec="unmatched" style="margin-top:6px"><summary style="cursor:pointer;font-size:12px">${esc2(T('ptopo.unmatched', { n: cb.unmatched.length }))}</summary><div style="font-size:11px">`
       + cb.unmatched.map(u => esc2(`${u.host} ${u.port} → ${u.neighbor} ${u.remotePort}：${T('ptopo.reason_' + (REASONS.includes(u.reason) ? u.reason : 'local'))}`)).join('<br>') + '</div></details>';
+    if (ev && ev.rest.length) h += `<details data-ptopo-sec="ev" style="margin-top:6px"><summary style="cursor:pointer;font-size:12px">${esc2(T('ptopo.ev_rest', { n: ev.rest.length }))}</summary><div style="font-size:11px">`
+      + ev.rest.slice(0, 100).map(e => esc2(`${e.host || '?'} ${e.iface}：${evText(e)}（${T('ptopo.ev_w_' + (EV_WHERE.includes(e.where) ? e.where : 'other'))}）`)).join('<br>') + (ev.rest.length > 100 ? '<br>…' : '') + '</div></details>';
     if (cb.descHints.length) h += `<details data-ptopo-sec="hints" style="margin-top:6px"><summary style="cursor:pointer;font-size:12px">${esc2(T('ptopo.desc_hints', { n: cb.descHints.length }))}</summary><div style="font-size:11px">`
       + cb.descHints.map(x => esc2(`${x.host} ${x.port}「${x.desc}」→ ${x.mention}`)).join('<br>') + '</div></details>';
     h += `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><button style="${btn}" data-ptopo-dl>${esc2(T('swp.download'))}</button>`
@@ -653,6 +697,7 @@
         redraw(false);
         return;
       }
+      if (t.closest('[data-ptopo-ev-clear]')) { _events = []; redraw(false); return; }
       if (t.closest('[data-ptopo-cmp-clear]')) { _design = null; _designName = ''; _designMsg = ''; redraw(false); return; }
       if (t.closest('[data-ptopo-rm]')) { const i = +t.closest('[data-ptopo-rm]').getAttribute('data-ptopo-rm'); if (i >= 0 && i < _imported.length) _imported.splice(i, 1); _importMsg = ''; redraw(false); return; }
       if (t.closest('[data-ptopo-apply]')) { const ta = document.getElementById('ptopo-links'); _linksText = ta ? String(ta.value).slice(0, 50000) : ''; redraw(false); }
@@ -877,7 +922,9 @@
     });
     return out;
   }
-  const api = { vlanSplits, cablingToDesign, compareDesign, portCfg, SKIP_REASONS, CMP_KINDS, replaceDevice, lldpOf, cablingToDrawio, cablingToMermaid, projectData, parseProject, applyProject, reset, PROJ_ERR_CODES, linkIssues, DEMO, loadDemoExtras, parsePanelExport, IMPORT_ERR_CODES, lldpFromText, parseManualNeighbors, manualNeighbors, neighborOnly, portKey, hostKey, parseCustomLinks, buildCabling, cablingSvg, cablingHtml, cablingDownloadSvg, LINK_KINDS, REASONS, LINK_ERR_CODES: ['syntax', 'host', 'port', 'extmax'], setLinksText: t => { _linksText = String(t || ''); } };
+  // 清冊還沒有設備時，資產清冊頁顯示已帶入的事件數
+  const portEventsNote = () => _events.length ? `<div data-ptopo-ev-pending style="font-size:12px;color:var(--orange,#f59e0b);margin-bottom:8px">⚡ ${esc2(T('ptopo.ev_pending', { n: _events.length }))}</div>` : '';
+  const api = { matchPortEvents, setPortEvents, portEvents, portEventsNote, EV_WHERE, vlanSplits, cablingToDesign, compareDesign, portCfg, SKIP_REASONS, CMP_KINDS, replaceDevice, lldpOf, cablingToDrawio, cablingToMermaid, projectData, parseProject, applyProject, reset, PROJ_ERR_CODES, linkIssues, DEMO, loadDemoExtras, parsePanelExport, IMPORT_ERR_CODES, lldpFromText, parseManualNeighbors, manualNeighbors, neighborOnly, portKey, hostKey, parseCustomLinks, buildCabling, cablingSvg, cablingHtml, cablingDownloadSvg, LINK_KINDS, REASONS, LINK_ERR_CODES: ['syntax', 'host', 'port', 'extmax'], setLinksText: t => { _linksText = String(t || ''); } };
   if (typeof window !== 'undefined') window.SwCabling = api;
   return api;
 })();

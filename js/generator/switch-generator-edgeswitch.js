@@ -6,14 +6,15 @@ function edgeSwitchVlanLines(iface){
     lines.push(` vlan pvid ${iface.accessVlan}`);
   }else if(iface.mode==='trunk'&&iface.trunkVlans){
     const tagged=iface.trunkVlans.split(/[,\s]+/).map(v=>v.trim()).filter(Boolean);
+    // native VLAN 一律不標記並設為 pvid（在允許清單內時也不可加 vlan tagging，否則變成標記成員；設計批次讀回驗證 XN225 發現）
+    const nat=String(iface.nativeVlan||'').trim();
     tagged.forEach(v=>{
       lines.push(` vlan participation include ${v}`);
-      lines.push(` vlan tagging ${v}`);
+      if(v!==nat)lines.push(` vlan tagging ${v}`);
     });
-    // native/未標記 VLAN：若有指定且不在已標記清單內，額外加入該 VLAN 的未標記成員資格
-    if(iface.nativeVlan&&!tagged.includes(iface.nativeVlan)){
-      lines.push(` vlan participation include ${iface.nativeVlan}`);
-      lines.push(` vlan pvid ${iface.nativeVlan}`);
+    if(nat){
+      if(!tagged.includes(nat))lines.push(` vlan participation include ${nat}`);
+      lines.push(` vlan pvid ${nat}`);
     }
   }
   return lines;

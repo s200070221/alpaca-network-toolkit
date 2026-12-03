@@ -1099,9 +1099,14 @@
   }
   // ── 上行超額比與剩餘埠（XN220）：每個連通塊以 l2Analyze() 的中心為第 0 層、依跳數分層（pair 為一個單位）；
   // 連到層數較小鄰居的線是上行。access＝未接線資料埠速率總和，ratio＝access÷uplink（中心或沒有上行為 null）
-  function uplinkStats(d) {
+  // 每個單位（設備或 pair）離所屬連通塊中心的跳數；沒有連線的設備不在表內
+  function layerDist(d) {
     const g = l2Graph(d), adj = adjOf(g), dist = new Map();
     l2Analyze(g, []).roots.forEach(r => hopsFrom(adj, r.node).forEach((h, id) => dist.set(id, h)));
+    return dist;
+  }
+  function uplinkStats(d) {
+    const dist = layerDist(d);
     const out = new Map();
     d.devices.forEach(x => {
       const ports = portObjsOf(x).filter(p => !p.mgmt), used = usedPorts(d, x.id), me = unitOf(d, x.id), myD = dist.get(me);
@@ -1122,6 +1127,73 @@
     return out;
   }
 
+  // ── 埠分配表（XN226）：每台資料埠一列（不含管理埠），接線的埠帶對端、設定與線材編號（與 cableBom() 同為 C+連線序號）；
+  // use：uplink（對端離中心較近）／downlink（較遠）／link（同層、pair 之間或無法分層）／free
+  const PP_USES = ['uplink', 'downlink', 'link', 'free'];
+  const PP_COLS = ['port', 'speed', 'use', 'peer', 'cfg', 'lag', 'cable'];
+  function portPlan(d) {
+    const dist = layerDist(d), hostOf = id => (devById(d, id) || {}).hostname || '';
+    return d.devices.map(x => {
+      const me = unitOf(d, x.id), myD = dist.get(me), byPort = new Map();
+      d.links.forEach((l, i) => {
+        const mine = l.a.dev === x.id ? l.a : l.b.dev === x.id ? l.b : null;
+        if (!mine) return;
+        const other = mine === l.a ? l.b : l.a, ou = unitOf(d, other.dev), od = dist.get(ou), g = l.lag ? lagById(d, l.lag) : null;
+        const use = ou === me || myD == null || od == null || od === myD ? 'link' : od < myD ? 'uplink' : 'downlink';
+        const c = mine.cfg || {};
+        byPort.set(lc(mine.port), { use, peerHost: hostOf(other.dev), peerPort: other.port, mode: c.mode || '', vlans: c.vlans || '', native: c.nativeVlan || '',
+          lag: g ? 'Po' + (g.a.dev === x.id || (g.a.pair && unitDevs(d, g.a.pair).includes(x.id)) ? g.a.num : g.b.num) : '', cable: 'C' + String(i + 1).padStart(3, '0') });
+      });
+      const rows = portObjsOf(x).filter(p => !p.mgmt).map(p => Object.assign({ port: p.name, speed: p.speed || '' },
+        byPort.get(lc(p.name)) || { use: 'free', peerHost: '', peerPort: '', mode: '', vlans: '', native: '', lag: '', cable: '' }));
+      return { host: x.hostname, vendor: x.vendor, model: x.model, rows };
+    });
+  }
+
+  // ── 設計版本差異（XN224）：依設備名稱（不分大小寫）配對舊版與目前設計；線以兩端「設備名稱＋埠」配對。
+  // 每台列出變更：link_add／link_del（本機埠→對端）、cfg（同一條線本機端的模式／VLAN）、lag（聚合歸屬）、model（廠牌或型號）、
+  // vlan（共用 VLAN 增刪改名，兩邊都有的設備都算變更，因為每台都會帶入共用清單）
+  const DIFF_TYPES = ['link_add', 'link_del', 'cfg', 'lag', 'model', 'vlan'], DIFF_STATUS = ['changed', 'added', 'removed', 'same'];
+  function designDiff(oldD, newD) {
+    const hk = h => lc(h);
+    const ends = d => {
+      const m = new Map(), host = id => (devById(d, id) || {}).hostname || '';
+      d.links.forEach(l => {
+        const ea = { host: host(l.a.dev), port: l.a.port, cfg: l.a.cfg }, eb = { host: host(l.b.dev), port: l.b.port, cfg: l.b.cfg };
+        const g = l.lag ? lagById(d, l.lag) : null;
+        const key = [hk(ea.host) + '|' + lc(ea.port), hk(eb.host) + '|' + lc(eb.port)].sort().join('~');
+        m.set(key, { a: ea, b: eb, lagA: g ? 'Po' + g.a.num : '', lagB: g ? 'Po' + g.b.num : '' });
+      });
+      return m;
+    };
+    const cfgStr = c => (c && c.mode ? c.mode + ' ' + (c.vlans || '') + (c.nativeVlan ? ' native ' + c.nativeVlan : '') : '');
+    const oL = ends(oldD), nL = ends(newD);
+    const oV = new Map(oldD.vlans.map(v => [v.id, v.name || ''])), nV = new Map(newD.vlans.map(v => [v.id, v.name || '']));
+    const vlan = { add: [...nV.keys()].filter(id => !oV.has(id)), del: [...oV.keys()].filter(id => !nV.has(id)), rename: [...nV.keys()].filter(id => oV.has(id) && oV.get(id) !== nV.get(id)) };
+    const vlanChanged = vlan.add.length + vlan.del.length + vlan.rename.length > 0;
+    const out = new Map();
+    const dev = (d, x, status) => { const k = hk(x.hostname); if (!out.has(k)) out.set(k, { host: x.hostname, status, changes: [] }); return out.get(k); };
+    newD.devices.forEach(x => dev(newD, x, oldD.devices.some(o => hk(o.hostname) === hk(x.hostname)) ? 'same' : 'added'));
+    oldD.devices.forEach(x => { if (!newD.devices.some(n => hk(n.hostname) === hk(x.hostname))) dev(oldD, x, 'removed'); });
+    const mine = (r, host) => hk(r.a.host) === hk(host) ? [r.a, r.lagA, r.b] : [r.b, r.lagB, r.a];
+    const push = (host, c) => { const x = out.get(hk(host)); if (x && x.status === 'same') x.changes.push(c); };
+    nL.forEach((r, k) => [r.a.host, r.b.host].forEach(h => {
+      const [me, lag, peer] = mine(r, h);
+      if (!oL.has(k)) { push(h, { type: 'link_add', port: me.port, peer: peer.host + ' ' + peer.port, to: cfgStr(me.cfg) }); return; }
+      const [om, olag] = mine(oL.get(k), h);
+      if (cfgStr(om.cfg) !== cfgStr(me.cfg)) push(h, { type: 'cfg', port: me.port, peer: peer.host + ' ' + peer.port, from: cfgStr(om.cfg), to: cfgStr(me.cfg) });
+      if (olag !== lag) push(h, { type: 'lag', port: me.port, peer: peer.host + ' ' + peer.port, from: olag, to: lag });
+    }));
+    oL.forEach((r, k) => { if (!nL.has(k)) [r.a.host, r.b.host].forEach(h => { const [me, , peer] = mine(r, h); push(h, { type: 'link_del', port: me.port, peer: peer.host + ' ' + peer.port, from: cfgStr(me.cfg) }); }); });
+    newD.devices.forEach(x => {
+      const o = oldD.devices.find(y => hk(y.hostname) === hk(x.hostname));
+      if (o && (o.vendor !== x.vendor || o.model !== x.model)) push(x.hostname, { type: 'model', from: o.vendor + ' ' + o.model, to: x.vendor + ' ' + x.model });
+      if (o && vlanChanged) push(x.hostname, { type: 'vlan', from: '', to: '' });
+    });
+    const devices = [...out.values()].map(x => Object.assign(x, { status: x.status === 'same' && x.changes.length ? 'changed' : x.status }));
+    return { devices, vlan };
+  }
+
   const api = {
     addPair, removePair, setPeer, pairIssues, PAIR_VENDORS, PAIR_ISSUE_TYPES, unitOf,
     readDesignRaw, changeDevice, canStack, devPortObjs, normMemberModels, isMixedStack, STACK_VENDORS, MAX_MEMBERS, parallelOffsets, l2Graph, carries, edgeCarries, l2Analyze, l2Path, L2P_REASONS, failureImpact, designFailures, FAIL_KINDS, setStpPri, stpTree, designStp, stpAdvice, demoDesign, stpCost, speedBps, STP_PRI_DEFAULT, autoLayout, makeHistory, designToSvg, designToDrawio, designToMermaid,
@@ -1129,7 +1201,7 @@
     usedPorts, buildDesign, parseDesign, canvasSvg, canvasH, DESIGN_ERR_CODES, ERR_CODES, MAX_DEVICES, MAX_LINKS, MAX_VLANS, CANVAS_W, CANVAS_H, MAX_H, BOX_W, BOX_H,
     addLag, removeLag, LAG_MODES, LAG_NUM_MAX,
     parseVlanList, vlanText, addVlan, removeVlan, normCfg, setEndCfg, linkIssues, linkState, LINK_ISSUE_TYPES, ISSUE_LEVEL, generatorModel,
-    cableBom, uplinkStats,
+    cableBom, uplinkStats, portPlan, PP_USES, designDiff, DIFF_TYPES, DIFF_STATUS,
   };
   if (typeof window !== 'undefined') window.TopoDesigner = api;
   if (typeof document === 'undefined' || typeof LANG_TD === 'undefined') return;
@@ -1165,6 +1237,7 @@
     document.title = tr('td.title');
     document.querySelectorAll('[data-td-i18n]').forEach(el => { el.textContent = tr(el.getAttribute('data-td-i18n')); });
     document.querySelectorAll('[data-td-i18n-ph]').forEach(el => { el.placeholder = tr(el.getAttribute('data-td-i18n-ph')); });
+    document.querySelectorAll('[data-td-i18n-title]').forEach(el => { el.title = tr(el.getAttribute('data-td-i18n-title')); });
     // 頂端語言：三種功能語言用按鈕（同其他工具），彩蛋語言收在旁邊的下拉選單
     $('td-lang-btns').innerHTML = FORMAL.map(l => `<button type="button" class="btn btn-sm${l === lang ? ' active' : ''}" data-td-lang="${l}">${esc(LANG_SHORT[l])}</button>`).join(' ');
     const ls = $('td-lang-sel');
@@ -1422,8 +1495,10 @@
     $('td-bom-sum').textContent = D.links.length ? bomSummaryText(cableBom(D)) : '';
     $('td-dev-list').innerHTML = D.devices.length
       ? `<table><thead><tr><th>${esc(tr('td.col_host'))}</th><th>${esc(tr('td.col_vendor'))}</th><th>${esc(tr('td.col_model'))}</th><th>${esc(tr('td.col_ports'))}</th><th title="${esc(tr('td.ratio_tip'))}">${esc(tr('td.col_ratio'))}</th><th></th></tr></thead><tbody>`
-        + D.devices.map(x => { const m = findModel(x.vendor, x.model), us = ups.get(x.id) || {}; return `<tr><td>${esc(x.hostname)}</td><td>${esc(vendorName(x.vendor))}</td><td>${esc(m ? m.label : '?')}${isMixedStack(x) ? x.memberModels.map((v, k) => (v ? `<div class="hint" style="margin:0">${esc(T('td.member_model', { k: k + 1 }))}: ${esc((findModel(x.vendor, v) || {}).label || v)}</div>` : '')).join('') : ''}</td><td>${usedPorts(D, x.id).size}／${us.total != null ? us.total : devPorts(x).length}${us.total != null ? ' · ' + esc(T('td.ports_free', { n: us.free })) : ''}${x.members > 1 ? ' · ' + esc(T(isMixedStack(x) ? 'td.stack_mixed' : 'td.stack_badge', { n: x.members })) : ''}</td><td title="${esc(tr('td.ratio_tip'))}">${us.ratio != null ? esc(us.ratio.toFixed(1) + ':1') : '—'}</td><td style="white-space:nowrap"><button class="btn btn-sm" data-td-send="${esc(x.id)}">${esc(tr('td.send'))}</button> <button class="btn btn-sm" data-td-edit-dev="${esc(x.id)}">${esc(tr('td.edit_dev'))}</button> <button class="btn btn-sm" data-td-rm-dev="${esc(x.id)}">${esc(tr('td.rm'))}</button></td></tr>`; }).join('') + '</tbody></table>'
+        + D.devices.map(x => { const m = findModel(x.vendor, x.model), us = ups.get(x.id) || {}; return `<tr><td>${esc(x.hostname)}</td><td>${esc(vendorName(x.vendor))}</td><td>${esc(m ? m.label : '?')}${isMixedStack(x) ? x.memberModels.map((v, k) => (v ? `<div class="hint" style="margin:0">${esc(T('td.member_model', { k: k + 1 }))}: ${esc((findModel(x.vendor, v) || {}).label || v)}</div>` : '')).join('') : ''}</td><td>${usedPorts(D, x.id).size}／${us.total != null ? us.total : devPorts(x).length}${us.total != null ? ' · ' + esc(T('td.ports_free', { n: us.free })) : ''}${x.members > 1 ? ' · ' + esc(T(isMixedStack(x) ? 'td.stack_mixed' : 'td.stack_badge', { n: x.members })) : ''}</td><td title="${esc(tr('td.ratio_tip'))}">${us.ratio != null ? esc(us.ratio.toFixed(1) + ':1') : '—'}</td><td style="white-space:nowrap"><button class="btn btn-sm" data-td-send="${esc(x.id)}">${esc(tr('td.send'))}</button> <button class="btn btn-sm" data-td-pp="${esc(x.id)}">${esc(tr('td.pp_btn'))}</button> <button class="btn btn-sm" data-td-edit-dev="${esc(x.id)}">${esc(tr('td.edit_dev'))}</button> <button class="btn btn-sm" data-td-rm-dev="${esc(x.id)}">${esc(tr('td.rm'))}</button></td></tr>`; }).join('') + '</tbody></table>'
       : `<div class="hint">${esc(tr('td.no_devices'))}</div>`;
+    renderPortPlan();
+    renderDiff();
     const color = { high: 'var(--red)', medium: 'var(--yellow)', info: 'var(--dim)' };
     $('td-link-list').innerHTML = D.links.length
       ? `<table><thead><tr><th></th><th>${esc(tr('td.col_a'))}</th><th>${esc(tr('td.col_cfg_a'))}</th><th>${esc(tr('td.col_b'))}</th><th>${esc(tr('td.col_cfg_b'))}</th><th>${esc(tr('td.col_status'))}</th><th></th></tr></thead><tbody>`
@@ -1579,13 +1654,24 @@
   // 全部送到產生器（XN218）：每台一筆，產生器逐台產生後打包 ZIP；key 為一次性（TTL 30 秒），新分頁被擋下時立刻清掉
   const DESIGN_KEY = '_netAnalyzer_design';
   const BATCH_KEY = '_netAnalyzer_swParsedBatch';
-  function sendAllToGenerator() {
-    const items = D.devices.map(dev => {
-      const parsed = generatorModel(D, dev.id);
-      if (!parsed) return null;
-      const m = findModel(dev.vendor, dev.model);
-      return { parsed, vendor: parsed.vendor, name: dev.hostname, deviceModel: m && !m.custom ? dev.model : '' };
-    }).filter(Boolean);
+  function batchItem(dev) {
+    const parsed = generatorModel(D, dev.id);
+    if (!parsed) return null;
+    const m = findModel(dev.vendor, dev.model);
+    return { parsed, vendor: parsed.vendor, name: dev.hostname, deviceModel: m && !m.custom ? dev.model : '' };
+  }
+  function sendAllToGenerator() { return sendItemsToGenerator(D.devices.map(batchItem).filter(Boolean)); }
+  // 設計版本差異（XN224）：只送兩版都有且有變更的設備，另帶舊版的 generatorModel() 給產生器算增量指令
+  function sendDiffToGenerator() {
+    if (!diffOld) return false;
+    const changedHosts = new Set(designDiff(diffOld, D).devices.filter(x => x.status === 'changed').map(x => lc(x.host)));
+    return sendItemsToGenerator(D.devices.filter(x => changedHosts.has(lc(x.hostname))).map(x => {
+      const it = batchItem(x), o = diffOld.devices.find(y => lc(y.hostname) === lc(x.hostname));
+      const op = o && generatorModel(diffOld, o.id);
+      return it && op ? Object.assign(it, { oldParsed: op }) : null;
+    }).filter(Boolean));
+  }
+  function sendItemsToGenerator(items) {
     if (!items.length) return false;
     try { localStorage.setItem(BATCH_KEY, JSON.stringify({ ts: Date.now(), items })); } catch (e) { return false; }
     const w = window.open('switch-config-generator.html', '_blank');
@@ -1593,6 +1679,58 @@
     try { w.opener = null; } catch (e) { /* 略過 */ }
     say(T('td.sent_all', { n: items.length }));
     return true;
+  }
+  // 設計版本差異畫面（XN224）：讀入的舊版只存記憶體，每次重畫依目前設計重新比對
+  let diffOld = null, diffName = '';
+  function diffChangeText(c) {
+    return T('td.diff_t_' + c.type, { port: c.port || '', peer: c.peer || '', from: c.from || '—', to: c.to || '—' });
+  }
+  function renderDiff() {
+    const box = $('td-diff');
+    if (!diffOld) { box.hidden = true; box.innerHTML = ''; return; }
+    const r = designDiff(diffOld, D), n = st => r.devices.filter(x => x.status === st).length, ch = r.devices.filter(x => x.status !== 'same');
+    box.hidden = false;
+    box.innerHTML = `<div class="row" style="align-items:center;justify-content:space-between"><b>${esc(T('td.diff_title', { file: diffName }))}</b><button class="btn btn-sm" id="td-diff-clear">${esc(tr('td.diff_clear'))}</button></div>`
+      + `<div>${esc(T('td.diff_sum', { changed: n('changed'), added: n('added'), removed: n('removed') }))}${r.vlan.add.length + r.vlan.del.length + r.vlan.rename.length ? ' ' + esc(T('td.diff_vlans', { add: vlanText(r.vlan.add) || '—', del: vlanText(r.vlan.del) || '—', rename: vlanText(r.vlan.rename) || '—' })) : ''}</div>`
+      + (ch.length ? `<div class="tbl-wrap"><table><thead><tr><th>${esc(tr('td.col_host'))}</th><th>${esc(tr('td.diff_col_status'))}</th><th>${esc(tr('td.diff_col_changes'))}</th></tr></thead><tbody>`
+        + ch.map(x => `<tr data-td-diff-host="${esc(x.host)}"><td>${esc(x.host)}</td><td>${esc(tr('td.diff_st_' + x.status))}</td><td>${x.changes.map(c => `<div>${esc(diffChangeText(c))}</div>`).join('')}</td></tr>`).join('') + '</tbody></table></div>'
+        : `<div class="hint">${esc(tr('td.diff_none'))}</div>`)
+      + (n('changed') ? `<div class="row" style="align-items:center"><button class="btn primary" id="td-diff-send">${esc(T('td.diff_send', { n: n('changed') }))}</button><span class="hint" style="margin:0">${esc(tr('td.diff_note'))}</span></div>` : '');
+  }
+  function loadDiffText(text, name) {
+    const r = parseDesign(text);
+    if (!r.ok) { say(tr('td.err_' + r.code), true); return; }
+    diffOld = r.design; diffName = String(name || '').slice(0, 80);
+    renderDiff();
+    const b = $('td-diff'); if (b.scrollIntoView) b.scrollIntoView({ block: 'nearest' });
+  }
+  // 埠分配表（XN226）：設備清單「埠表」顯示單台（ppDev／ppFree 只存記憶體），CSV 依設備分段
+  let ppDev = null, ppFree = false;
+  const ppCfg = r => r.mode === 'trunk' ? 'trunk ' + r.vlans + (r.native ? ' native ' + r.native : '') : r.mode === 'access' ? 'access ' + r.vlans : '';
+  const ppPeer = r => r.peerHost ? r.peerHost + ' ' + r.peerPort : '';
+  function renderPortPlan() {
+    const box = $('td-portplan'), x = ppDev && devById(D, ppDev);
+    if (!x) { ppDev = null; box.hidden = true; box.innerHTML = ''; return; }
+    const plan = portPlan(D).find(p => p.host === x.hostname), used = plan.rows.filter(r => r.use !== 'free');
+    const rows = ppFree ? plan.rows : used;
+    box.hidden = false;
+    box.innerHTML = `<div class="row" style="align-items:center;justify-content:space-between"><b>${esc(T('td.pp_title', { host: x.hostname, used: used.length, total: plan.rows.length, free: plan.rows.length - used.length }))}</b>`
+      + `<span><label style="display:inline-flex;align-items:center;gap:4px;margin-right:8px"><input type="checkbox" id="td-pp-free"${ppFree ? ' checked' : ''}> ${esc(tr('td.pp_show_free'))}</label><button class="btn btn-sm" id="td-pp-close">${esc(tr('td.pp_close'))}</button></span></div>`
+      + `<div class="hint">${esc(tr('td.pp_hint'))}</div>`
+      + (rows.length ? `<div class="tbl-wrap"><table><thead><tr>${PP_COLS.map(k => `<th>${esc(tr('td.pp_col_' + k))}</th>`).join('')}</tr></thead><tbody>`
+        + rows.map(r => `<tr><td>${esc(r.port)}</td><td>${esc(r.speed)}</td><td>${esc(tr('td.pp_use_' + r.use))}</td><td>${esc(ppPeer(r))}</td><td>${esc(ppCfg(r))}</td><td>${esc(r.lag)}</td><td>${esc(r.cable)}</td></tr>`).join('') + '</tbody></table></div>'
+        : `<div class="hint">${esc(tr('td.pp_none'))}</div>`);
+  }
+  function portPlanCsv(plan) {
+    const c = v => tkCsvCell(String(v == null ? '' : v)), lines = [];
+    const head = [tr('td.col_host'), ...PP_COLS.map(k => tr('td.pp_col_' + k))].map(c).join(',');
+    plan.forEach((x, i) => {
+      if (i) lines.push('');
+      const m = findModel(x.vendor, x.model);
+      lines.push([x.host, vendorName(x.vendor), m ? m.label : x.model].map(c).join(','), head);
+      x.rows.forEach(r => lines.push([x.host, r.port, r.speed, tr('td.pp_use_' + r.use), ppPeer(r), ppCfg(r), r.lag, r.cable].map(c).join(',')));
+    });
+    return '\ufeff' + lines.join('\r\n') + '\r\n';
   }
   // 線材清單 CSV（XN219）：先列彙總，再列逐條標籤
   function bomCsv(b) {
@@ -1807,7 +1945,20 @@
         if (box.scrollIntoView) box.scrollIntoView({ block: 'nearest' });
       }
       else if (sd) sendToGenerator(sd.getAttribute('data-td-send'));
+      else if (t.closest('[data-td-pp]')) { ppDev = t.closest('[data-td-pp]').getAttribute('data-td-pp'); renderPortPlan(); const b = $('td-portplan'); if (b.scrollIntoView) b.scrollIntoView({ block: 'nearest' }); }
+      else if (t.id === 'td-pp-close') { ppDev = null; renderPortPlan(); }
     });
+    $('td-portplan').addEventListener('change', e => { if (e.target.id === 'td-pp-free') { ppFree = e.target.checked; renderPortPlan(); } });
+    $('td-diff-load').addEventListener('change', e => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      f.text().then(t => loadDiffText(t, f.name)).finally(() => { e.target.value = ''; });
+    });
+    $('td-diff').addEventListener('click', e => {
+      if (e.target.id === 'td-diff-clear') { diffOld = null; renderDiff(); }
+      else if (e.target.id === 'td-diff-send') sendDiffToGenerator();
+    });
+    $('td-pp-csv').addEventListener('click', () => download('port-plan.csv', portPlanCsv(portPlan(D)), 'text/csv'));
     $('td-save').addEventListener('click', () => download('topology-design.json', JSON.stringify(buildDesign(D), null, 2)));
     $('td-load').addEventListener('change', e => {
       const f = e.target.files && e.target.files[0];
@@ -1828,6 +1979,9 @@
   api.send = sendToGenerator;
   api.sendAll = sendAllToGenerator;
   api.bomCsv = () => bomCsv(cableBom(D));
+  api.portPlanCsv = () => portPlanCsv(portPlan(D));
+  api.loadDiffText = loadDiffText;
+  api.sendDiffToGenerator = () => sendDiffToGenerator();
   api.add = o => { const r = addDevice(D, o); if (r.ok) changed(); return r; };
   api.addVlan = o => { const r = addVlan(D, o); if (r.ok) changed(); return r; };
   api.link = (a, b, cfg) => { const r = addLink(D, a, b, cfg); if (r.ok) changed(); return r; };

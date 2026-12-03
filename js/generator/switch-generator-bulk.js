@@ -108,21 +108,61 @@ function renderBulkView(){
   // r.name／狀態內含 CSV 的 devicename／hostname／vendor，一律 esc()（r.color 為固定列舉值）
   if(l)l.innerHTML=_bulkView.results.map(r=>`<div style="color:${r.color}">${esc(r.name)}: ${esc(typeof r.status==='function'?r.status():r.status)}</div>`).join('');
 }
+// 讀回驗證（XN225）：把產生結果交給交換器分析頁解析（隱藏 iframe，swAnalyzerFrame），與設計的串接埠比對；
+// 不擋畫面，完成後重繪批量清單。單檔版或找不到分析頁時標「無法讀回」，不算失敗
+function rbNote(rb){
+  if(!rb)return '';
+  if(rb==='pending')return ' · '+tr('bulk.rb_pending');
+  if(rb.error)return ' · '+tr('bulk.rb_na');
+  if(rb.ok)return ' · ✅ '+tr('bulk.rb_ok');
+  return ' · ⚠ '+tr('bulk.rb_bad').replace('{n}',rb.diffs.length)+'：'+rb.diffs.slice(0,5).map(d=>`${d.iface} ${tr('bulk.rb_f_'+d.field)}${d.want||d.got?` ${d.want||'—'}→${d.got||'—'}`:''}`).join(tr('bulk.list_sep'))+(rb.diffs.length>5?'…':'');
+}
+function designReadback(list){
+  if(!list.length||typeof swAnalyzerFrame!=='function')return;
+  list.forEach(r=>{r.rb='pending';});
+  renderBulkView();
+  swAnalyzerFrame('_naSwParse','_naSwParseResult',list.map(r=>({text:window.bulkConfigs[r.file]||''})),30000).then(out=>{
+    out.forEach((o,k)=>{ list[k].rb=o&&o.parsed?designReadbackDiff(list[k].expected,o.parsed):{error:true}; });
+    renderBulkView();
+  });
+}
 // 拓樸設計頁「全部送到產生器」（XN218）：逐台套到表單、檢查並產生，放進批量結果（沿用 downloadBulkZip()），
 // 完成後表單載回第一台。items 來自一次性交接 key _netAnalyzer_swParsedBatch
 function genBatchFromDesign(items){
   const clone=x=>JSON.parse(JSON.stringify(x));
   window.bulkConfigs={}; window.bulkGold={};
   const results=[];
+  const isDelta=items.some(it=>it.oldParsed&&typeof it.oldParsed==='object');
   items.forEach(it=>{
     const name=String(it.name||'device');
     try{
+      // 設計版本差異（XN224）：先套舊版取得表單模型，再套新版；Cisco／Comware 另產生增量指令並自我驗證
+      let oldModel=null;
+      if(it.oldParsed&&typeof it.oldParsed==='object'){
+        applyHandoffModel(Object.assign(clone(it),{parsed:clone(it.oldParsed)}));
+        oldModel=JSON.parse(JSON.stringify(collectModel()));
+      }
       applyHandoffModel(clone(it));
       const errs=validateForm().errors.length;
-      const model=withSviInterfaces(collectModel());
+      const raw=collectModel(), model=withSviInterfaces(raw);
       const fname=sanitizeZipEntryName(name)+(model.vendor==='sonic'?'_config_db.json':'.cfg');
       window.bulkConfigs[fname]=assembleConfigFor(model);
-      results.push({name,status:()=>errs?tr('bulk.design_err').replace('{n}',errs):`✅ ${model.sysname||name} (${model.vendor})`,color:errs?'var(--yellow)':'var(--green)'});
+      let deltaNote=()=>'';
+      if(oldModel){
+        // 換廠牌時新舊模型的介面名稱與語法都不同，增量指令沒有意義：只給完整設定（續217）
+        const ov=String(it.oldParsed.vendor||'');
+        if(ov&&ov!==String(it.parsed&&it.parsed.vendor||raw.vendor)){ deltaNote=()=>' — '+tr('bulk.delta_vendor').replace('{old}',ov).replace('{new}',raw.vendor); }
+        else if(raw.vendor==='cisco'||raw.vendor==='comware'){
+          const r=buildIncrementalCommands(oldModel,raw,raw.vendor),v=verifyDelta(oldModel,raw,raw.vendor);
+          const lines=String(r.text||'').split('\n').filter(l=>l.trim()&&!/^\s*[!#]/.test(l)).length;
+          if(r.text)window.bulkConfigs[sanitizeZipEntryName(name)+'_delta.txt']=r.text;
+          deltaNote=()=>' — '+(!r.text?tr('bulk.delta_none'):(v.ok?tr('bulk.delta_ok'):tr('bulk.delta_bad').replace('{n}',v.diffs.length)).replace('{lines}',lines))
+            +(v.uncovered.length?' · '+tr('bulk.delta_uncovered').replace('{list}',v.uncovered.join(tr('bulk.list_sep'))):'');
+        }else deltaNote=()=>' — '+tr('bulk.delta_full');
+      }
+      const res={name,file:fname,expected:it.parsed,rb:null,color:errs?'var(--yellow)':'var(--green)'};
+      res.status=()=>(errs?tr('bulk.design_err').replace('{n}',errs):`✅ ${model.sysname||name} (${model.vendor})`)+deltaNote()+rbNote(res.rb);
+      results.push(res);
     }catch(e){
       results.push({name,status:()=>tr('msg.bulkGenerateFailed').replace('{error}',e.message),color:'var(--red)'});
     }
@@ -130,8 +170,9 @@ function genBatchFromDesign(items){
   applyHandoffModel(clone(items[0]));
   const card=document.getElementById('bulk-card');
   if(card)card.style.display='block';
-  const n=Object.keys(window.bulkConfigs).length,host=String(items[0].name||'');
-  showBulkView(()=>tr('bulk.from_design').replace('{n}',n).replace('{host}',host),results);
+  const n=results.filter(r=>r.color!=='var(--red)').length,host=String(items[0].name||'');   // 台數（增量模式另有 _delta.txt，不能用檔案數）
+  showBulkView(()=>tr(isDelta?'bulk.from_design_delta':'bulk.from_design').replace('{n}',n).replace('{host}',host),results);
+  designReadback(results.filter(r=>r.file&&!/\.json$/.test(r.file)));
   if(card)card.scrollIntoView({block:'start'});
   return results;
 }

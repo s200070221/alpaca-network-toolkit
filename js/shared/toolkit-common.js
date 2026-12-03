@@ -19,7 +19,7 @@ function tkTr(L, lang, key) {
   // 彩蛋語言的區塊在另一個檔案，第一次用到時才載入（RV17-A）；載入完成前先照下列規則退回顯示
   if (!L[lang] && lang !== 'zhTW' && lang !== 'en' && lang !== 'ja') tkLoadEggs(L);
   // cat／bean 先查自己的區塊，缺才用演算法
-  if (lang === 'cat') { var c = L.cat && L.cat[key]; if (c) return c; var cb = zh[key] || en[key] || key; return cb + (/[一-鿿\u3000-\u303f\uff00-\uffef]$/.test(cb) ? '喵~' : ' nyaa~'); }
+  if (lang === 'cat') { var c = L.cat && L.cat[key]; if (c) return c; var cb = zh[key] || en[key] || key; return cb + (/[一-鿿\u3000-\u303f\uff00-\uffef]/.test(cb) ? '喵~' : ' nyaa~'); }   // 含中文就加「喵~」（不只看最後一字：結尾是 {list}／…／數字的中文字串也算）
   if (lang === 'bean') { var b = L.bean && L.bean[key]; if (b) return b; var bb = en[key] || zh[key] || key; var vg = ['🥕', '🫛', '🌽']; return bb.split('').map(function (ch) { return ch === ' ' ? ' ' : vg[ch.charCodeAt(0) % 3]; }).join(''); }
   var v = L[lang] && L[lang][key];
   if (v) return v;
@@ -350,7 +350,7 @@ function tkShortcuts(opt) {
 // ── 一次性交接 key（RV20）：6 頁原本各有一份相同的清單與掃描迴圈，新增交接 key 只改這裡 ──
 // 開頁時 tkHandoffScan() 掃描全部 key：JSON 壞掉或過期的一律刪除（不論是不是本工具負責），回傳仍有效的 {key: data}；
 // 各工具只取自己負責的再 removeItem。封鎖儲存區時 localStorage 存取會拋錯，回傳空物件
-var TK_HANDOFF_TTL = { _netAnalyzer_pending: 10000, _netAnalyzer_anonThenOpen: 30000, _netAnalyzer_anonResult: 30000, _netAnalyzer_swParsedModel: 30000, _netAnalyzer_swParsedBatch: 30000, _netAnalyzer_design: 30000, _netAnalyzer_fwQuery: 30000, _netAnalyzer_swPortQuery: 30000, _netAnalyzer_route: 30000 };
+var TK_HANDOFF_TTL = { _netAnalyzer_pending: 10000, _netAnalyzer_anonThenOpen: 30000, _netAnalyzer_anonResult: 30000, _netAnalyzer_swParsedModel: 30000, _netAnalyzer_swParsedBatch: 30000, _netAnalyzer_design: 30000, _netAnalyzer_fwQuery: 30000, _netAnalyzer_swPortQuery: 30000, _netAnalyzer_swPortEvents: 30000, _netAnalyzer_route: 30000 };
 function tkHandoffScan() {
   var out = Object.create(null);
   try {

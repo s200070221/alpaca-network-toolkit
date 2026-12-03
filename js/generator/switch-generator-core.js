@@ -473,6 +473,43 @@ function applyDeltaCommands(oldModel,text,vendor){
   });
   return m;
 }
+// 設計批次產生後讀回比對（XN225）：expected＝設計頁 generatorModel() 的 parsed（只比有描述的串接埠與聚合），
+// got＝交換器分析頁解析產生結果的 parsed。比 mode、access VLAN、trunk 允許清單、native（空白視同 1）與聚合成員；
+// trunk 允許 all 與「空白／1-4094」視為相同。回傳 {ok, diffs:[{iface, field, want, got}]}
+const RB_FIELDS=['missing','mode','access','allowed','native','lag'];
+function designReadbackDiff(expected,got){
+  // 介面名稱：不分大小寫、去空白；Brocade 等的 ethernet／ethe／e 前綴（設計頁埠名 1/1/2、解析結果 e1/1/2）去掉再比
+  const key=n=>String(n||'').toLowerCase().replace(/\s+/g,'').replace(/^(ethernet|ethe|eth|e)(?=\d)/,'');
+  const gi=new Map(((got&&got.interfaces)||[]).map(i=>[key(i.name),i]));
+  const vset=s=>{ const t=String(s||'').trim().toLowerCase(); if(!t||t==='all'||t==='1-4094')return 'all'; return parseVlanRangeSpec(t).ids.join(','); };
+  const nat=v=>String(v||'').trim()||'1';
+  const diffs=[];
+  // 聚合成員的模式／VLAN 寫在聚合介面上：成員改與讀回中所屬聚合介面比對（成員名稱可能是字串或 {name}）
+  const mKey=m=>key(m&&typeof m==='object'?m.name:m);
+  const gLags=((got&&got.lacp)||[]).map(l=>({name:l.name,set:new Set((l.members||[]).map(mKey))}));
+  ((expected&&expected.interfaces)||[]).filter(i=>i&&i.desc&&(i.mode==='access'||i.mode==='trunk')).forEach(i=>{
+    const lag=gLags.find(l=>l.set.has(key(i.name)));
+    const g=gi.has(key(i.name))&&!lag?gi.get(key(i.name)):lag?gi.get(key(lag.name)):null;
+    if(!g){ if(!lag)diffs.push({iface:i.name,field:'missing',want:'',got:''}); return; }
+    if(g.mode!==i.mode){diffs.push({iface:i.name,field:'mode',want:i.mode,got:g.mode||''});return;}
+    // 交換器分析 parser 的 access VLAN 也放在 vlans 欄位
+    if(i.mode==='access'){ const w=String(i.vlans||i.vlan||'').trim()||'1', h=String(g.vlans||'').trim()||'1'; if(w!==h)diffs.push({iface:i.name,field:'access',want:w,got:h}); }
+    else{
+      // 允許清單連同 native 一起比（ProCurve／RouterOS 等把 native 寫成 untagged，不在 tagged 清單內）
+      const withNat=(v,n)=>{ const x=vset(v),t=String(n||'').trim(); return x==='all'||!t||t==='1'?x:parseVlanRangeSpec(x+','+t).ids.join(','); };   // native 1 為預設值（parser 沒寫時也回 1），不併入
+      const w=withNat(i.vlans,i.nativeVlan),h=withNat(g.vlans,g.nativeVlan);
+      if(w!==h)diffs.push({iface:i.name,field:'allowed',want:w,got:h});
+      if(nat(i.nativeVlan)!==nat(g.nativeVlan))diffs.push({iface:i.name,field:'native',want:nat(i.nativeVlan),got:nat(g.nativeVlan)});
+    }
+  });
+  ((expected&&expected.lacp)||[]).forEach(l=>{
+    const want=(l.members||[]).map(mKey);
+    if(!want.length)return;
+    const hit=gLags.find(x=>want.every(m=>x.set.has(m)));
+    if(!hit)diffs.push({iface:l.name,field:'lag',want:(l.members||[]).map(m=>m&&typeof m==='object'?m.name:m).join(' '),got:''});
+  });
+  return {ok:!diffs.length,diffs};
+}
 function verifyDelta(oldModel,newModel,vendor){
   const r=buildIncrementalCommands(oldModel,newModel,vendor);
   const got=applyDeltaCommands(oldModel,r.text,vendor);

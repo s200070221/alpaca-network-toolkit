@@ -997,6 +997,24 @@ function sendToSwitchPort(q) {
   const w = window.open('switch-config-parser.html', '_blank');
   if (!w) { try { localStorage.removeItem('_netAnalyzer_swPortQuery'); } catch (e) {} alert(tr('err.popup_blocked')); }
 }
+// log → 接線拓樸（XN227）：目前問題清單中所有帶設備＋介面的問題一次送到交換器分析的資產清冊，標在接線拓樸上。
+// 每筆沿用 buildSwPortPayload() 的字元檢查，最多 500 筆；一次性交接 key `_netAnalyzer_swPortEvents`
+const SW_PORT_BATCH_MAX = 500;
+function buildSwPortBatch(issues) {
+  const items = (issues || []).map(buildSwPortPayload).filter(Boolean).map(q => {
+    const o = { host: q.host, iface: q.iface, kind: q.kind, count: q.count };
+    if (q.iface2) o.iface2 = q.iface2;
+    return o;
+  });
+  return { items: items.slice(0, SW_PORT_BATCH_MAX), total: items.length };
+}
+function sendSwPortBatch(issues) {
+  const b = buildSwPortBatch(issues);
+  if (!b.items.length) return;
+  try { localStorage.setItem('_netAnalyzer_swPortEvents', JSON.stringify({ ts: Date.now(), items: b.items })); } catch (e) { alert(tr('err.storage_full')); return; }
+  const w = window.open('switch-config-parser.html?view=inventory', '_blank');
+  if (!w) { try { localStorage.removeItem('_netAnalyzer_swPortEvents'); } catch (e) {} alert(tr('err.popup_blocked')); }
+}
 function swPortBtn(is) {
   const q = buildSwPortPayload(is);
   if (!q) return '';

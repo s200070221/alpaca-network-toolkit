@@ -108,6 +108,7 @@ tr[data-td-lag-head] td{background:var(--chip);font-size:12px}
         <small class="tb-menu-note" data-td-i18n="td.exp_hint"></small>
       </div></details>
       <label class="btn" style="flex-direction:row;color:var(--text);font-size:14px"><span data-td-i18n="td.load"></span><input type="file" id="td-load" accept=".json,application/json" hidden></label>
+      <label class="btn" style="flex-direction:row;color:var(--text);font-size:14px" data-td-i18n-title="td.diff_tip"><span data-td-i18n="td.diff_load"></span><input type="file" id="td-diff-load" accept=".json,application/json" hidden></label>
       <button class="btn" id="td-layout" data-td-i18n="td.layout"></button>
       <button class="btn" id="td-undo" data-td-i18n="td.undo"></button>
       <button class="btn" id="td-redo" data-td-i18n="td.redo"></button>
@@ -115,6 +116,7 @@ tr[data-td-lag-head] td{background:var(--chip);font-size:12px}
       <button class="btn" id="td-clear" data-td-i18n="td.clear"></button>
     </div>
     <div class="hint"><label style="display:inline-flex;align-items:center;gap:6px;margin-right:8px"><input type="checkbox" id="td-draft-on"> <span data-td-i18n="td.draft_label"></span></label><span data-td-i18n="td.undo_hint"></span></div>
+    <div id="td-diff" class="end" hidden></div>
   </section>
   <section class="card td-o6" id="td-l2">
     <h2 data-td-i18n="td.l2_sec"></h2>
@@ -153,8 +155,9 @@ tr[data-td-lag-head] td{background:var(--chip);font-size:12px}
 <section class="card td-o7">
     <h2 data-td-i18n="td.sec_list"></h2>
     <p class="notice" data-td-i18n="td.send_hint"></p>
-    <div class="row" id="td-list-tools" hidden style="align-items:center"><button class="btn" id="td-send-all" data-td-i18n="td.send_all"></button><button class="btn" id="td-bom-csv" data-td-i18n="td.bom_csv"></button><span class="hint" id="td-bom-sum" style="margin:0"></span></div>
+    <div class="row" id="td-list-tools" hidden style="align-items:center"><button class="btn" id="td-send-all" data-td-i18n="td.send_all"></button><button class="btn" id="td-bom-csv" data-td-i18n="td.bom_csv"></button><button class="btn" id="td-pp-csv" data-td-i18n="td.pp_csv"></button><span class="hint" id="td-bom-sum" style="margin:0"></span></div>
     <div class="tbl-wrap" id="td-dev-list"></div>
+    <div id="td-portplan" class="end" hidden></div>
     <div id="td-dev-edit" class="end" hidden>
       <b id="td-de-title"></b>
       <div class="row">
