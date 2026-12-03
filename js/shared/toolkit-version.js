@@ -3,8 +3,29 @@
 // 切換語言時呼叫 renderToolkitVersion(lang)。版本號＝GitHub Release tag，發版時只改這個檔案：
 // 把 TOOLKIT_VERSION 改成發版日期，CHANGELOG 最前面插入一筆（items 只寫 zhTW／en，其餘語言顯示 en）。
 (function () {
-  const TOOLKIT_VERSION = '2026.12.01';
+  const TOOLKIT_VERSION = '2026.12.03';
   const CHANGELOG = [
+    {
+      version: '2026.12.03',
+      items: {
+        zhTW: [
+          '拓樸設計頁：一鍵把所有設備送到產生器批次產生設定；線材清單 CSV（依速率彙總、逐條標籤）；設備清單顯示剩餘埠數與上行超額比',
+          '交換器分析：接線拓樸可直接「在設計頁開啟」；多設備 VLAN 對照表標出接線上一端未放行而中斷的 VLAN',
+          '交換器設定產生器：增量指令會套回匯入設定驗證是否與表單一致，並列出沒有對應指令的變更；切換廠牌時可一鍵把介面名稱改成該廠牌命名',
+          '各工具共用快捷鍵：Ctrl／⌘+Enter 分析、/ 搜尋、Alt+數字切換側欄、? 顯示說明',
+          '匯出的 HTML 報告在手機上可橫向捲動表格，log 報告嚴重度說明更清楚；型號名稱在英日文介面不再夾帶中文說明',
+          '介面與修正：交換器分析上傳頁的廠牌清單收合、去識別化沒有結果時隱藏匯出按鈕；切換工具選單點卡片廠牌清單時也會收起；防火牆設定轉換模組改為需要時才載入，開頁更快',
+        ],
+        en: [
+          'Topology designer: send every device to the generator in one click for batch configs; cabling BOM CSV (totals by speed plus per-cable labels); the device list shows free ports and uplink oversubscription',
+          'Switch analyzer: the cabling topology can be opened directly in the designer; the multi-device VLAN matrix flags VLANs broken by a link where only one end allows them',
+          'Switch config generator: incremental commands are applied back to the imported config to check they match the form, listing changes that have no commands; one click renames interfaces to the selected vendor\'s naming',
+          'Shared keyboard shortcuts: Ctrl/⌘+Enter to analyze, / to search, Alt+number to switch sections, ? for help',
+          'Exported HTML reports scroll tables sideways on phones and explain log severity more clearly; model names no longer carry Chinese notes in the English and Japanese interfaces',
+          'Interface and fixes: the switch analyzer upload page collapses the vendor list, the anonymizer hides export buttons until there is a result, the tool-switch menu also closes when clicking a card\'s vendor list, and the firewall convert module loads only when needed so pages open faster',
+        ],
+      },
+    },
     {
       version: '2026.12.01',
       items: {
