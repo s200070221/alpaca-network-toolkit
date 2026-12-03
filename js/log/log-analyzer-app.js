@@ -971,6 +971,8 @@ document.getElementById('btn-clear').onclick = doClear;
   });
   if (btn) { btn.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter'); btn.title = (btn.title ? btn.title + ' ' : '') + '(Ctrl/⌘+Enter)'; }
 })();
+// 共用快捷鍵（XN217）
+tkShortcuts({ run: () => doAnalyze(), search: ['#issues-search', '#results-search'], escClear: true });
 document.getElementById('btn-import-edit').onclick = () => { setImportCompact(false); document.getElementById('paste-area').focus(); };
 document.getElementById('paste-area').addEventListener('focus', () => setImportCompact(false));
 document.getElementById('btn-sample').onclick = loadSampleLog;

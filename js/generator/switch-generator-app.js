@@ -45,6 +45,7 @@ function setLang(lang){
   // 檢查面板的訊息在驗證當下組成，切換語言時重新驗證一次重繪
   const vp=document.querySelector('.validation-panel');
   if(vp)showValidationResults(validateForm(),vp.dataset.fromImport==='1');
+  if(window.ifrRender)ifrRender();  // 介面改名提示列（XN216，convert-ui.js）
 }
 
 // ── theme ──────────────────────────────────────────────────────────

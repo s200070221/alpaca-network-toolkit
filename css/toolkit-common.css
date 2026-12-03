@@ -78,3 +78,12 @@
   #topbar #tb-actions{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;margin-left:0}
   #topbar #tb-actions>*{flex:none}
 }
+/* 共用快捷鍵說明框（XN217，toolkit-common.js tkShortcuts） */
+#tk-keys{position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+#tk-keys .tk-keys-box{max-width:min(460px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:16px 18px;border-radius:12px;border:1px solid var(--border,#ccc);background:var(--surface2,var(--surface,#fff));color:var(--text,#111);box-shadow:0 12px 32px rgba(0,0,0,.3);font-size:13px;line-height:1.5}
+#tk-keys h3{margin:0 0 10px;font-size:15px}
+#tk-keys table{border-collapse:collapse;width:100%}
+#tk-keys td{padding:5px 6px;border-top:1px solid var(--border,#ddd);vertical-align:top}
+#tk-keys td:first-child{white-space:nowrap;width:1%}
+#tk-keys kbd{font-family:ui-monospace,Consolas,monospace;font-size:12px;padding:1px 6px;border:1px solid var(--border,#ccc);border-bottom-width:2px;border-radius:4px}
+#tk-keys .tk-keys-close{margin-top:12px;float:right;padding:5px 14px;border-radius:6px;border:1px solid var(--border,#ccc);background:transparent;color:inherit;cursor:pointer;font-size:12px}

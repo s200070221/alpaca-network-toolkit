@@ -791,3 +791,5 @@ tkTbMenu();   // 共用 toolkit-common.js
   });
   if (btn) { btn.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter'); btn.title = (btn.title ? btn.title + ' ' : '') + '(Ctrl/⌘+Enter)'; }
 })();
+// 共用快捷鍵（XN217）
+tkShortcuts({ run: function () { doAnalyze(); }, search: ['#global-search-inp'], nav: '.nav-item', escClear: true });

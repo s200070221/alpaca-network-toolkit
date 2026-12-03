@@ -1541,6 +1541,7 @@
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
       else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
     });
+    if (typeof tkShortcuts === 'function') tkShortcuts({ extra: [['Ctrl / ⌘ + Z', 'undo'], ['Ctrl / ⌘ + Y', 'redo']] });  // ? 說明（XN217）
     $('td-layout').addEventListener('click', () => { if (!D.devices.length) return; autoLayout(D); changed(); say(tr('td.layout_done')); });
     $('td-l2-vlan').addEventListener('change', e => { l2Vlan = e.target.value; render(); });
     $('td-stp-on').addEventListener('change', () => { l2Res = null; render(); });

@@ -8,6 +8,7 @@ autoLabelControls();
 // 只吐槽、不清除（hasData 一律 false），計數在共用 tkEscEgg（RV20）
 tkEscEgg({ msg: function(){ return tr('egg.rage_quit'); }, hasData: function(){ return false; }, clear: function(){}, toast: function(m){ showEggToast(m); }, labels: function(){ return {}; } });
 document.getElementById('alpaca-btn').title = tr('egg.alpaca');
+tkShortcuts({ search: ['#gl-search'] });   // 共用快捷鍵（XN217）：/ 跳到術語辭典搜尋、? 說明
 checkFiles();
 hubRoute();   // 首頁導引頁（UX39）：依網址 #<畫面 id> 開啟對應畫面
 (function(){

@@ -87,6 +87,17 @@ function poePortNames(model){
   return out;
 }
 
+// 一鍵改介面名稱（XN216）用的目標型號：有選型號就用它；否則取該廠牌常用機種中第一個資料埠數 ≥ portCount 的，
+// 都不夠時取資料埠最多的；廠牌沒有常用機種資料回 null
+function pickRenameModel(vendor,portCount,modelValue){
+  const sel=modelValue?findDeviceModel(vendor,modelValue):null;
+  if(sel)return sel;
+  const list=DEVICE_MODELS[vendor]||[];
+  if(!list.length)return null;
+  const n=m=>expandDeviceModelPorts(m).filter(p=>!p.mgmt).length;
+  return list.find(m=>n(m)>=portCount)||list.reduce((a,b)=>n(b)>n(a)?b:a);
+}
+
 function getModelPortSet(vendor,modelValue){
   const model=findDeviceModel(vendor,modelValue);
   if(!model)return null;

@@ -273,6 +273,76 @@ document.addEventListener('toggle',e=>{ if(e.target&&e.target.id==='swconv-detai
 window.swcRender=swcRender;
 window.swcReportHtml=swcReportHtml;
 
+// ── 一鍵改介面名稱（XN216）─────────────────────────────────────────────────────
+// 介面名稱不像目前廠牌命名時，在介面表上方顯示提示列與按鈕；對應沿用跨廠牌轉換的 suggestSwitchMap／renameSwitchModel
+// （LACP 成員、VRRP 追蹤等欄位一起改），只改不符的介面，已存在的名稱不當目標。_ifr 只存記憶體，供對照與復原
+let _ifr=null;
+function ifrRender(){
+  const box=document.getElementById('ifname-fix'); if(!box)return;
+  const vendor=currentVendor(), names=modelPortNames(collectModel()), mm=ifNameVendorMismatch(vendor,names);
+  let h='';
+  if(_ifr){
+    h+=`<div>✅ ${esc(tr('ifr.done').replace('{n}',_ifr.rows.length).replace('{model}',tkModelLabel(_ifr.label)))} <button type="button" class="act-btn" data-ifr="undo">${esc(tr('ifr.undo'))}</button></div>`
+      +`<details style="margin-top:4px"><summary>${esc(tr('ifr.map'))}</summary><table class="tbl" style="margin-top:4px;width:auto"><tbody>`
+      +_ifr.rows.map(r=>`<tr><td class="mono">${esc(r[0])}</td><td>→</td><td class="mono">${esc(r[1])}</td></tr>`).join('')
+      +_ifr.kept.map(n=>`<tr><td class="mono">${esc(n)}</td><td>—</td><td>${esc(tr('ifr.kept'))}</td></tr>`).join('')
+      +'</tbody></table></details>';
+  }
+  if(mm&&mm.bad.length){
+    h+=`<div${_ifr?' style="margin-top:6px"':''}>⚠️ ${esc(ifNameVendorWarning(vendor,names))} <button type="button" class="act-btn" data-ifr="go">${esc(tr('ifr.btn').replace('{vendor}',_vendorLabel(vendor)))}</button></div>`;
+  }
+  box.innerHTML=h; box.style.display=h?'':'none';
+}
+function ifrApply(){
+  const before=collectModel(), vendor=currentVendor(), names=modelPortNames(before), mm=ifNameVendorMismatch(vendor,names);
+  if(!mm||!mm.bad.length)return;
+  const dmSel=document.getElementById('device-model'), dmValue=dmSel?dmSel.value:'';
+  const dm=pickRenameModel(vendor,mm.bad.length,dmValue); if(!dm)return;
+  const bad=new Set(mm.bad), exist=new Set(names.map(n=>String(n||'').trim()));
+  // 只把不符的埠交給建議對應（LACP 成員一併帶入，維持速率與成員順序判斷）
+  const isBad=n=>bad.has(String(n||'').trim());
+  const sub=Object.assign({},before,{interfaces:(before.interfaces||[]).filter(i=>isBad(i.name)),lacp:(before.lacp||[]).map(g=>Object.assign({},g,{members:(g.members||[]).filter(isBad)}))});
+  const sg=SwPortMap.suggestSwitchMap(sub,expandDeviceModelPorts(dm).filter(p=>!exist.has(p.name)));
+  const map=Object.create(null);
+  Object.keys(sg.map).forEach(k=>{ if(bad.has(k))map[k]=sg.map[k]; });
+  const nbBefore=_swcNeighbors(before);
+  _ifr={undo:before,dmValue,label:dm.label,rows:mm.bad.filter(n=>map[n]).map(n=>[n,map[n]]),kept:mm.bad.filter(n=>!map[n]),nbPrev:window._swcNb};
+  applyModelToForm(SwPortMap.renameSwitchModel(before,map));
+  updateDeviceModelOptions();
+  if(dmSel&&dmValue){dmSel.value=dmValue;updateAppliedModelNotice();}
+  if(nbBefore)window._swcNb={map:SwPortMap.renameNeighbors(nbBefore,map),prev:window._swcNb};
+  ifrRender();
+}
+function ifrUndo(){
+  if(!_ifr)return;
+  const u=_ifr; _ifr=null;
+  window._swcNb=u.nbPrev;
+  applyModelToForm(u.undo);
+  updateDeviceModelOptions();
+  const dmSel=document.getElementById('device-model');
+  if(dmSel&&u.dmValue){dmSel.value=u.dmValue;updateAppliedModelNotice();}
+  ifrRender();
+}
+(function(){
+  const body=document.getElementById('iface-body'), box=document.getElementById('ifname-fix');
+  if(!body||!box)return;
+  let t=null;
+  const later=()=>{clearTimeout(t);t=setTimeout(ifrRender,150);};
+  new MutationObserver(later).observe(body,{childList:true});
+  const lb=document.getElementById('lacp-body');
+  if(lb){ new MutationObserver(later).observe(lb,{childList:true}); lb.addEventListener('change',later); }
+  body.addEventListener('change',e=>{ if(e.target&&e.target.classList&&e.target.classList.contains('i-name'))later(); });
+  const v=document.getElementById('vendor');
+  if(v)v.addEventListener('change',()=>{_ifr=null;later();});  // 使用者自己換廠牌後，前一次改名的對照與復原失效
+  box.addEventListener('click',e=>{
+    const b=e.target&&e.target.closest?e.target.closest('button[data-ifr]'):null;
+    if(!b)return;
+    if(b.getAttribute('data-ifr')==='go')ifrApply(); else ifrUndo();
+  });
+  later();
+})();
+window.ifrRender=ifrRender;
+
 // Ctrl／⌘＋Enter 在貼上框直接開始（UX24）；按鈕加提示與 aria-keyshortcuts
 (function () {
   var ta = document.getElementById('import-text'), btn = document.querySelector('button[onclick="parseAndImport()"]');
@@ -282,3 +352,5 @@ window.swcReportHtml=swcReportHtml;
   });
   if (btn) { btn.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter'); btn.title = (btn.title ? btn.title + ' ' : '') + '(Ctrl/⌘+Enter)'; }
 })();
+// 共用快捷鍵（XN217）：Ctrl+Enter 產生設定（匯入貼上框內仍是匯入）
+tkShortcuts({ run: function () { generate(); } });

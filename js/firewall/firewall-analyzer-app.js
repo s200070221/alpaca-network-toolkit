@@ -3840,6 +3840,8 @@ function onParsed(){
 // ── 彩蛋：Rage quit（連按 Esc 三次）────────────────────────
 // 連按三次 Esc：有結果時先確認再清除（UX47，共用 tkEscEgg）
   tkEscEgg({ msg: function(){ return tr('egg.rage_quit'); }, hasData: function(){ return $('tb-actions').style.display!=='none'; }, clear: resetAll, toast: function(m){ showEggToast(m); }, labels: function(){ return { q: tr('egg.clear_q'), yes: tr('egg.clear_yes'), no: tr('egg.clear_no') }; } });
+// 共用快捷鍵（XN217）：Ctrl+Enter 分析（還沒選檔時按鈕停用就不動）、/ 搜尋、Alt+1～9 側欄、? 說明
+  tkShortcuts({ run: function(){ var b=$('btn-go'); if(b&&!b.disabled) analyze(); }, search: ['#search-inp'], nav: '.nav-item', escClear: true });
 
 
   // ── 廠牌擬人化：tb-meta 連點 3 下 → 廠牌個性 ──────────────

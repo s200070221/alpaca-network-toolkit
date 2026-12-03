@@ -267,6 +267,84 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   if (document.body) tkKbdClickables(); else document.addEventListener('DOMContentLoaded', tkKbdClickables);
 }
 
+// ── 共用快捷鍵（XN217）：各頁呼叫 tkShortcuts({run, search, nav, extra, escClear}) ──
+// Ctrl／⌘＋Enter 執行主要動作（任何位置；貼上框自己處理過〔defaultPrevented〕就不重複）；
+// 「/」聚焦搜尋框、「?」開關說明、Alt＋1～9 切到第 n 個看得見的側欄項目，這三種在輸入框內不攔截。
+// 文字不進各工具 LANG：依 <html lang> 取 zhTW／en／ja，彩蛋語言依 TK_LANG_FALLBACK
+var TK_KEYS_TEXT = {
+  zhTW: { title: '鍵盤快捷鍵', run: '執行主要動作（分析／產生）', search: '跳到搜尋框', nav: '切到左側選單第 1～9 項', help: '顯示／關閉這個說明', undo: '復原', redo: '重做', esc: '連按三次：清除結果（會先確認）', close: '關閉' },
+  en: { title: 'Keyboard shortcuts', run: 'Run the main action (analyze / generate)', search: 'Jump to the search box', nav: 'Go to sidebar item 1–9', help: 'Show / hide this help', undo: 'Undo', redo: 'Redo', esc: 'Press three times: clear results (asks first)', close: 'Close' },
+  ja: { title: 'キーボードショートカット', run: 'メイン操作を実行（解析／生成）', search: '検索ボックスへ移動', nav: 'サイドメニューの 1～9 番目へ移動', help: 'このヘルプを表示／閉じる', undo: '元に戻す', redo: 'やり直す', esc: '3 回押す：結果をクリア（確認あり）', close: '閉じる' }
+};
+function _tkKeysText() {
+  var l = (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) || '';
+  var code = /^ja/i.test(l) ? 'ja' : /^zh/i.test(l) ? 'zhTW' : (TK_LANG_FALLBACK[l] || 'en');
+  return TK_KEYS_TEXT[code] || TK_KEYS_TEXT.en;
+}
+// 純函式：依按鍵與頁面狀態回傳 'run'／'search'／'help'／'nav:N'／null
+// ctx：{run, search, nav（目前是否可用）, editable（焦點在輸入框內）}
+function tkShortcutAction(e, ctx) {
+  if (!e || e.isComposing) return null;
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === 'Enter') return ctx.run && !e.defaultPrevented ? 'run' : null;
+  if (ctx.editable || e.ctrlKey || e.metaKey) return null;
+  if (e.altKey) return !e.shiftKey && /^Digit[1-9]$/.test(e.code || '') && ctx.nav ? 'nav:' + e.code.slice(5) : null;
+  if (e.key === '?') return 'help';
+  if (e.key === '/') return ctx.search ? 'search' : null;
+  return null;
+}
+function tkShortcuts(opt) {
+  if (typeof document === 'undefined' || !document.addEventListener) return;
+  opt = opt || {};
+  var visible = function (el) { return !!(el && el.getClientRects && el.getClientRects().length); };
+  var searchEl = function () {
+    var l = opt.search || [];
+    for (var i = 0; i < l.length; i++) { var el = document.querySelector(l[i]); if (visible(el) && !el.disabled) return el; }
+    return null;
+  };
+  var navItems = function () { return opt.nav ? Array.prototype.filter.call(document.querySelectorAll(opt.nav), visible) : []; };
+  var editable = function (t) { return !!(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))); };
+  function help() {
+    var old = document.getElementById('tk-keys');
+    if (old) { old.remove(); return; }
+    var L = _tkKeysText(), rows = [], back = document.activeElement;
+    if (opt.run) rows.push(['Ctrl / ⌘ + Enter', L.run]);
+    if (searchEl()) rows.push(['/', L.search]);
+    if (navItems().length) rows.push(['Alt + 1–9', L.nav]);
+    (opt.extra || []).forEach(function (x) { rows.push([x[0], L[x[1]] || x[1]]); });
+    if (opt.escClear) rows.push(['Esc ×3', L.esc]);
+    rows.push(['?', L.help]);
+    var wrap = document.createElement('div'); wrap.id = 'tk-keys';
+    var box = document.createElement('div'); box.className = 'tk-keys-box';
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', L.title);
+    var h = document.createElement('h3'); h.textContent = '⌨ ' + L.title; box.appendChild(h);
+    var tbl = document.createElement('table');
+    rows.forEach(function (r) {
+      var tr = document.createElement('tr'), k = document.createElement('td'), d = document.createElement('td');
+      var kb = document.createElement('kbd'); kb.textContent = r[0]; k.appendChild(kb); d.textContent = r[1];
+      tr.appendChild(k); tr.appendChild(d); tbl.appendChild(tr);
+    });
+    box.appendChild(tbl);
+    var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tk-keys-close'; btn.textContent = L.close; box.appendChild(btn);
+    wrap.appendChild(box);
+    var close = function () { wrap.remove(); if (back && back.focus) try { back.focus(); } catch (e) {} };
+    btn.addEventListener('click', close);
+    wrap.addEventListener('click', function (e) { if (e.target === wrap) close(); });
+    // Esc 只關說明框，不往上傳到 document（不計入連按三次 Esc 清除結果）
+    wrap.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); } });
+    document.body.appendChild(wrap);
+    btn.focus();
+  }
+  document.addEventListener('keydown', function (e) {
+    var a = tkShortcutAction(e, { run: !!opt.run, search: !!searchEl(), nav: navItems().length > 0, editable: editable(e.target) });
+    if (!a) return;
+    e.preventDefault();
+    if (a === 'run') opt.run();
+    else if (a === 'search') { var el = searchEl(); el.focus(); if (el.select) el.select(); }
+    else if (a === 'help') help();
+    else { var it = navItems()[+a.slice(4) - 1]; if (it) it.click(); }
+  });
+}
+
 // ── 一次性交接 key（RV20）：6 頁原本各有一份相同的清單與掃描迴圈，新增交接 key 只改這裡 ──
 // 開頁時 tkHandoffScan() 掃描全部 key：JSON 壞掉或過期的一律刪除（不論是不是本工具負責），回傳仍有效的 {key: data}；
 // 各工具只取自己負責的再 removeItem。封鎖儲存區時 localStorage 存取會拋錯，回傳空物件
