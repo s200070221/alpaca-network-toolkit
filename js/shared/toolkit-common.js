@@ -19,7 +19,7 @@ function tkTr(L, lang, key) {
   // 彩蛋語言的區塊在另一個檔案，第一次用到時才載入（RV17-A）；載入完成前先照下列規則退回顯示
   if (!L[lang] && lang !== 'zhTW' && lang !== 'en' && lang !== 'ja') tkLoadEggs(L);
   // cat／bean 先查自己的區塊，缺才用演算法
-  if (lang === 'cat') { var c = L.cat && L.cat[key]; if (c) return c; var cb = zh[key] || en[key] || key; return cb + (/[一-鿿]$/.test(cb) ? '喵~' : ' nyaa~'); }
+  if (lang === 'cat') { var c = L.cat && L.cat[key]; if (c) return c; var cb = zh[key] || en[key] || key; return cb + (/[一-鿿\u3000-\u303f\uff00-\uffef]$/.test(cb) ? '喵~' : ' nyaa~'); }
   if (lang === 'bean') { var b = L.bean && L.bean[key]; if (b) return b; var bb = en[key] || zh[key] || key; var vg = ['🥕', '🫛', '🌽']; return bb.split('').map(function (ch) { return ch === ' ' ? ' ' : vg[ch.charCodeAt(0) % 3]; }).join(''); }
   var v = L[lang] && L[lang][key];
   if (v) return v;
@@ -91,7 +91,7 @@ function htmlLangFor(code) {
 // 保留 data-i18n 讓各頁既有的語言重繪照常運作。新增或改名工具只改 TK_TOOLS。
 var TK_TOOLS = [
   ['network-analyzer.html', 'nav.tool_network'], ['switch-config-parser.html', 'nav.tool_switch'],
-  ['switch-config-generator.html', 'nav.tool_gen'], ['firewall-analyzer-fixed.html', 'nav.tool_fw'],
+  ['switch-config-generator.html', 'nav.tool_gen'], ['topology-designer.html', 'nav.tool_td'], ['firewall-analyzer-fixed.html', 'nav.tool_fw'],
   ['config-anonymizer.html', 'nav.tool_ca'], ['log-analyzer.html', 'nav.tool_log']
 ];
 function tkFillToolsNav(p) {
@@ -190,7 +190,9 @@ function tkGlossary(after){
 function tkTbMenu(){
   function place(d) {
     var r = d.querySelector('summary').getBoundingClientRect(), p = d.querySelector('.tb-menu-panel');
-    p.style.top = Math.round(r.bottom + 4) + 'px';
+    // 下方放不下時改往上展開（按鈕不在頁面頂端時，如設計頁畫布下的匯出選單）
+    var below = r.bottom + 4 + p.offsetHeight <= window.innerHeight - 8;
+    p.style.top = Math.round(below ? r.bottom + 4 : Math.max(8, r.top - 4 - p.offsetHeight)) + 'px';
     p.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - p.offsetWidth - 8))) + 'px';
   }
   function closeAll(except) { document.querySelectorAll('details.tb-menu[open]').forEach(function (d) { if (d !== except) d.open = false; }); }

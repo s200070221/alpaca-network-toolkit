@@ -1136,6 +1136,7 @@
 
   // ── 畫面 ──
   const FORMAL = ['zhTW', 'en', 'ja'], LANG_ORDER = ['zhTW', 'en', 'ja', 'tlh', 'pirate', 'emoji', 'bureau', 'cat', 'bean', 'alpaca', 'yanse', 'wuxia'];
+  const LANG_SHORT = { zhTW: '繁中', en: 'EN', ja: '日本語' };
   const LANG_NAME = { zhTW: '繁體中文', en: 'English', ja: '日本語', tlh: 'tlhIngan Hol', pirate: 'Pirate', emoji: 'Emoji', bureau: '公文體', cat: '喵語', bean: '豆語', alpaca: '羊駝語', yanse: '厭世語', wuxia: '武俠' };
   // 語言：正式語言與其他工具共用 cw_lang，沒存過時依瀏覽器語言；本頁選的彩蛋語言另存 topo_designer_lang
   function loadLang() {
@@ -1164,8 +1165,11 @@
     document.title = tr('td.title');
     document.querySelectorAll('[data-td-i18n]').forEach(el => { el.textContent = tr(el.getAttribute('data-td-i18n')); });
     document.querySelectorAll('[data-td-i18n-ph]').forEach(el => { el.placeholder = tr(el.getAttribute('data-td-i18n-ph')); });
+    // 頂端語言：三種功能語言用按鈕（同其他工具），彩蛋語言收在旁邊的下拉選單
+    $('td-lang-btns').innerHTML = FORMAL.map(l => `<button type="button" class="btn btn-sm${l === lang ? ' active' : ''}" data-td-lang="${l}">${esc(LANG_SHORT[l])}</button>`).join(' ');
     const ls = $('td-lang-sel');
-    ls.innerHTML = LANG_ORDER.map(l => `<option value="${l}"${l === lang ? ' selected' : ''}>${esc(LANG_NAME[l])}</option>`).join('');
+    ls.title = tr('td.lang'); ls.setAttribute('aria-label', tr('td.lang'));
+    ls.innerHTML = '<option value="">🥚</option>' + LANG_ORDER.filter(l => !FORMAL.includes(l)).map(l => `<option value="${l}"${l === lang ? ' selected' : ''}>${esc(LANG_NAME[l])}</option>`).join('');
     const vs = $('td-vendor'), cur = vs.value || 'cisco';
     vs.innerHTML = VENDORS.map(v => `<option value="${esc(v[0])}"${v[0] === cur ? ' selected' : ''}>${esc(v[1])}</option>`).join('');
     const dv = $('td-de-vendor'), dcur = dv.value || cur;
@@ -1606,13 +1610,16 @@
     if (!b.rows.length) return '';
     // 媒介判斷不出的線不計入光模組數，另外註明以免誤以為不需要
     const unk = b.rows.filter(r => r.media === 'unknown').length;
-    return T('td.bom_sum', { list: b.summary.map(x => `${x.speed || '?'} ${tr('td.bom_media_' + x.media)} ×${x.count}`).join(T('td.list_sep')), optics: b.optics })
+    // 片段嵌進句子：貓語退回時每個片段都會被加「喵~」，只留句尾的（tkTr cat 退回規則）
+    const frag = k => lang === 'cat' ? tr(k).replace(/(喵~| nyaa~)$/, '') : tr(k);
+    return T('td.bom_sum', { list: b.summary.map(x => `${x.speed || '?'} ${frag('td.bom_media_' + x.media)} ×${x.count}`).join(frag('td.list_sep')), optics: b.optics })
       + (b.mismatch ? ' ' + T('td.bom_sum_mismatch', { n: b.mismatch }) : '')
       + (unk ? ' ' + T('td.bom_sum_unknown', { n: unk }) : '');
   }
 
   function init() {
     fillStatic();
+    if (typeof tkTbMenu === 'function') tkTbMenu();   // 畫布「⬇ 匯出」選單（共用頂端選單行為）
     hist = makeHistory(50);
     hist.push(snapshot());
     // 草稿（XN209）：有暫存時勾選維持開啟，並詢問是否還原；回應前不覆蓋
@@ -1674,7 +1681,10 @@
       if (b.dataset.tdEmpty === 'demo') $('td-demo').click();
       else { $('td-host').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('td-host').focus({ preventScroll: true }); }
     });
-    $('td-lang-sel').addEventListener('change', e => { lang = e.target.value; saveLang(lang); fillStatic(); refreshAddMembers(); if (devEdit) refreshEditMembers(); render(); });
+    const switchLang = l => { if (!l || !LANG_ORDER.includes(l)) return; lang = l; saveLang(lang); fillStatic(); refreshAddMembers(); if (devEdit) refreshEditMembers(); render(); };
+    $('td-lang-sel').addEventListener('change', e => switchLang(e.target.value));
+    $('td-lang-btns').addEventListener('click', e => { const b = e.target.closest('[data-td-lang]'); if (b) switchLang(b.getAttribute('data-td-lang')); });
+    $('tools-nav-btn').addEventListener('click', e => toggleToolsNav(e));
     $('td-vendor').addEventListener('change', () => { fillModels(); fillCustom(); refreshAddMembers(); });
     // 存檔／刪除自訂型號後：重填型號選單（剛存的直接選取），已放在畫布上的設備重畫
     window.addEventListener('pnl-custom', e => {

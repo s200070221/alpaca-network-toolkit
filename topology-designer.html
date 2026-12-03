@@ -16,13 +16,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>拓樸設計（試作）</title>
 <style>
-:root{--surface:var(--card);--text-dim:var(--dim);--bg:#f5f6f8;--card:#fff;--text:#1f2328;--dim:#59636e;--border:#d0d7de;--accent:#0969da;--green:#1a7f37;--red:#cf222e;--yellow:#9a6700;--chip:#eef1f4}
+:root{--surface:var(--card);--surface2:var(--chip);--text-dim:var(--dim);--bg:#f5f6f8;--card:#fff;--text:#1f2328;--dim:#59636e;--border:#d0d7de;--accent:#0969da;--green:#1a7f37;--red:#cf222e;--yellow:#9a6700;--chip:#eef1f4}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0d1117;--card:#161b22;--text:#e6edf3;--dim:#9198a1;--border:#30363d;--accent:#4493f8;--green:#3fb950;--red:#f85149;--yellow:#d29922;--chip:#21262d}}
 :root[data-theme="dark"]{--bg:#0d1117;--card:#161b22;--text:#e6edf3;--dim:#9198a1;--border:#30363d;--accent:#4493f8;--green:#3fb950;--red:#f85149;--yellow:#d29922;--chip:#21262d}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,-apple-system,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--card)}
 header h1{font-size:18px;margin:0;flex:1;min-width:200px}
+.td-hdr{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.td-hdr .btn.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+#td-lang-sel{font-size:12px;padding:2px 4px;max-width:120px}
+.tb-menu-note{display:block;padding:6px 10px 4px;font-size:11px;color:var(--dim);border-top:1px solid var(--border);margin-top:4px}
 main{max-width:1100px;margin:0 auto;padding:16px}
 .card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:14px}
 .card h2{font-size:15px;margin:0 0 8px}
@@ -80,8 +84,12 @@ tr[data-td-lag-head] td{background:var(--chip);font-size:12px}
 <body>
 <header>
   <h1><span data-td-i18n="td.title"></span> <span class="exp-badge" data-experimental>🧪 <span data-td-i18n="td.experimental"></span></span></h1>
-  <label><span data-td-i18n="td.lang"></span> <select id="td-lang-sel"></select></label>
-  <a href="network-analyzer.html" id="t-back" data-td-i18n="td.back"></a>
+  <div class="td-hdr">
+    <span id="td-lang-btns"></span>
+    <select id="td-lang-sel"></select>
+    <button class="btn btn-sm" id="tools-nav-btn" type="button">🧭</button>
+  </div>
+  <div id="tools-nav-panel" style="display:none"></div>
 </header>
 <main class="td-grid">
   <div class="notice" id="td-draft-bar" hidden><span data-td-i18n="td.draft_found"></span> <button class="btn btn-sm primary" id="td-draft-restore" data-td-i18n="td.draft_restore"></button> <button class="btn btn-sm" id="td-draft-discard" data-td-i18n="td.draft_discard"></button></div>
@@ -92,22 +100,21 @@ tr[data-td-lag-head] td{background:var(--chip);font-size:12px}
     <div class="hint" data-td-i18n="td.canvas_hint"></div>
     <div id="td-canvas"></div>
     <div class="row">
-      <button class="btn" id="td-save" data-td-i18n="td.save"></button>
+      <details class="tb-menu" id="td-exp-menu"><summary class="btn" data-td-i18n="td.menu_export"></summary><div class="tb-menu-panel">
+        <button type="button" id="td-save"><b data-td-i18n="td.save"></b><small data-td-i18n="td.d_save"></small></button>
+        <button type="button" id="td-exp-svg"><b data-td-i18n="td.exp_svg"></b><small data-td-i18n="td.d_svg"></small></button>
+        <button type="button" id="td-exp-drawio"><b data-td-i18n="td.exp_drawio"></b><small data-td-i18n="td.d_drawio"></small></button>
+        <button type="button" id="td-exp-mmd"><b data-td-i18n="td.exp_mmd"></b><small data-td-i18n="td.d_mmd"></small></button>
+        <small class="tb-menu-note" data-td-i18n="td.exp_hint"></small>
+      </div></details>
       <label class="btn" style="flex-direction:row;color:var(--text);font-size:14px"><span data-td-i18n="td.load"></span><input type="file" id="td-load" accept=".json,application/json" hidden></label>
-      <button class="btn" id="td-clear" data-td-i18n="td.clear"></button>
       <button class="btn" id="td-layout" data-td-i18n="td.layout"></button>
-      <button class="btn" id="td-demo" data-td-i18n="td.demo"></button>
       <button class="btn" id="td-undo" data-td-i18n="td.undo"></button>
       <button class="btn" id="td-redo" data-td-i18n="td.redo"></button>
-      <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="td-draft-on"> <span data-td-i18n="td.draft_label"></span></label>
+      <button class="btn" id="td-demo" data-td-i18n="td.demo"></button>
+      <button class="btn" id="td-clear" data-td-i18n="td.clear"></button>
     </div>
-    <div class="hint" data-td-i18n="td.undo_hint"></div>
-    <div class="row">
-      <button class="btn" id="td-exp-svg" data-td-i18n="td.exp_svg"></button>
-      <button class="btn" id="td-exp-drawio" data-td-i18n="td.exp_drawio"></button>
-      <button class="btn" id="td-exp-mmd" data-td-i18n="td.exp_mmd"></button>
-    </div>
-    <div class="hint" data-td-i18n="td.exp_hint"></div>
+    <div class="hint"><label style="display:inline-flex;align-items:center;gap:6px;margin-right:8px"><input type="checkbox" id="td-draft-on"> <span data-td-i18n="td.draft_label"></span></label><span data-td-i18n="td.undo_hint"></span></div>
   </section>
   <section class="card td-o6" id="td-l2">
     <h2 data-td-i18n="td.l2_sec"></h2>

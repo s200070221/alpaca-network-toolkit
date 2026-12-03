@@ -554,6 +554,9 @@
     const cb = buildCabling(_all(), { linksText: _linksText, modelOf, lldpOf });
     return cb && cb.devices.length ? '<?xml version="1.0" encoding="UTF-8"?>\n' + cablingSvg(cb, { mask }) : '';
   }
+  // 轉成設計時略過的設備與線（存成設計、在設計頁開啟共用）
+  const skipMsgs = r => (r.skipped.length ? [T('ptopo.to_design_skip', { list: r.skipped.map(x => T('ptopo.skip_item', { host: x.host, reason: T('ptopo.skip_' + (SKIP_REASONS.includes(x.reason) ? x.reason : 'model')) })).join(T('ptopo.list_sep')) })] : [])
+    .concat(r.dropped ? [T('ptopo.to_design_dropped', { n: r.dropped })] : []);
   // 重繪時保留各折疊區的開合狀態（依 data-ptopo-sec；自訂型號存檔後編輯區保持展開）
   const secKey = d => d.getAttribute('data-ptopo-sec') || (d.hasAttribute('data-pnl-cu') ? 'cu' : '');
   const redraw = open => {
@@ -564,6 +567,9 @@
     c.outerHTML = cablingHtml(_entries, open);
     const n = document.getElementById('ptopo-card');
     if (n) n.querySelectorAll('details').forEach(d => { const k = secKey(d); if (k in st) d.open = st[k] || (open && k === 'cu'); });
+    // 同頁的 VLAN 對照表「接線上中斷」依串線與型號計算（XN222），一起重繪
+    const vm = document.getElementById('vm-card');
+    if (vm && typeof window.renderVlanMatrixCard === 'function') vm.outerHTML = window.renderVlanMatrixCard();
   };
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('change', e => {
@@ -622,6 +628,10 @@
       if (t.closest('[data-ptopo-opendesign]')) {
         const r = cablingToDesign(buildCabling(_all(), { linksText: _linksText, modelOf, lldpOf }));
         if (!r) return;
+        // 沒有可轉入的交換器時不開空白設計頁，改說明原因（多半是還沒選型號）
+        if (!r.devices) { _designMsg = [T('ptopo.open_empty')].concat(skipMsgs(r)).join(' '); redraw(false); return; }
+        _designMsg = skipMsgs(r).join(' ');
+        if (_designMsg) redraw(false);
         try { localStorage.setItem('_netAnalyzer_design', JSON.stringify({ ts: Date.now(), text: JSON.stringify(r.design) })); } catch (e) { return; }
         const w = window.open('topology-designer.html', '_blank');
         if (!w) { try { localStorage.removeItem('_netAnalyzer_design'); } catch (e) { /* 略過 */ } _designMsg = T('ptopo.open_blocked'); redraw(false); return; }
@@ -639,9 +649,7 @@
           a.href = url; a.download = 'topology-design.json'; a.click();
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
-        _designMsg = [T('ptopo.to_design_done', { d: r.devices, l: r.links, g: r.lags })]
-          .concat(r.skipped.length ? [T('ptopo.to_design_skip', { list: r.skipped.map(x => T('ptopo.skip_item', { host: x.host, reason: T('ptopo.skip_' + (SKIP_REASONS.includes(x.reason) ? x.reason : 'model')) })).join(T('ptopo.list_sep')) })] : [])
-          .concat(r.dropped ? [T('ptopo.to_design_dropped', { n: r.dropped })] : []).join(' ');
+        _designMsg = [T('ptopo.to_design_done', { d: r.devices, l: r.links, g: r.lags })].concat(skipMsgs(r)).join(' ');
         redraw(false);
         return;
       }

@@ -56,8 +56,8 @@ function renderOverviewVerdict(){
       +top.map(i=>`<li data-ov-key="${esc(i.id||'')}" style="margin:3px 0;font-size:12px">${i.sev==='crit'?pill('down',tr('audit.risk_high')):pill('warn',tr('audit.risk_mid'))} ${esc(i.label)} <span style="color:var(--text-dim)">(${esc(String(i.count))})</span></li>`).join('')+'</ol>';
   }else o+=`<div style="margin-top:8px;font-size:12px;color:var(--green)">✓ ${esc(tr('ov.verdict_zero'))}</div>`;
   const btn=(fn,k)=>`<button class="btn btn-ghost btn-sm" onclick="${fn}">${esc(tr(k))}</button>`;
-  o+=`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">`+btn("navGo('audit')",'ov.verdict_audit')+btn('exportHTMLReport()','ov.verdict_report')
-    +btn('_sendToGenerator(null, true)','ov.verdict_convert')+btn('_sendToAnonymizer()','ov.verdict_share')+'</div></div>';
+  // 看稽核、匯出報告、去識別化分享已在頂端提示列 #next-bar（renderNextBar），這裡只留轉廠牌
+  o+=`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">`+btn('_sendToGenerator(null, true)','ov.verdict_convert')+'</div></div>';
   return o;
 }
 function renderOverview(){

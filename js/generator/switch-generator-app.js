@@ -46,6 +46,7 @@ function setLang(lang){
   const vp=document.querySelector('.validation-panel');
   if(vp)showValidationResults(validateForm(),vp.dataset.fromImport==='1');
   if(window.ifrRender)ifrRender();  // 介面改名提示列（XN216，convert-ui.js）
+  if(typeof renderBulkView==='function')renderBulkView();  // 批量結果清單隨語言重繪
 }
 
 // ── theme ──────────────────────────────────────────────────────────
@@ -611,18 +612,23 @@ function discardDraft(){try{localStorage.removeItem(DRAFT_KEY);}catch(e){}_close
 // 入口頁「看範例」（第二十九輪 NU4）：網址帶 ?demo=1 時開頁即載入範例並分析
 window.addEventListener('load', function () { if (/[?&]demo=1(?:&|$)/.test(location.search)) setTimeout(function () { loadExampleData(); if (typeof generate === 'function') generate(); showDemoBanner(); }, 0); });
 // UX30：範例模式第一屏是空白的匯入區，看不出範例已帶入表單；在頂端提示並提供跳到表單／產生結果
+// 與頂端「僅供參考」提示合成一條（不再多疊一條提示列）：提示文字移到子元素，語言重繪才不會清掉按鈕
 function showDemoBanner(){
   if(document.getElementById('demo-banner'))return;
-  const notice=document.querySelector('.notice');
-  const bar=document.createElement('div');
-  bar.id='demo-banner';bar.className='notice';
-  bar.style.cssText='display:flex;align-items:center;gap:10px;flex-wrap:wrap';
+  let bar=document.querySelector('.notice');
+  if(bar&&bar.hasAttribute('data-i18n')){
+    const d=document.createElement('span');d.setAttribute('data-i18n',bar.getAttribute('data-i18n'));d.textContent=tr(bar.getAttribute('data-i18n'));d.style.opacity='.8';
+    bar.removeAttribute('data-i18n');bar.textContent='';bar.append(d);
+  }
+  if(!bar){bar=document.createElement('div');bar.className='notice';document.body.prepend(bar);}
+  bar.id='demo-banner';
+  bar.style.cssText='display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap';
   const txt=document.createElement('span');txt.id='demo-banner-text';
   const go=(id,key,target)=>{const b=document.createElement('button');b.className='add-btn';b.id=id;b.setAttribute('data-i18n',key);b.textContent=tr(key);
     b.onclick=()=>{const t=target();if(t)t.scrollIntoView({behavior:'smooth',block:'start'});};return b;};
   txt.setAttribute('data-i18n','demo.loaded');txt.textContent=tr('demo.loaded');
-  bar.append(txt,go('demo-go-form','demo.go_form',()=>document.querySelector('[data-i18n="sec.sys"]')),go('demo-go-output','demo.go_output',()=>document.getElementById('output')));
-  if(notice&&notice.parentNode)notice.parentNode.insertBefore(bar,notice.nextSibling);else document.body.prepend(bar);
+  bar.prepend(txt);
+  bar.append(go('demo-go-form','demo.go_form',()=>document.querySelector('[data-i18n="sec.sys"]')),go('demo-go-output','demo.go_output',()=>document.getElementById('output')));
 }
 
 // 表格右邊還有欄位時加 .tbl-more（右緣淡出，提示可橫向捲動），捲到底就拿掉（UX46）

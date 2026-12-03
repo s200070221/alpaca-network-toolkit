@@ -98,6 +98,16 @@ function applyHandoffModel(item){
     }
   }
 }
+// 批量結果畫面（CSV 批次與設計頁送來共用）：status 與標題存成函式，切換語言時 renderBulkView() 重繪
+let _bulkView=null;
+function showBulkView(title,results){ _bulkView={title,results}; renderBulkView(); document.getElementById('bulk-result').style.display='block'; }
+function renderBulkView(){
+  if(!_bulkView)return;
+  const p=document.getElementById('bulk-progress'),l=document.getElementById('bulk-list');
+  if(p)p.innerHTML=`<div style="color:var(--green);font-weight:600">${esc(_bulkView.title())}</div>`;
+  // r.name／狀態內含 CSV 的 devicename／hostname／vendor，一律 esc()（r.color 為固定列舉值）
+  if(l)l.innerHTML=_bulkView.results.map(r=>`<div style="color:${r.color}">${esc(r.name)}: ${esc(typeof r.status==='function'?r.status():r.status)}</div>`).join('');
+}
 // 拓樸設計頁「全部送到產生器」（XN218）：逐台套到表單、檢查並產生，放進批量結果（沿用 downloadBulkZip()），
 // 完成後表單載回第一台。items 來自一次性交接 key _netAnalyzer_swParsedBatch
 function genBatchFromDesign(items){
@@ -112,17 +122,16 @@ function genBatchFromDesign(items){
       const model=withSviInterfaces(collectModel());
       const fname=sanitizeZipEntryName(name)+(model.vendor==='sonic'?'_config_db.json':'.cfg');
       window.bulkConfigs[fname]=assembleConfigFor(model);
-      results.push({name,status:errs?tr('bulk.design_err').replace('{n}',errs):`✅ ${model.sysname||name} (${model.vendor})`,color:errs?'var(--yellow)':'var(--green)'});
+      results.push({name,status:()=>errs?tr('bulk.design_err').replace('{n}',errs):`✅ ${model.sysname||name} (${model.vendor})`,color:errs?'var(--yellow)':'var(--green)'});
     }catch(e){
-      results.push({name,status:tr('msg.bulkGenerateFailed').replace('{error}',e.message),color:'var(--red)'});
+      results.push({name,status:()=>tr('msg.bulkGenerateFailed').replace('{error}',e.message),color:'var(--red)'});
     }
   });
   applyHandoffModel(clone(items[0]));
   const card=document.getElementById('bulk-card');
   if(card)card.style.display='block';
-  document.getElementById('bulk-progress').innerHTML=`<div style="color:var(--green);font-weight:600">${esc(tr('bulk.from_design').replace('{n}',Object.keys(window.bulkConfigs).length).replace('{host}',String(items[0].name||'')))}</div>`;
-  document.getElementById('bulk-list').innerHTML=results.map(r=>`<div style="color:${r.color}">${esc(r.name)}: ${esc(r.status)}</div>`).join('');
-  document.getElementById('bulk-result').style.display='block';
+  const n=Object.keys(window.bulkConfigs).length,host=String(items[0].name||'');
+  showBulkView(()=>tr('bulk.from_design').replace('{n}',n).replace('{host}',host),results);
   if(card)card.scrollIntoView({block:'start'});
   return results;
 }
@@ -245,20 +254,20 @@ function processBulkCSV(){
       });
 
       if(!row.devicename||!row.vendor||!row.hostname){
-        results.push({name:row.devicename,status:tr('msg.bulkMissingFields'),color:'var(--red)'});
+        results.push({name:row.devicename,status:()=>tr('msg.bulkMissingFields'),color:'var(--red)'});
         continue;
       }
       if(!BULK_CSV_VALID_VENDORS.includes(row.vendor)){
-        results.push({name:row.devicename,status:tr('msg.bulkInvalidVendor').replace('{vendor}',row.vendor),color:'var(--red)'});
+        results.push({name:row.devicename,status:()=>tr('msg.bulkInvalidVendor').replace('{vendor}',row.vendor),color:'var(--red)'});
         continue;
       }
       // 批次產生不經過 validateForm()，每列自己的覆寫值另外檢查（規則同表單驗證），不合法時略過該列
-      const bulkErr=!/^[a-zA-Z0-9\-_]{1,32}$/.test(row.hostname)?tr('val.hostname_format')
+      const bulkErrOf=()=>!/^[a-zA-Z0-9\-_]{1,32}$/.test(row.hostname)?tr('val.hostname_format')
         :(row.vlanname||'').includes('"')?'VLAN '+tr('val.no_dquote').replace('{item}',tr('val.field_name'))
         :(row.vlanname&&/\s/.test(row.vlanname)&&['juniper','extreme','brocade'].includes(row.vendor))?tr('val.vlan_name_space').replace('{id}',row.vlanid||originalVlanId||'').replace('{vendor}',row.vendor)
         :(row.ifacedesc||'').includes('"')?tr('val.no_dquote').replace('{item}','Description'):'';
-      if(bulkErr){
-        results.push({name:row.devicename,status:bulkErr,color:'var(--red)'});
+      if(bulkErrOf()){
+        results.push({name:row.devicename,status:bulkErrOf,color:'var(--red)'});
         continue;
       }
 
@@ -303,23 +312,23 @@ function processBulkCSV(){
         // SONiC 輸出為 config_db.json，比照單台下載的副檔名（2026-10-16）
         const fname=sanitizeZipEntryName(row.devicename)+(model.vendor==='sonic'?'_config_db.json':'.cfg');
         window.bulkConfigs[fname]=cfg;
-        let goldNote='',goldFail=0;
+        let goldFail=0,failed=[];
         if(goldRules.length){
           const res=genGoldCheckRules(cfg,goldRules);
-          const failed=goldRules.filter((r,k)=>!res[k].ok).map(r=>r.label);
+          failed=goldRules.filter((r,k)=>!res[k].ok).map(r=>r.label);
           goldFail=failed.length;
           window.bulkGold[fname]={fail:goldFail,total:goldRules.length,labels:failed};
-          goldNote=' — '+tr('genGold.bulk_note').replace('{fail}',goldFail).replace('{total}',goldRules.length)+(goldFail?'：'+failed.join('、'):'');
         }
+        const goldNote=()=>goldRules.length?' — '+tr('genGold.bulk_note').replace('{fail}',goldFail).replace('{total}',goldRules.length)+(goldFail?'：'+failed.join('、'):''):'';
         results.push({
           name:row.devicename,
-          status:`✅ ${row.hostname} (${row.vendor})${goldNote}`,
+          status:()=>`✅ ${row.hostname} (${row.vendor})${goldNote()}`,
           color:goldFail?'var(--yellow)':'var(--green)'
         });
       }catch(e){
         results.push({
           name:row.devicename,
-          status:tr('msg.bulkGenerateFailed').replace('{error}',e.message),
+          status:()=>tr('msg.bulkGenerateFailed').replace('{error}',e.message),
           color:'var(--red)'
         });
       }
@@ -344,11 +353,8 @@ function processBulkCSV(){
     if(ifaceRow0&&originalIfaceDesc!==undefined)ifaceRow0.querySelector('.i-desc').value=originalIfaceDesc;
 
     // 顯示結果
-    progressDiv.innerHTML=`<div style="color:var(--green);font-weight:600">${tr('msg.bulkDone').replace('{count}',Object.keys(window.bulkConfigs).length)}</div>`;
-    // 2026-09 資安審查修復：r.name/r.status 內嵌 CSV 匯入的 devicename/hostname/vendor，
-    // 未跳脫直接塞進 innerHTML 構成儲存型 XSS（r.color 為固定列舉值，非使用者輸入，不需跳脫）
-    listDiv.innerHTML=results.map(r=>`<div style="color:${r.color}">${esc(r.name)}: ${esc(r.status)}</div>`).join('');
-    document.getElementById('bulk-result').style.display='block';
+    const count=Object.keys(window.bulkConfigs).length;
+    showBulkView(()=>tr('msg.bulkDone').replace('{count}',count),results);
   });
 }
 
