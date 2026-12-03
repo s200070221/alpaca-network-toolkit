@@ -452,3 +452,14 @@ function tkLoadScript(src) {
   });
   return TK_LAZY[src];
 }
+
+// 型號名稱依介面語言顯示（UX55）：型號資料的名稱常附中文說明（「含選購 … 上行模組」等）。
+// <html lang> 為 zh 開頭時原樣；其他語言反覆移除含中日文字的括號說明，再移除殘留的中文詞。資料本身不改，比對仍用原名稱
+function tkModelLabel(label) {
+  var s = String(label == null ? '' : label);
+  var lang = (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) || '';
+  if (/^zh/i.test(lang) || !/[一-鿿]/.test(s)) return s;
+  var prev;
+  do { prev = s; s = s.replace(/\s*[（(][^()（）]*[一-鿿][^()（）]*[)）]/g, ''); } while (s !== prev);
+  return s.replace(/\s*[一-鿿]+/g, '').replace(/\s{2,}/g, ' ').trim() || String(label);
+}

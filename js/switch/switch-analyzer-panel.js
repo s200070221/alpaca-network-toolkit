@@ -134,7 +134,7 @@
     }
     const lags = Object.create(null), groups = [];
     rows.concat([{ ports: extra }]).forEach(r => r.ports.forEach(p => { if (p.lag) { if (!lags[lc(p.lag)]) { lags[lc(p.lag)] = { name: p.lag, members: [] }; groups.push(lags[lc(p.lag)]); } lags[lc(p.lag)].members.push(p.name); } }));
-    return { vendor: vk, model: model ? model.label : '', modelValue: model ? model.value : '', modelRaw: (parsed.sys && (parsed.sys.model || parsed.sys.platform)) || '', source: model ? 'model' : 'config', rows, extra, groups, models: choicesFor(vk) };
+    return { vendor: vk, model: model ? (typeof tkModelLabel === 'function' ? tkModelLabel(model.label) : model.label) : '', modelValue: model ? model.value : '', modelRaw: (parsed.sys && (parsed.sys.model || parsed.sys.platform)) || '', source: model ? 'model' : 'config', rows, extra, groups, models: choicesFor(vk) };
   }
 
   // 終端定位頁貼上的輸出（XN196）：介面錯誤計數器、光模組告警、MAC 表每埠終端數，依設備名稱對到這台；

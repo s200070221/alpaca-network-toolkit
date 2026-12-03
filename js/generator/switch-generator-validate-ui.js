@@ -552,6 +552,11 @@ function validateForm(){
     if(!isValidIPv4(model.aaaServer)){errors.push('⚠️ '+tr('val.invalid').replace('{item}',tr('lbl.aaaType')+' IP'));markInvalid(document.getElementById('aaa-server'));}
     if(!model.aaaKey||/[\s"']/.test(model.aaaKey)){errors.push('⚠️ '+tr('val.aaa_key'));markInvalid(document.getElementById('aaa-key'));}
   }
+  // 介面名稱與廠牌命名不符（UX55）：以常用機種資料的埠名字首判斷，例如切到 Dell OS10 後仍是 GigabitEthernet1/0/1
+  {
+    const w=ifNameVendorWarning(model.vendor,(model.interfaces||[]).map(i=>i.name));
+    if(w) warnings.push(`⚠️ ${w}`);
+  }
   return{errors,warnings,valid:errors.length===0,model};
 }
 
@@ -794,3 +799,24 @@ function checkGeneratorEggs(hostname){
   window._workTimer60=setTimeout(()=>showEggToast(tr('egg.work_60min'),5000),3600000);
 }
 
+// 介面名稱字首（UX55）：去掉尾端的編號（數字、/、.、:、空白、-），轉小寫；純編號（如 1/1/1）為空字串
+function _ifAlphaPrefix(n){ return String(n||'').trim().replace(/[\d\/.:\s-]+$/,'').toLowerCase(); }
+// 實體介面名稱不像目前廠牌的命名時回傳提醒文字，否則回傳空字串；廠牌沒有常用機種資料時不檢查
+function ifNameVendorWarning(vendor,names){
+  const models=(typeof DEVICE_MODELS!=='undefined'&&DEVICE_MODELS[vendor])||[];
+  if(!models.length) return '';
+  const ok=new Set(); let example='';
+  models.forEach(m=>(m.ports||[]).forEach(p=>{
+    const raw=p.prefix!=null?p.prefix:p.name;
+    if(raw==null||p.mgmt) return;
+    ok.add(_ifAlphaPrefix(raw));
+    if(!example) example=p.prefix!=null?p.prefix+(p.from!=null?p.from:1):p.name;
+  }));
+  if(!ok.size) return '';
+  const LOGICAL=/^(vlan|vlanif|vlan-interface|loopback|lo|port-?channel|po|bridge-aggregation|route-aggregation|ae|reth|trk|lag|bond|eth-trunk|mgmt|management|me|tunnel|nve|null|irb|svi|interface)\b/i;
+  const bad=[...new Set((names||[]).map(n=>String(n||'').trim()).filter(n=>n&&!LOGICAL.test(n)&&!ok.has(_ifAlphaPrefix(n))))];
+  if(!bad.length) return '';
+  const sel=typeof document!=='undefined'&&document.getElementById('vendor');
+  const vname=(sel&&sel.selectedOptions&&sel.selectedOptions[0]&&sel.selectedOptions[0].textContent.trim())||vendor;
+  return tr('val.ifname_vendor').replace('{names}',bad.slice(0,3).join(', ')+(bad.length>3?' …':'')).replace('{vendor}',vname).replace('{example}',example);
+}

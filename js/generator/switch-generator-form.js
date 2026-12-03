@@ -448,7 +448,8 @@ function updateDeviceModelOptions(){
         label=label.replace(/新一代/g,tr('opt.modelNextGen'));
         label=label.replace(/堆疊式/g,tr('opt.modelStackable'));
       }
-      opt.textContent=label;
+      // 詞彙翻譯後仍有的中文說明，在非中文介面由共用 tkModelLabel() 清掉（UX55）
+      opt.textContent=tkModelLabel(label);
       sel.appendChild(opt);
     });
   }

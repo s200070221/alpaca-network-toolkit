@@ -34,7 +34,8 @@
 
   const SP = () => (typeof window !== 'undefined' && window.SwPanel) || null;
   // 某廠牌可選的型號：型號資料＋自訂型號（SwPanel.choicesFor）
-  const modelChoices = vendor => { const sp = SP(); return sp ? sp.choicesFor(modelVendor(vendor)) : []; };
+  // 顯示名稱依介面語言清掉型號資料附的中文說明（UX55，tkModelLabel），自訂型號原樣
+  const modelChoices = vendor => { const sp = SP(); return (sp ? sp.choicesFor(modelVendor(vendor)) : []).map(m => m.custom || typeof tkModelLabel !== 'function' ? m : Object.assign({}, m, { label: tkModelLabel(m.label) })); };
   const findModel = (vendor, value) => (value ? modelChoices(vendor).find(m => m.value === value) || null : null);
   const portsOf = (vendor, value) => { const m = findModel(vendor, value), sp = SP(); return m && sp ? sp.expandPorts(m).map(p => p.name) : []; };
   // ── 堆疊（XN211）：產生器能帶入堆疊設定的廠牌；型號的資料埠須能依成員展開（SwPanel.memberName，「前綴 1/x/y」三段式）──

@@ -253,11 +253,11 @@ const DEVICE_MODELS={
     {value:'7060cx2-32s',label:'Arista 7060CX2-32S (32×100G + 2×10G)',ports:[{prefix:'Ethernet',from:1,to:32,speed:'100G',suffix:'/1'},{prefix:'Ethernet',from:33,to:34,speed:'10G'},{name:'Management1',speed:'1G',mgmt:true}],poe:false},
     // 750X 模組化機箱（XN176，依 NetBox devicetype-library CCS-755：插槽 1／2 為監控引擎〔CCS-750-SUP25：Ethernet{插槽}/1-4 SFP28、
     // Management{插槽}/1〕、插槽 3 起為線卡〔Ethernet{插槽}/1-48〕）；以插槽 1 的監控引擎＋插槽 3 的線卡示意
-    {value:'arista750-48-1g',label:'Arista 750X 校園存取 (模組化，插槽 3 線卡 48×1G PoE + 插槽 1 監控引擎 4×25G SFP28)',ports:[
+    {value:'arista750-48-1g',label:'Arista 750X 48×1G PoE 校園存取 (模組化，插槽 3 線卡 48×1G PoE + 插槽 1 監控引擎 4×25G SFP28)',ports:[
       {prefix:'Ethernet3/',from:1,to:48,speed:'1G'},
       {prefix:'Ethernet1/',from:1,to:4,speed:'25G'},
       {name:'Management1/1',speed:'1G',mgmt:true}],poe:true,poeRange:[1,48]},
-    {value:'arista750-48-10g',label:'Arista 750X 校園存取 (模組化，插槽 3 線卡 48×Multi-Gig 10G PoE + 插槽 1 監控引擎 4×25G SFP28)',ports:[
+    {value:'arista750-48-10g',label:'Arista 750X 48×mGig 10G PoE 校園存取 (模組化，插槽 3 線卡 48×Multi-Gig 10G PoE + 插槽 1 監控引擎 4×25G SFP28)',ports:[
       {prefix:'Ethernet3/',from:1,to:48,speed:'10G'},
       {prefix:'Ethernet1/',from:1,to:4,speed:'25G'},
       {name:'Management1/1',speed:'1G',mgmt:true}],poe:true,poeRange:[1,48]},

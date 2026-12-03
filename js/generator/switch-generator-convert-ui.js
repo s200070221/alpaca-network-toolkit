@@ -71,7 +71,7 @@ function swcRender(){
   if(tv){
     const cur=DEVICE_MODELS[tv]||[], nb=netboxModelsFor(tv);
     h+=`<label style="font-size:12px">${esc(tr('swpm.target_model'))}</label><select data-swpm="model" style="${sel};max-width:340px"><option value="">${esc(tr('swpm.model_none'))}</option>`
-      +cur.map(m=>`<option value="${esc(m.value)}"${m.value===_swc.model?' selected':''}>${esc(m.label)}</option>`).join('')
+      +cur.map(m=>`<option value="${esc(m.value)}"${m.value===_swc.model?' selected':''}>${esc(tkModelLabel(m.label))}</option>`).join('')
       +(nb.length?`<optgroup label="${esc(tr('swpm.netbox_group').replace('{n}',nb.length))}">${nb.map(m=>`<option value="${esc(m.value)}"${m.value===_swc.model?' selected':''}>${esc(m.label)}</option>`).join('')}</optgroup>`:'')+'</select>';
   }
   const dm=tv&&_swc.model?findDeviceModel(tv,_swc.model):null;
