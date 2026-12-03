@@ -128,11 +128,36 @@ function designReadback(list){
 }
 // 拓樸設計頁「全部送到產生器」（XN218）：逐台套到表單、檢查並產生，放進批量結果（沿用 downloadBulkZip()），
 // 完成後表單載回第一台。items 來自一次性交接 key _netAnalyzer_swParsedBatch
-function genBatchFromDesign(items){
+// 施工總表（XN228）：設計頁交接的 workOrder 只收要拉／要拆的線（設備名稱、埠、線材編號、速率、媒介），逐欄限制長度與格式
+const WO_OPS=['add','del'];
+function cleanWorkOrder(wo){
+  if(!wo||typeof wo!=='object'||!Array.isArray(wo.cables))return null;
+  const str=(v,n)=>String(v==null?'':v).replace(/[\r\n]/g,' ').slice(0,n);
+  const end=e=>({host:str(e&&e.host,64),port:str(e&&e.port,64)});
+  return {cables:wo.cables.slice(0,500).filter(c=>c&&WO_OPS.includes(c.op)&&/^C\d{3,4}$/.test(String(c.id))).map(c=>({op:c.op,id:String(c.id),a:end(c.a),b:end(c.b),speed:str(c.speed,16)}))};
+}
+// WORK_ORDER.md：①要拉／要拆的線 ②每台檔案與增量驗證、讀回結論（下載當下的狀態文字）③建議施工順序
+function buildWorkOrderMd(wo,results,files){
+  const L=[`# ${tr('bulk.wo_title')}`,'',`- ${tr('bulk.wo_generated')}: ${new Date().toISOString()}`,'',`## 1. ${tr('bulk.wo_cables')}`,''];
+  if(wo.cables.length){
+    L.push(`| ${tr('bulk.wo_col_op')} | ${tr('bulk.wo_col_id')} | A | B | ${tr('bulk.wo_col_speed')} |`,'|---|---|---|---|---|');
+    wo.cables.forEach(c=>L.push(`| ${tr('bulk.wo_op_'+c.op)} | ${_mdCell(c.id)} | ${_mdCell(c.a.host+' '+c.a.port)} | ${_mdCell(c.b.host+' '+c.b.port)} | ${_mdCell(c.speed||'-')} |`));
+  }else L.push(tr('bulk.wo_no_cables'));
+  L.push('',`## 2. ${tr('bulk.wo_devices')}`,'',`| ${tr('bulk.wo_col_dev')} | ${tr('bulk.wo_col_files')} | ${tr('bulk.wo_col_status')} |`,'|---|---|---|');
+  results.forEach(r=>{
+    const base=sanitizeZipEntryName(r.name);
+    const fl=files.filter(f=>f===r.file||f.startsWith(base+'_')).join(', ');
+    L.push(`| ${_mdCell(r.name)} | ${_mdCell(fl||'-')} | ${_mdCell(typeof r.status==='function'?r.status():r.status)} |`);
+  });
+  L.push('',`## 3. ${tr('bulk.wo_steps')}`,'',...[1,2,3,4].map(i=>`${i}. ${tr('bulk.wo_step'+i)}`),'');
+  return L.join('\n');
+}
+function genBatchFromDesign(items,workOrder){
   const clone=x=>JSON.parse(JSON.stringify(x));
   window.bulkConfigs={}; window.bulkGold={};
   const results=[];
   const isDelta=items.some(it=>it.oldParsed&&typeof it.oldParsed==='object');
+  window.bulkWorkOrder=isDelta?cleanWorkOrder(workOrder):null;
   items.forEach(it=>{
     const name=String(it.name||'device');
     try{
@@ -155,7 +180,11 @@ function genBatchFromDesign(items){
         else if(raw.vendor==='cisco'||raw.vendor==='comware'){
           const r=buildIncrementalCommands(oldModel,raw,raw.vendor),v=verifyDelta(oldModel,raw,raw.vendor);
           const lines=String(r.text||'').split('\n').filter(l=>l.trim()&&!/^\s*[!#]/.test(l)).length;
-          if(r.text)window.bulkConfigs[sanitizeZipEntryName(name)+'_delta.txt']=r.text;
+          if(r.text){
+            window.bulkConfigs[sanitizeZipEntryName(name)+'_delta.txt']=r.text;
+            // 變更計畫書（XN228，沿用 buildChangePlan：風險、驗證與回復指令）
+            try{window.bulkConfigs[sanitizeZipEntryName(name)+'_change_plan.md']=buildChangePlan(oldModel,raw,raw.vendor).text;}catch(e){/* 計畫書失敗不影響設定與增量指令 */}
+          }
           deltaNote=()=>' — '+(!r.text?tr('bulk.delta_none'):(v.ok?tr('bulk.delta_ok'):tr('bulk.delta_bad').replace('{n}',v.diffs.length)).replace('{lines}',lines))
             +(v.uncovered.length?' · '+tr('bulk.delta_uncovered').replace('{list}',v.uncovered.join(tr('bulk.list_sep'))):'');
         }else deltaNote=()=>' — '+tr('bulk.delta_full');
@@ -263,7 +292,7 @@ function processBulkCSV(){
     const hasSecurityTemplateOverride=headers.includes('securitytemplate');
     const sectionTemplatesForBulk=loadSectionTemplates();
 
-    window.bulkConfigs={};
+    window.bulkConfigs={}; window.bulkWorkOrder=null;
     // 黃金基準線（第二十六輪 SF）：每台產生後依 #gen-gold-rules 檢查，結果供清單與 manifest 使用
     window.bulkGold={};
     const goldRules=genGoldParseRules((document.getElementById('gen-gold-rules')||{}).value||'').rules;
@@ -445,7 +474,10 @@ function downloadBulkZip(){
   });
 
   // 使用純 JavaScript 建立 ZIP（未壓縮格式，相容所有解壓工具）
-  const zipBuffer=createZip(window.bulkConfigs,manifest);
+  // 設計差異批次另附施工總表（XN228）：每次下載依當下的驗證與讀回結論重新產生
+  const files=Object.assign({},window.bulkConfigs);
+  if(window.bulkWorkOrder&&_bulkView)files['WORK_ORDER.md']=buildWorkOrderMd(window.bulkWorkOrder,_bulkView.results,Object.keys(window.bulkConfigs));
+  const zipBuffer=createZip(files,manifest);
   downloadFile(zipBuffer,`switch-configs_${timestamp}.zip`,'application/zip');
 }
 

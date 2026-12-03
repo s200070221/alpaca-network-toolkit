@@ -230,6 +230,32 @@
     return _events.length;
   }
   const portEvents = () => _events;
+  // 不穩定接線摘要（XN231）：給入口頁健檢報告，只含設備名稱、埠、事件類別與次數，依次數排序最多 UNSTABLE_MAX 條
+  const UNSTABLE_KEY = '_netAnalyzer_unstableLinks', UNSTABLE_MAX = 20;
+  function unstableLinks(cb, ev) {
+    if (!cb || !ev || !ev.byLink.size) return null;
+    const end = e => ({ host: e.dev != null ? cb.devices[e.dev].hostname : e.ext != null ? cb.external[e.ext].name : '', port: e.port });
+    const links = [];
+    ev.byLink.forEach((list, i) => {
+      const l = cb.links[i], a = end(l.a), b = end(l.b);
+      links.push({ a: a.host, ap: a.port, b: b.host, bp: b.port, kinds: [...new Set(list.map(e => e.kind))], count: list.reduce((n, e) => n + (e.count || 1), 0) });
+    });
+    links.sort((x, y) => y.count - x.count);
+    return { ts: Date.now(), links: links.slice(0, UNSTABLE_MAX), other: ev.count.other, nohost: ev.count.nohost };
+  }
+  function saveUnstable(v) {
+    try { if (v) localStorage.setItem(UNSTABLE_KEY, JSON.stringify(v)); else localStorage.removeItem(UNSTABLE_KEY); } catch (e) { /* 略過 */ }
+  }
+  // 設計頁交接用（XN230）：接線上的事件 → [{host,port,kind,count}]，只留設計裡有的設備，最多 EV_MAX 筆
+  function designEvents(cb, design) {
+    if (!_events.length || !cb || !design) return [];
+    const inDesign = new Set((design.devices || []).map(d => lc(d.hostname)));
+    const out = [];
+    matchPortEvents(cb, _events).byLink.forEach(list => list.forEach(e => {
+      if (out.length < EV_MAX && inDesign.has(lc(e.hostname))) out.push({ host: e.hostname, port: e.port, kind: e.kind, count: e.count });
+    }));
+    return out;
+  }
   // 兩端都是清冊內交換器的線（LLDP 或自訂串線）：沿用 topology.js 的 checkLinkConsistency()（access／trunk、native、允許 VLAN、
   // hybrid、LACP 成員），結果放在 link.issues；設備名稱改用內部代號，避免同名或含網域時對錯設備
   function linkIssues(devices, links) {
@@ -516,6 +542,7 @@
     let h = `<div id="ptopo-card" style="${box}"><div style="font-size:14px;font-weight:600;margin-bottom:4px">🔗 ${esc2(T('ptopo.title'))} <span data-experimental style="display:inline-block;margin-left:6px;padding:0 8px;border-radius:10px;font-size:11px;font-weight:600;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;vertical-align:middle">🧪 ${esc2(T('ptopo.experimental'))}</span></div>`
       + `<div style="font-size:12px;color:var(--text-dim);margin-bottom:6px">${esc2(T('ptopo.hint'))}</div>`;
     const ev = _events.length ? matchPortEvents(cb, _events) : null;
+    if (ev && ev.byLink.size && typeof localStorage !== 'undefined') saveUnstable(unstableLinks(cb, ev));
     if (ev) h += `<div data-ptopo-ev="${ev.count.link}" style="font-size:12px;color:var(--orange,#f59e0b);margin-bottom:6px">⚡ ${esc2(T('ptopo.ev_sum', { n: ev.count.link + ev.count.other + ev.count.nohost, link: ev.count.link, other: ev.count.other, nohost: ev.count.nohost }))} <button style="${btn};padding:2px 10px" data-ptopo-ev-clear>${esc2(T('ptopo.ev_clear'))}</button></div>`;
     // 兩台以上、有交換器既沒有鄰居資料也沒有任何接線：提醒鄰居輸出的擺放位置
     const noNb = cb.devices.filter(d => d.parsed && !((lldpOf(d.src) || d.parsed.lldp || []).length) && !cb.links.some(l => l.a.dev === d.idx || l.b.dev === d.idx));
@@ -670,13 +697,17 @@
       }
       // 在設計頁開啟（XN221）：同一份設計（不含 cabling 欄位）以一次性 key 交給設計頁；新分頁被擋就清掉
       if (t.closest('[data-ptopo-opendesign]')) {
-        const r = cablingToDesign(buildCabling(_all(), { linksText: _linksText, modelOf, lldpOf }));
+        const cb = buildCabling(_all(), { linksText: _linksText, modelOf, lldpOf });
+        const r = cablingToDesign(cb);
         if (!r) return;
         // 沒有可轉入的交換器時不開空白設計頁，改說明原因（多半是還沒選型號）
         if (!r.devices) { _designMsg = [T('ptopo.open_empty')].concat(skipMsgs(r)).join(' '); redraw(false); return; }
         _designMsg = skipMsgs(r).join(' ');
         if (_designMsg) redraw(false);
-        try { localStorage.setItem('_netAnalyzer_design', JSON.stringify({ ts: Date.now(), text: JSON.stringify(r.design) })); } catch (e) { return; }
+        // 埠事件帶到設計頁（XN230）：只帶接線上、且設備有轉進設計的事件（設備名稱、面板埠名、類別、次數）
+        const ho = { ts: Date.now(), text: JSON.stringify(r.design) }, evs = designEvents(cb, r.design);
+        if (evs.length) ho.events = evs;
+        try { localStorage.setItem('_netAnalyzer_design', JSON.stringify(ho)); } catch (e) { return; }
         const w = window.open('topology-designer.html', '_blank');
         if (!w) { try { localStorage.removeItem('_netAnalyzer_design'); } catch (e) { /* 略過 */ } _designMsg = T('ptopo.open_blocked'); redraw(false); return; }
         try { w.opener = null; } catch (e) { /* 略過 */ }
@@ -697,7 +728,7 @@
         redraw(false);
         return;
       }
-      if (t.closest('[data-ptopo-ev-clear]')) { _events = []; redraw(false); return; }
+      if (t.closest('[data-ptopo-ev-clear]')) { _events = []; saveUnstable(null); redraw(false); return; }
       if (t.closest('[data-ptopo-cmp-clear]')) { _design = null; _designName = ''; _designMsg = ''; redraw(false); return; }
       if (t.closest('[data-ptopo-rm]')) { const i = +t.closest('[data-ptopo-rm]').getAttribute('data-ptopo-rm'); if (i >= 0 && i < _imported.length) _imported.splice(i, 1); _importMsg = ''; redraw(false); return; }
       if (t.closest('[data-ptopo-apply]')) { const ta = document.getElementById('ptopo-links'); _linksText = ta ? String(ta.value).slice(0, 50000) : ''; redraw(false); }
@@ -924,7 +955,7 @@
   }
   // 清冊還沒有設備時，資產清冊頁顯示已帶入的事件數
   const portEventsNote = () => _events.length ? `<div data-ptopo-ev-pending style="font-size:12px;color:var(--orange,#f59e0b);margin-bottom:8px">⚡ ${esc2(T('ptopo.ev_pending', { n: _events.length }))}</div>` : '';
-  const api = { matchPortEvents, setPortEvents, portEvents, portEventsNote, EV_WHERE, vlanSplits, cablingToDesign, compareDesign, portCfg, SKIP_REASONS, CMP_KINDS, replaceDevice, lldpOf, cablingToDrawio, cablingToMermaid, projectData, parseProject, applyProject, reset, PROJ_ERR_CODES, linkIssues, DEMO, loadDemoExtras, parsePanelExport, IMPORT_ERR_CODES, lldpFromText, parseManualNeighbors, manualNeighbors, neighborOnly, portKey, hostKey, parseCustomLinks, buildCabling, cablingSvg, cablingHtml, cablingDownloadSvg, LINK_KINDS, REASONS, LINK_ERR_CODES: ['syntax', 'host', 'port', 'extmax'], setLinksText: t => { _linksText = String(t || ''); } };
+  const api = { matchPortEvents, setPortEvents, designEvents, unstableLinks, UNSTABLE_MAX, portEvents, portEventsNote, EV_WHERE, vlanSplits, cablingToDesign, compareDesign, portCfg, SKIP_REASONS, CMP_KINDS, replaceDevice, lldpOf, cablingToDrawio, cablingToMermaid, projectData, parseProject, applyProject, reset, PROJ_ERR_CODES, linkIssues, DEMO, loadDemoExtras, parsePanelExport, IMPORT_ERR_CODES, lldpFromText, parseManualNeighbors, manualNeighbors, neighborOnly, portKey, hostKey, parseCustomLinks, buildCabling, cablingSvg, cablingHtml, cablingDownloadSvg, LINK_KINDS, REASONS, LINK_ERR_CODES: ['syntax', 'host', 'port', 'extmax'], setLinksText: t => { _linksText = String(t || ''); } };
   if (typeof window !== 'undefined') window.SwCabling = api;
   return api;
 })();

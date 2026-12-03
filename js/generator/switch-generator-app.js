@@ -422,7 +422,7 @@ function _focusRemediationField(findingId){
   if (batch && Array.isArray(batch.items) && batch.items.length) {
     localStorage.removeItem('_netAnalyzer_swParsedBatch');
     window._cwHandoffImported = true;
-    document.addEventListener('DOMContentLoaded', function () { genBatchFromDesign(batch.items.slice(0, 50)); snapshotImportedModel(); });
+    document.addEventListener('DOMContentLoaded', function () { genBatchFromDesign(batch.items.slice(0, 50), batch.workOrder); snapshotImportedModel(); });
     return;
   }
   var swModel = parsed['_netAnalyzer_swParsedModel'];
