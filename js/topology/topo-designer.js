@@ -1135,6 +1135,10 @@
   // use：uplink（對端離中心較近）／downlink（較遠）／link（同層、pair 之間或無法分層）／free
   const PP_USES = ['uplink', 'downlink', 'link', 'free'];
   const PP_COLS = ['port', 'speed', 'use', 'peer', 'cfg', 'lag', 'cable'];
+  // 未接線埠停用會關幾個埠（續220）：設計頁不記錄接終端的埠，存取層使用者埠也會算進來，勾選時列出每台數量
+  function shutFreeSummary(d) {
+    return portPlan(d, { shutFree: true }).map(x => ({ host: x.host, n: x.rows.filter(r => r.mode === 'shutdown').length, total: x.rows.length })).filter(x => x.n > 0);
+  }
   function portPlan(d, opts) {
     const dist = layerDist(d), hostOf = id => (devById(d, id) || {}).hostname || '';
     return d.devices.map(x => {
@@ -1240,7 +1244,7 @@
     usedPorts, buildDesign, parseDesign, canvasSvg, canvasH, DESIGN_ERR_CODES, ERR_CODES, MAX_DEVICES, MAX_LINKS, MAX_VLANS, CANVAS_W, CANVAS_H, MAX_H, BOX_W, BOX_H,
     addLag, removeLag, LAG_MODES, LAG_NUM_MAX,
     parseVlanList, vlanText, addVlan, removeVlan, normCfg, setEndCfg, linkIssues, linkState, LINK_ISSUE_TYPES, ISSUE_LEVEL, generatorModel, diffWorkOrder,
-    cableBom, uplinkStats, portPlan, PP_USES, designDiff, DIFF_TYPES, DIFF_STATUS,
+    cableBom, uplinkStats, portPlan, shutFreeSummary, PP_USES, designDiff, DIFF_TYPES, DIFF_STATUS,
   };
   if (typeof window !== 'undefined') window.TopoDesigner = api;
   if (typeof document === 'undefined' || typeof LANG_TD === 'undefined') return;
@@ -1402,7 +1406,7 @@
   // 埠事件（XN230）：只存記憶體，不寫進設計檔與草稿
   let portEvs = [];
   const evText = e => (EV_KINDS.includes(e.kind) ? tr('td.ev_kind_' + e.kind) : e.kind) + (e.count ? ' ×' + e.count : '');
-  const evTip = evs => T('td.ev_tip', { list: evs.map(e => e.host + ' ' + e.port + ' ' + evText(e)).join('；') });
+  const evTip = evs => T('td.ev_tip', { list: evs.map(e => e.host + ' ' + e.port + ' ' + evText(e)).join(tr('td.list_sep')) });
   let hist = null, l2Res = null, l2Vlan = '', draftWait = false, spofSel = null, spofList = [], l2Tab = 'vlan', lagFold = new Set(), l2Adv = false;
   const snapshot = () => JSON.stringify(buildDesign(D));
   const draftOn = () => !!$('td-draft-on') && $('td-draft-on').checked;
@@ -1561,7 +1565,7 @@
         + linkRowsGrouped((l, i) => {
           const is = linkIssues(D, l);
           const evs = evMap.get(i);
-          const st = (evs ? `<div data-td-ev-row style="color:#f59e0b" title="${esc(evTip(evs))}">${esc(tr('td.ev_badge') + ' ' + evs.map(evText).join('、'))}</div>` : '')
+          const st = (evs ? `<div data-td-ev-row style="color:#f59e0b" title="${esc(evTip(evs))}">${esc(tr('td.ev_badge') + ' ' + evs.map(evText).join(tr('td.list_sep')))}</div>` : '')
             + (is.length ? is.map(x => `<div data-td-issue="${x.type}" style="color:${color[x.level]}">${esc(issueText(x))}</div>`).join('') : `<span style="color:var(--green)">${esc(tr('td.st_ok'))}</span>`);
           const g = l.lag && lagById(D, l.lag);
           const pr = pairOfDev(D, l.a.dev), intra = pr && pairOfDev(D, l.b.dev) === pr;
@@ -1674,7 +1678,7 @@
   // 範例設計（UX40）：目前設計非空時先確認；可復原
   function loadDemo() {
     if (D.devices.length && !confirm(tr('td.demo_confirm'))) return;
-    D = demoDesign(); sel = null; pickNext = 'a'; editing = null; devEdit = null; lagPick = new Set(); lagFold = new Set();
+    D = demoDesign(); sel = null; pickNext = 'a'; editing = null; devEdit = null; lagPick = new Set(); lagFold = new Set(); portEvs = [];
     changed();
     say(T('td.demo_loaded', { d: D.devices.length, l: D.links.length }));
   }
@@ -1687,7 +1691,7 @@
   function loadText(text) {
     const r = parseDesign(text);
     if (!r.ok) { say(tr('td.err_' + r.code), true); return r; }
-    D = r.design; sel = null; pickNext = 'a'; editing = null; devEdit = null; lagPick = new Set();
+    D = r.design; sel = null; pickNext = 'a'; editing = null; devEdit = null; lagPick = new Set(); portEvs = [];   // 換設計時舊埠事件一併清掉
     changed();
     const parts = [T('td.loaded', { d: D.devices.length, l: D.links.length })];
     if (r.missing) parts.push(T('td.loaded_missing', { n: r.missing }));
@@ -1768,6 +1772,12 @@
   const ppCfg = r => r.mode === 'shutdown' ? 'shutdown' : r.mode === 'trunk' ? 'trunk ' + r.vlans + (r.native ? ' native ' + r.native : '') : r.mode === 'access' ? 'access ' + r.vlans : '';
   const ppPeer = r => r.peerHost ? r.peerHost + ' ' + r.peerPort : '';
   function renderPortPlan() {
+    const ss = $('td-shut-sum');
+    if (ss) {
+      const sm = shutFree && D.devices.length ? shutFreeSummary(D) : [];
+      ss.hidden = !sm.length;
+      ss.textContent = sm.length ? T('td.shut_sum', { n: sm.reduce((a, x) => a + x.n, 0), list: sm.map(x => x.host + ' ' + x.n + '/' + x.total).join(tr('td.list_sep')) }) : '';
+    }
     const box = $('td-portplan'), x = ppDev && devById(D, ppDev);
     if (!x) { ppDev = null; box.hidden = true; box.innerHTML = ''; return; }
     const plan = portPlan(D, genOpts()).find(p => p.host === x.hostname), used = plan.rows.filter(r => r.use !== 'free');
@@ -1829,8 +1839,8 @@
     const ho = typeof tkHandoffScan === 'function' ? tkHandoffScan()[DESIGN_KEY] : null;
     if (ho) {
       try { localStorage.removeItem(DESIGN_KEY); } catch (e) { /* 略過 */ }
-      portEvs = cleanEvents(ho.events);   // 埠事件（XN230），先存再載入設計讓第一次繪製就帶標示
-      if (typeof ho.text === 'string') loadText(ho.text.slice(0, 2000000));
+      // 埠事件（XN230）：loadText() 會清空事件，載入設計後再放入並重繪
+      if (typeof ho.text === 'string' && loadText(ho.text.slice(0, 2000000)).ok) { portEvs = cleanEvents(ho.events); if (portEvs.length) render(); }
     }
     $('td-draft-restore').addEventListener('click', () => {
       draftWait = false; $('td-draft-bar').hidden = true;
@@ -2027,7 +2037,7 @@
       if (!f) return;
       f.text().then(loadText).finally(() => { e.target.value = ''; });
     });
-    $('td-clear').addEventListener('click', () => { D = newDesign(); sel = null; pickNext = 'a'; editing = null; devEdit = null; lagPick = new Set(); changed(); say(tr('td.cleared')); });
+    $('td-clear').addEventListener('click', () => { D = newDesign(); sel = null; pickNext = 'a'; editing = null; devEdit = null; lagPick = new Set(); portEvs = []; changed(); say(tr('td.cleared')); });
     const cv = $('td-canvas');
     cv.addEventListener('pointerdown', onDown);
     cv.addEventListener('pointermove', onMove);

@@ -542,7 +542,8 @@
     let h = `<div id="ptopo-card" style="${box}"><div style="font-size:14px;font-weight:600;margin-bottom:4px">🔗 ${esc2(T('ptopo.title'))} <span data-experimental style="display:inline-block;margin-left:6px;padding:0 8px;border-radius:10px;font-size:11px;font-weight:600;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;vertical-align:middle">🧪 ${esc2(T('ptopo.experimental'))}</span></div>`
       + `<div style="font-size:12px;color:var(--text-dim);margin-bottom:6px">${esc2(T('ptopo.hint'))}</div>`;
     const ev = _events.length ? matchPortEvents(cb, _events) : null;
-    if (ev && ev.byLink.size && typeof localStorage !== 'undefined') saveUnstable(unstableLinks(cb, ev));
+    // 對不到接線時 unstableLinks() 回 null，移除舊摘要
+    if (ev && typeof localStorage !== 'undefined') saveUnstable(unstableLinks(cb, ev));
     if (ev) h += `<div data-ptopo-ev="${ev.count.link}" style="font-size:12px;color:var(--orange,#f59e0b);margin-bottom:6px">⚡ ${esc2(T('ptopo.ev_sum', { n: ev.count.link + ev.count.other + ev.count.nohost, link: ev.count.link, other: ev.count.other, nohost: ev.count.nohost }))} <button style="${btn};padding:2px 10px" data-ptopo-ev-clear>${esc2(T('ptopo.ev_clear'))}</button></div>`;
     // 兩台以上、有交換器既沒有鄰居資料也沒有任何接線：提醒鄰居輸出的擺放位置
     const noNb = cb.devices.filter(d => d.parsed && !((lldpOf(d.src) || d.parsed.lldp || []).length) && !cb.links.some(l => l.a.dev === d.idx || l.b.dev === d.idx));
@@ -917,7 +918,8 @@
     if (sp && sp.chosen.has(oldP)) sp.chosen.set(newP, sp.chosen.get(oldP));
     if (_lldpOv.has(oldP) && !(newP.lldp && newP.lldp.length)) _lldpOv.set(newP, _lldpOv.get(oldP));
   }
-  function reset() { _imported.length = 0; _linksText = ''; _lldpMsg = ''; _importMsg = ''; _projMsg = ''; _design = null; _designName = ''; _designMsg = ''; }
+  // 清除清冊時呼叫：不穩定接線摘要一併移除（埠事件留在記憶體，等下一次載入清冊）
+  function reset() { if (typeof localStorage !== 'undefined') saveUnstable(null); _imported.length = 0; _linksText = ''; _lldpMsg = ''; _importMsg = ''; _projMsg = ''; _design = null; _designName = ''; _designMsg = ''; }
 
   const IMPORT_ERR_CODES = ['json', 'format', 'host', 'ports', 'size'];
   const PROJ_ERR_CODES = ['json', 'format', 'firewall', 'size', 'nocabling'];

@@ -73,6 +73,7 @@ function escapeHtml(text){
 
 // ── 批量設定產生功能 ────────────────────────────────────────────
 window.bulkConfigs={}; // 存儲已生成的配置
+window.bulkExtra=new Set(); // bulkConfigs 中的附加檔（_delta.txt／_change_plan.md），清單不算台數（續220）
 
 function toggleBulkCard(){
   const card=document.getElementById('bulk-card');
@@ -154,7 +155,7 @@ function buildWorkOrderMd(wo,results,files){
 }
 function genBatchFromDesign(items,workOrder){
   const clone=x=>JSON.parse(JSON.stringify(x));
-  window.bulkConfigs={}; window.bulkGold={};
+  window.bulkConfigs={}; window.bulkGold={}; window.bulkExtra=new Set();
   const results=[];
   const isDelta=items.some(it=>it.oldParsed&&typeof it.oldParsed==='object');
   window.bulkWorkOrder=isDelta?cleanWorkOrder(workOrder):null;
@@ -181,9 +182,10 @@ function genBatchFromDesign(items,workOrder){
           const r=buildIncrementalCommands(oldModel,raw,raw.vendor),v=verifyDelta(oldModel,raw,raw.vendor);
           const lines=String(r.text||'').split('\n').filter(l=>l.trim()&&!/^\s*[!#]/.test(l)).length;
           if(r.text){
-            window.bulkConfigs[sanitizeZipEntryName(name)+'_delta.txt']=r.text;
+            const dn=sanitizeZipEntryName(name)+'_delta.txt',pn=sanitizeZipEntryName(name)+'_change_plan.md';
+            window.bulkConfigs[dn]=r.text; window.bulkExtra.add(dn);
             // 變更計畫書（XN228，沿用 buildChangePlan：風險、驗證與回復指令）
-            try{window.bulkConfigs[sanitizeZipEntryName(name)+'_change_plan.md']=buildChangePlan(oldModel,raw,raw.vendor).text;}catch(e){/* 計畫書失敗不影響設定與增量指令 */}
+            try{window.bulkConfigs[pn]=buildChangePlan(oldModel,raw,raw.vendor).text; window.bulkExtra.add(pn);}catch(e){/* 計畫書失敗不影響設定與增量指令 */}
           }
           deltaNote=()=>' — '+(!r.text?tr('bulk.delta_none'):(v.ok?tr('bulk.delta_ok'):tr('bulk.delta_bad').replace('{n}',v.diffs.length)).replace('{lines}',lines))
             +(v.uncovered.length?' · '+tr('bulk.delta_uncovered').replace('{list}',v.uncovered.join(tr('bulk.list_sep'))):'');
@@ -292,7 +294,7 @@ function processBulkCSV(){
     const hasSecurityTemplateOverride=headers.includes('securitytemplate');
     const sectionTemplatesForBulk=loadSectionTemplates();
 
-    window.bulkConfigs={}; window.bulkWorkOrder=null;
+    window.bulkConfigs={}; window.bulkWorkOrder=null; window.bulkExtra=new Set();
     // 黃金基準線（第二十六輪 SF）：每台產生後依 #gen-gold-rules 檢查，結果供清單與 manifest 使用
     window.bulkGold={};
     const goldRules=genGoldParseRules((document.getElementById('gen-gold-rules')||{}).value||'').rules;
@@ -453,6 +455,22 @@ function sanitizeZipEntryName(name){
     .replace(/\.\.+/g,'_')
     .replace(/^[.\s]+|[.\s]+$/g,'') || 'device';
 }
+// 批次 ZIP 清單（續220 抽出）：台數與逐列只算設定檔，增量指令與變更計畫書另列一段
+function buildBulkManifest(configs,extra,gold,timeText){
+  const isExtra=n=>!!(extra&&extra.has(n)),names=Object.keys(configs),main=names.filter(n=>!isExtra(n)),ext=names.filter(isExtra);
+  gold=gold||{};
+  const hasGold=Object.keys(gold).length>0;
+  let m=tr('msg.bulkManifestTitle')+'\n';
+  m+=tr('msg.bulkManifestTimestamp').replace('{time}',timeText)+'\n';
+  m+=tr('msg.bulkManifestCount').replace('{count}',main.length)+'\n\n';
+  m+=tr('msg.bulkManifestHeader')+(hasGold?','+tr('genGold.manifest_col'):'')+'\n';
+  main.forEach(name=>{ m+=`${csvCell(name)},${configs[name].split('\n').length}${hasGold?','+(gold[name]?gold[name].fail+'/'+gold[name].total:''):''}\n`; });
+  if(ext.length){
+    m+='\n'+tr('msg.bulkManifestExtra').replace('{n}',ext.length)+'\n'+tr('msg.bulkManifestHeader')+'\n';
+    ext.forEach(name=>{ m+=`${csvCell(name)},${configs[name].split('\n').length}\n`; });
+  }
+  return m;
+}
 function downloadBulkZip(){
   if(Object.keys(window.bulkConfigs).length===0){
     alert(tr('msg.bulkNothingToDownload'));
@@ -460,18 +478,7 @@ function downloadBulkZip(){
   }
 
   const timestamp=new Date().toISOString().replace(/[:\-]/g,'').slice(0,14);
-
-  // 生成清單
-  let manifest=tr('msg.bulkManifestTitle')+'\n';
-  manifest+=tr('msg.bulkManifestTimestamp').replace('{time}',new Date().toLocaleString(tkLocale()))+'\n';
-  manifest+=tr('msg.bulkManifestCount').replace('{count}',Object.keys(window.bulkConfigs).length)+'\n\n';
-  const gold=window.bulkGold||{};
-  const hasGold=Object.keys(gold).length>0;
-  manifest+=tr('msg.bulkManifestHeader')+(hasGold?','+tr('genGold.manifest_col'):'')+'\n';
-  Object.entries(window.bulkConfigs).forEach(([name,cfg])=>{
-    const lineCount=cfg.split('\n').length;
-    manifest+=`${csvCell(name)},${lineCount}${hasGold?','+(gold[name]?gold[name].fail+'/'+gold[name].total:''):''}\n`;
-  });
+  const manifest=buildBulkManifest(window.bulkConfigs,window.bulkExtra,window.bulkGold,new Date().toLocaleString(tkLocale()));
 
   // 使用純 JavaScript 建立 ZIP（未壓縮格式，相容所有解壓工具）
   // 設計差異批次另附施工總表（XN228）：每次下載依當下的驗證與讀回結論重新產生

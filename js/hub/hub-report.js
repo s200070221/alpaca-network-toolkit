@@ -39,7 +39,7 @@ function _readUnstableLinks() {
 }
 const _hsKind = k => (HS_EV_KINDS.includes(k) ? tr('hs.ev_kind_' + k) : k);
 const _hsLinkText = l => `${l.a} ${l.ap} ↔ ${l.b || '?'} ${l.bp}`;
-const _hsLinkEv = l => l.kinds.map(_hsKind).join('、') + (l.count ? ' ×' + l.count : '');
+const _hsLinkEv = l => l.kinds.map(_hsKind).join(tr('hs.sep')) + (l.count ? ' ×' + l.count : '');
 function _hsUnstableLines(u) {
   if (!u) return [];
   const L = ['', `## ${tr('hs.unstable_title')}`, '', `| ${tr('hs.unstable_col_link')} | ${tr('hs.unstable_col_ev')} |`, '|---|---|'];
