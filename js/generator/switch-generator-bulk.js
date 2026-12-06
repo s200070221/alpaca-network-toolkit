@@ -101,13 +101,30 @@ function applyHandoffModel(item){
 }
 // 批量結果畫面（CSV 批次與設計頁送來共用）：status 與標題存成函式，切換語言時 renderBulkView() 重繪
 let _bulkView=null;
-function showBulkView(title,results){ _bulkView={title,results}; renderBulkView(); document.getElementById('bulk-result').style.display='block'; }
+function showBulkView(title,results,cur){ _bulkView={title,results,cur:cur==null?-1:cur}; renderBulkView(); document.getElementById('bulk-result').style.display='block'; }
 function renderBulkView(){
   if(!_bulkView)return;
   const p=document.getElementById('bulk-progress'),l=document.getElementById('bulk-list');
   if(p)p.innerHTML=`<div style="color:var(--green);font-weight:600">${esc(_bulkView.title())}</div>`;
   // r.name／狀態內含 CSV 的 devicename／hostname／vendor，一律 esc()（r.color 為固定列舉值）
-  if(l)l.innerHTML=_bulkView.results.map(r=>`<div style="color:${r.color}">${esc(r.name)}: ${esc(typeof r.status==='function'?r.status():r.status)}</div>`).join('');
+  // 設計批次（UX58）：有 item 的列可「在表單開啟」切換表單到該台，目前顯示的那台標「表單中」
+  if(l)l.innerHTML=_bulkView.results.map((r,k)=>`<div style="color:${r.color}">${esc(r.name)} · ${esc(typeof r.status==='function'?r.status():r.status)}`
+    +(r.item?(k===_bulkView.cur?` <b data-bulk-cur style="color:var(--text-dim,#64748b)">${esc(tr('bulk.in_form'))}</b>`:` <button type="button" class="btn btn-sm" data-bulk-open="${k}" style="font-size:11px;padding:1px 8px">${esc(tr('bulk.open_form'))}</button>`):'')+'</div>').join('');
+  if(l&&!l.dataset.bulkOpenBound){
+    l.dataset.bulkOpenBound='1';
+    l.addEventListener('click',e=>{ const b=e.target.closest('[data-bulk-open]'); if(b)bulkOpenInForm(+b.getAttribute('data-bulk-open')); });
+  }
+}
+// 把批次中的某一台套回表單（UX58）：比照 genBatchFromDesign() 結尾，「本次變更」以這台為基準
+function bulkOpenInForm(k){
+  const r=_bulkView&&_bulkView.results[k];
+  if(!r||!r.item)return;
+  applyHandoffModel(JSON.parse(JSON.stringify(r.item)));
+  const cur=(document.getElementById('output')||{}).value||'';
+  renderSessionDiff(null,cur);_lastGeneratedCfg=cur;
+  _bulkView.cur=k; renderBulkView();
+  const out=document.getElementById('output');
+  if(out&&out.scrollIntoView)out.scrollIntoView({block:'center'});
 }
 // 讀回驗證（XN225）：把產生結果交給交換器分析頁解析（隱藏 iframe，swAnalyzerFrame），與設計的串接埠比對；
 // 不擋畫面，完成後重繪批量清單。單檔版或找不到分析頁時標「無法讀回」，不算失敗
@@ -191,8 +208,10 @@ function genBatchFromDesign(items,workOrder){
             +(v.uncovered.length?' · '+tr('bulk.delta_uncovered').replace('{list}',v.uncovered.join(tr('bulk.list_sep'))):'');
         }else deltaNote=()=>' — '+tr('bulk.delta_full');
       }
-      const res={name,file:fname,expected:it.parsed,rb:null,color:errs?'var(--yellow)':'var(--green)'};
-      res.status=()=>(errs?tr('bulk.design_err').replace('{n}',errs):`✅ ${model.sysname||name} (${model.vendor})`)+deltaNote()+rbNote(res.rb);
+      const res={name,file:fname,expected:it.parsed,rb:null,color:errs?'var(--yellow)':'var(--green)',item:clone(it)};
+      // 廠牌用選單上的名稱（UX58），不重複主機名稱
+      const vl=(document.querySelector('#vendor option[value="'+model.vendor+'"]')||{}).textContent||model.vendor;
+      res.status=()=>(errs?tr('bulk.design_err').replace('{n}',errs):`✅ ${vl}`)+deltaNote()+rbNote(res.rb);
       results.push(res);
     }catch(e){
       results.push({name,status:()=>tr('msg.bulkGenerateFailed').replace('{error}',e.message),color:'var(--red)'});
@@ -201,8 +220,10 @@ function genBatchFromDesign(items,workOrder){
   applyHandoffModel(clone(items[0]));
   const card=document.getElementById('bulk-card');
   if(card)card.style.display='block';
-  const n=results.filter(r=>r.color!=='var(--red)').length,host=String(items[0].name||'');   // 台數（增量模式另有 _delta.txt，不能用檔案數）
-  showBulkView(()=>tr(isDelta?'bulk.from_design_delta':'bulk.from_design').replace('{n}',n).replace('{host}',host),results);
+  const n=results.filter(r=>r.color!=='var(--red)').length;   // 台數（增量模式另有 _delta.txt，不能用檔案數）
+  // 標題的「表單目前顯示」跟著在表單開啟的那台（UX58）
+  const host=()=>String((results[_bulkView&&_bulkView.cur>=0?_bulkView.cur:0]||{}).name||items[0].name||'');
+  showBulkView(()=>tr(isDelta?'bulk.from_design_delta':'bulk.from_design').replace('{n}',n).replace('{host}',host()),results,0);
   designReadback(results.filter(r=>r.file&&!/\.json$/.test(r.file)));
   // UX57：批次逐台套用時 generate() 會依精簡模式收合批量卡片，結果清單看不到——展開並捲到清單；
   // 「本次變更」差異的基準改成目前表單（原本是拿上一台設備的設定互比）

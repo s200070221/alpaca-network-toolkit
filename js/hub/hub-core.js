@@ -160,11 +160,16 @@ function _extraCardHtml(x) {
       <div class="card-actions"><button class="card-open">${tr('suite.open')}</button>${x.demo ? `<button class="card-demo" onclick="event.stopPropagation();openTool('${x.demo}')">${tr('hub.demo')}</button>` : ''}</div>
     </div>`;
 }
+// 「我的資料」卡片徽章（UX58）：健檢摘要有資料時直接在卡片上看得到筆數，沒有資料時不顯示
+function _viewBadge(id) {
+  const t = id === 'health' && typeof _hsBadgeText === 'function' ? _hsBadgeText() : '';
+  return t ? `<p class="card-desc" data-view-badge="${id}" style="margin-top:6px;font-weight:600;color:var(--accent,#0284c7)">${_glEsc(t)}</p>` : '';
+}
 function _viewCardHtml(id) {
   return `
     <a class="card hub-card hub-view-card" data-view-card="${id}" href="#${id}" style="--card-color:#64748b">
       <div class="hub-card-head"><span class="card-icon">${HUB_VIEW_ICONS[id] || '•'}</span><div class="card-title">${_glEsc(tr('hv.' + id + '_t'))}</div></div>
-      <p class="card-desc">${_glEsc(tr('hv.' + id + '_d'))}</p>
+      <p class="card-desc">${_glEsc(tr('hv.' + id + '_d'))}</p>${_viewBadge(id)}
     </a>`;
 }
 function renderCards() {

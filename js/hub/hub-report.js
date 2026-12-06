@@ -130,6 +130,11 @@ function buildHubHealthReport(list, now, unstable) {
   L.push('', `> ${tr('hs.source_note')}`, '');
   return L.join('\n');
 }
+// 入口頁卡片徽章文字（UX58）：摘要筆數與不穩定接線條數，兩者皆無時回空字串
+function _hsBadgeText() {
+  const n = _readToolSummaries().length, u = _readUnstableLinks();
+  return [n ? tr('hs.badge_sum').replace('{n}', n) : '', u ? tr('hs.badge_unstable').replace('{n}', u.links.length) : ''].filter(Boolean).join(' · ');
+}
 function renderHealthSummary() {
   const t = document.getElementById('health-summary-title');
   if (t) t.textContent = tr('hs.title');
@@ -180,5 +185,6 @@ function clearHealthSummary() {
   if (!confirm(tr('hs.clear_confirm'))) return;
   try { localStorage.removeItem('_netAnalyzer_summaries'); localStorage.removeItem(HS_UNSTABLE_KEY); } catch (e) {}
   renderHealthSummary();
+  if (typeof renderCards === 'function') renderCards();   // 卡片徽章（UX58）
 }
 
