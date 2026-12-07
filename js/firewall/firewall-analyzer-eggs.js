@@ -28,6 +28,12 @@
     localStorage.removeItem('_netAnalyzer_fwQuery');
     if (window._fwSetPendingQuery) window._fwSetPendingQuery(q);
   }
+  // log → 防火牆 WWAN 頁（XN243）：行動網路事件只存記憶體
+  var ev = parsed['_netAnalyzer_fwWwanEvents'];
+  if (ev) {
+    localStorage.removeItem('_netAnalyzer_fwWwanEvents');
+    if (window._fwSetWwanEvents) window._fwSetWwanEvents(ev);
+  }
 })();
 
 // 初始化語言

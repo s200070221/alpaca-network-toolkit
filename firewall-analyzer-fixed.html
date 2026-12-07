@@ -187,6 +187,7 @@ input[type=file]{display:none}
 /* 多表格分頁（行動網路、SD-WAN、DNS 等）的子表格（UX60）：原本沒有內距與表頭樣式，欄位擠在一起 */
 #tbl-wrap table:not(.data-tbl){border-collapse:collapse;font-size:12px}
 .wwan-jump{color:var(--accent);text-decoration:underline dotted;cursor:pointer}
+.wwan-fix{margin-top:4px}.wwan-fix summary{cursor:pointer;color:var(--accent)}.wwan-fix pre{margin:4px 0;padding:6px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;font-size:11px;color:var(--text);white-space:pre;overflow-x:auto;max-width:520px}
 @keyframes wwanFlash{from{background:rgba(0,200,240,.28)}to{background:transparent}}
 #tbl-wrap tr.wwan-flash>td{animation:wwanFlash 1.6s ease-out}
 #tbl-wrap table:not(.data-tbl)>thead>tr>th{padding:6px 10px;text-align:left;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--text-dim);border-bottom:1px solid var(--border);white-space:nowrap;background:var(--surface2)}
@@ -854,6 +855,8 @@ body[data-theme="light"] .p-orange{background:rgba(251,146,60,.2);color:#9a3412;
         <div class="export-card" onclick="doExport('html-report')"><div class="ec-ico">🌐</div><div class="ec-title" data-i18n="ec.html">完整 HTML 報表</div><div class="ec-sub" data-i18n="ec.html_sub">所有資料，可直接用瀏覽器開啟</div></div>
         <div class="export-card" onclick="doExport('json')"><div class="ec-ico">{ }</div><div class="ec-title" data-i18n="ec.json">JSON 資料</div><div class="ec-sub" data-i18n="ec.json_sub">完整解析資料，可供程式處理</div></div>
         <div class="export-card" onclick="doExport('print-pdf')"><div class="ec-ico">🖨</div><div class="ec-title" data-i18n="ec.print_pdf">列印／另存 PDF</div><div class="ec-sub" data-i18n="ec.print_pdf_sub">開啟報表並呼叫瀏覽器列印對話框</div></div>
+        <div class="export-card" onclick="doExport('html-config')"><div class="ec-ico">📄</div><div class="ec-title" data-i18n="ec.html_config">設定報表（不含健檢）</div><div class="ec-sub" data-i18n="ec.html_config_sub">只列設定內容，不含健康度、稽核與診斷</div></div>
+        <div class="export-card" onclick="doExport('print-config')"><div class="ec-ico">🖨</div><div class="ec-title" data-i18n="ec.print_config">設定報表 PDF</div><div class="ec-sub" data-i18n="ec.print_config_sub">不含健檢的設定報表，以瀏覽器列印存成 PDF</div></div>
       </div>
       <div style="font-size:12px;font-weight:600;margin-bottom:8px;color:var(--accent)" data-i18n="export.csv_title">📊 CSV 分項匯出</div>
       <div class="export-grid">

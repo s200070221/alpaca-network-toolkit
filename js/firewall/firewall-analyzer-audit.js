@@ -243,6 +243,8 @@
       nat: diffNAT(oldParsed.nat, newParsed.nat, excludeFields),
       vpn: diffVpn(oldParsed.vpn, newParsed.vpn, excludeFields),
       interfaces: diffInterfaces(oldParsed.interfaces, newParsed.interfaces, excludeFields),
+      // 行動網路（XN241）：wwan.js 未載入時（單獨測試）略過
+      wwan: typeof wwanDiff === 'function' ? wwanDiff(oldParsed, newParsed) : { added: [], removed: [], changed: [], dxNew: [] },
     };
   }
 
@@ -2075,6 +2077,31 @@
     h += '</tbody></table></div></div>';
     return h;
   }
+  // 行動網路差異（XN241）：變更項直接列「欄位：舊值 → 新值」，另列新版才出現的 WWAN 診斷；兩者都沒有時不顯示整段
+  function _buildWwanDiffSection(result) {
+    if (!result) return '';
+    const total = result.added.length + result.removed.length + result.changed.length;
+    if (!total && !result.dxNew.length) return '';
+    let h = '<div style="margin-bottom:24px"><div style="font-size:13px;font-weight:600;color:var(--teal);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)">' + esc(tr('diff.title_wwan')) + '</div>';
+    if (total) {
+      h += '<div style="overflow-x:auto"><table class="data-tbl"><thead><tr><th>' + tr('diff.col_status') + '</th><th>' + tr('diff.col_key') + '</th><th>' + tr('diff.col_changed_fields') + '</th></tr></thead><tbody>';
+      result.added.forEach(item => { h += `<tr><td>${pill(tr('diff.status_added'), 'p-allow')}</td><td class="mono" style="font-size:11px">${esc(item.name)}</td><td>-</td></tr>`; });
+      result.removed.forEach(item => { h += `<tr><td>${pill(tr('diff.status_removed'), 'p-deny')}</td><td class="mono" style="font-size:11px">${esc(item.name)}</td><td>-</td></tr>`; });
+      result.changed.forEach(c => {
+        const lines = c.diffFields.map(f => `<div><b>${esc(f)}</b>：${esc(c.old[f] == null ? '-' : c.old[f])} → ${esc(c.new[f] == null ? '-' : c.new[f])}</div>`).join('');
+        h += `<tr><td>${pill(tr('diff.status_changed'), 'p-warn')}</td><td class="mono" style="font-size:11px">${esc(c.new.name)}</td><td class="mono" style="font-size:11px">${lines}</td></tr>`;
+      });
+      h += '</tbody></table></div>';
+    }
+    if (result.dxNew.length) {
+      const sevPill = { high: 'p-deny', medium: 'p-warn', low: 'p-info' };
+      h += '<div style="font-size:12px;font-weight:600;margin:12px 0 6px;color:var(--red)">' + esc(tr('diff.wwan_dx_new').replace('{n}', result.dxNew.length)) + '</div>';
+      h += '<div style="overflow-x:auto"><table class="data-tbl"><thead><tr><th>' + tr('wwan.dx_col_sev') + '</th><th>' + tr('wwan.dx_col_item') + '</th><th>' + tr('wwan.dx_col_obj') + '</th></tr></thead><tbody>';
+      result.dxNew.forEach(d => { h += `<tr><td>${pill(tr('wwan.sev_' + d.sev), sevPill[d.sev] || 'p-info')}</td><td>${esc(tr('wwan.dx_' + d.id.replace(/-/g, '_')))}</td><td class="mono" style="font-size:11px">${esc(d.obj)}</td></tr>`; });
+      h += '</tbody></table></div>';
+    }
+    return h + '</div>';
+  }
   function buildDiffHtml(diffResult) {
     const bar = `<div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
       <button class="btn btn-ghost btn-sm" onclick="doExport('csv-diff-policies')">⬇ CSV: ${esc(tr('diff.title_policies'))}</button>
@@ -2084,6 +2111,7 @@
       <button class="btn btn-ghost btn-sm" onclick="doExport('csv-diff-nat')">⬇ CSV: ${esc(tr('diff.title_nat'))}</button>
       <button class="btn btn-ghost btn-sm" onclick="doExport('csv-diff-vpn')">⬇ CSV: ${esc(tr('diff.title_vpn'))}</button>
       <button class="btn btn-ghost btn-sm" onclick="doExport('csv-diff-interfaces')">⬇ CSV: ${esc(tr('diff.title_interfaces'))}</button>
+      ${diffResult.wwan && (diffResult.wwan.added.length + diffResult.wwan.removed.length + diffResult.wwan.changed.length) ? `<button class="btn btn-ghost btn-sm" onclick="doExport('csv-diff-wwan')">⬇ CSV: ${esc(tr('diff.title_wwan'))}</button>` : ''}
     </div>`;
     return bar
       + _buildDiffSection('diff.title_policies', diffResult.policies)
@@ -2092,7 +2120,8 @@
       + _buildDiffSection('diff.title_routes', diffResult.routes)
       + _buildDiffSection('diff.title_nat', diffResult.nat)
       + _buildDiffSection('diff.title_vpn', diffResult.vpn)
-      + _buildDiffSection('diff.title_interfaces', diffResult.interfaces);
+      + _buildDiffSection('diff.title_interfaces', diffResult.interfaces)
+      + _buildWwanDiffSection(diffResult.wwan);
   }
 
   // ── 合規基準快照 + drift 比對（2026-09-15 新增）───────────────────────

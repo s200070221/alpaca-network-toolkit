@@ -12,7 +12,22 @@ function _readToolSummaries() {
       kev: Number.isInteger(x.kev) && x.kev > 0 ? x.kev : 0,
       cves: Array.isArray(x.cves) ? x.cves.filter(c => typeof c === 'string' && /^CVE-\d{4}-\d+$/.test(c)).slice(0, 5) : [],
       // 支援期限（XN188）：只接受 expired／soon、日期格式與整數天數
-      eol: _hsEolOf(x.eol) }));
+      eol: _hsEolOf(x.eol),
+      // 行動網路（XN244）：防火牆的診斷數量只接受非負整數；log 的設備名稱只接受主機名稱字元、最多 5 個
+      wwan: _hsWwanOf(x.wwan),
+      wwanHosts: Array.isArray(x.wwanHosts) ? x.wwanHosts.filter(h => typeof h === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(h)).slice(0, 5) : [] }));
+}
+function _hsWwanOf(w) {
+  if (!w || typeof w !== 'object') return null;
+  const o = {};
+  for (const k of ['high', 'medium', 'low']) { if (!Number.isInteger(w[k]) || w[k] < 0) return null; o[k] = w[k]; }
+  return o.high + o.medium + o.low ? o : null;
+}
+const _hsWwanText = w => (w ? tr('hs.wwan_row').replace('{h}', w.high).replace('{m}', w.medium).replace('{l}', w.low) : '');
+// 防火牆設定有 WWAN 診斷、且同名設備在 log 有頻繁換 SIM（名稱不分大小寫）
+function _hsWwanCorr(list) {
+  const hosts = new Set(list.filter(x => x.tool === 'log_analyzer').flatMap(x => x.wwanHosts || []).map(h => h.toLowerCase()));
+  return list.filter(x => x.tool === 'firewall_analyzer' && x.wwan && x.name && hosts.has(String(x.name).toLowerCase()));
 }
 function _hsEolOf(e) {
   if (!e || typeof e !== 'object' || (e.status !== 'expired' && e.status !== 'soon')) return null;
@@ -104,6 +119,10 @@ function buildHubHealthReport(list, now, unstable) {
     // 支援期限（XN188，使用者自備清單）；沒有時不寫，未提供清單不代表支援期間內
     const eolDevs = devs.filter(x => x.eol);
     if (eolDevs.length) L.push('- ' + tr('hs.eol').replace('{list}', eolDevs.map(x => `${_hsName(x)} — ${_hsEolText(x.eol)}`).join(tr('hs.sep'))));
+    const wwDevs = devs.filter(x => x.wwan);
+    if (wwDevs.length) L.push('- ' + tr('hs.wwan').replace('{list}', wwDevs.map(x => `${_hsName(x)} (${_hsWwanText(x.wwan)})`).join(tr('hs.sep'))));
+    const corr = _hsWwanCorr(list);
+    if (corr.length) L.push('- ' + tr('hs.wwan_corr').replace('{list}', corr.map(_hsName).join(tr('hs.sep'))));
   }
   const logHigh = logs.filter(x => x.crit > 0);
   if (logs.length) L.push('- ' + (logHigh.length ? tr('hs.log_high').replace('{list}', logHigh.map(x => `${_hsName(x)} (${x.crit})`).join(tr('hs.sep'))) : tr('hs.log_no_high')));
@@ -122,8 +141,9 @@ function buildHubHealthReport(list, now, unstable) {
     const grade = isLog ? '—' : `${x.grade} (${x.score})`;
     const top = (x.top || []).map(t => `${t.label} (${t.count})`).join(tr('hs.sep')) || '—';
     const note = isLog ? tr('hs.note_log').replace('{events}', x.events || 0).replace('{n}', x.n || 0).replace('{open}', x.open || 0)
+        + ((x.wwanHosts || []).length ? tr('hs.sep') + tr('hs.wwan_hosts_row').replace('{list}', x.wwanHosts.join(', ')) : '')
       : [x.kev ? tr('hs.kev_row').replace('{n}', x.kev) + (x.cves.length ? ' ' + x.cves.join(', ') : '') : '',
-         _hsEolText(x.eol), x.accepted ? tr('hs.note_accepted').replace('{n}', x.accepted) : ''].filter(Boolean).join(tr('hs.sep'));
+         _hsEolText(x.eol), _hsWwanText(x.wwan), x.accepted ? tr('hs.note_accepted').replace('{n}', x.accepted) : ''].filter(Boolean).join(tr('hs.sep'));
     L.push(`| ${_hsCell(tr('activity.tool_' + x.tool))} | ${_hsCell(_hsName(x) + (x.vendor ? ' (' + x.vendor + ')' : ''))} | ${_hsCell(x.ts ? new Date(x.ts).toLocaleString(tkLocale()) : '')} | ${grade} | ${_hsCell(_hsTrend(x) || '—')} | ${_hsCell(_hsSeries(x).length > 1 ? _hsSeries(x).join(' → ') : '—')} | ${x.crit || 0} / ${x.warn || 0} | ${_hsCell(top)} | ${_hsCell(note)} |`);
   });
   L.push(..._hsUnstableLines(unstable));
@@ -168,7 +188,7 @@ function renderHealthSummary() {
       : tr('hs.row_dev').replace('{grade}', x.grade).replace('{score}', x.score).replace('{crit}', x.crit || 0);
     const trend = _hsTrend(x), spark = _hsSpark(x);
     const kev = x.kev ? ' | ⚠ ' + tr('hs.kev_row').replace('{n}', x.kev) : '';
-    const eol = x.eol ? ' | 📅 ' + _hsEolText(x.eol) : '';
+    const eol = (x.eol ? ' | 📅 ' + _hsEolText(x.eol) : '') + (x.wwan ? ' | 📶 ' + _hsWwanText(x.wwan) : '');
     row.textContent = `${meta.icon} ${_hsName(x)} — ${head}${kev}${eol}${trend ? ' | ' + tr('hs.trend_label') + ' ' + trend + (spark ? ' ' + spark : '') : ''}${x.top && x.top.length ? ' | ' + x.top.map(t => t.label).join(tr('hs.sep')) : ''}`;
     box.appendChild(row);
   });

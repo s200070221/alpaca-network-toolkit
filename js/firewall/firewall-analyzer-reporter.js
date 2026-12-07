@@ -347,7 +347,8 @@ const Reporter = (() => {
     const rows = [
       ...result.added.map(item => [tr('diff.status_added'), label(item), '-']),
       ...result.removed.map(item => [tr('diff.status_removed'), label(item), '-']),
-      ...result.changed.map(c => [tr('diff.status_changed'), label(c.new), c.diffFields.join('; ')]),
+      // 行動網路差異（XN241，項目帶 _key）另附舊值 → 新值
+      ...result.changed.map(c => [tr('diff.status_changed'), label(c.new), c.new._key ? c.diffFields.map(f => `${f}: ${c.old[f] == null ? '-' : c.old[f]} -> ${c.new[f] == null ? '-' : c.new[f]}`).join('; ') : c.diffFields.join('; ')]),
     ];
     return toCSV(rows, headers);
   }
@@ -468,6 +469,8 @@ b{font-weight:600}small{color:#64748b;font-size:11px}
     // issues 陣列本身就是 computeFirewallHealth() 已算好的遮蔽規則數/孤兒NAT/孤兒VPN/各項
     // 合規扣分摘要，不需要另外重複呼叫 analyzeRuleShadowing()/analyzeOrphanNAT()/analyzeOrphanVPN()
     // opts.acceptedRisks（2026-09-24 新增）：使用者標記接受的風險不扣分，但報表仍列出並註明
+    // 純設定報表（XN245）：opts.configOnly 時不放主管摘要、優先處理、健康度卡、稽核區與 WWAN 診斷，只留設定表
+    const co = !!(opts && opts.configOnly);
     const health = computeFirewallHealth(parsed, opts);
     const complianceFindings = analyzeCompliance(parsed);
     const healthIssueRows = health.issues.map(hi =>
@@ -713,7 +716,7 @@ b{font-weight:600}small{color:#64748b;font-size:11px}
       let h = '<div class="section" id="sec-wwan">';
       h += '<div class="section-title">&#x1F4F1; ' + tr('wwan.section_label') + '</div>';
       // WWAN 診斷與通用行動網路介面（XN236／XN237）
-      const dx = typeof wwanDiagnose === 'function' ? wwanDiagnose(ww) : [];
+      const dx = !co && typeof wwanDiagnose === 'function' ? wwanDiagnose(ww) : [];
       if (dx.length) {
         h += '<div style="font-size:11px;color:#b91c1c;font-weight:600;margin:12px 0 6px">&#x1FA7A; ' + tr('wwan.dx_title') + '</div>';
         h += '<div class="overflow"><table><thead><tr><th>'+tr('wwan.dx_col_sev')+'</th><th>'+tr('wwan.dx_col_item')+'</th><th>'+tr('wwan.dx_col_obj')+'</th><th>'+tr('wwan.dx_col_fix')+'</th></tr></thead><tbody>';
@@ -813,17 +816,18 @@ b{font-weight:600}small{color:#64748b;font-size:11px}
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<title>${tr('rpt.fw_title')} - ${esc(info.hostname)}</title>
+<title>${tr(co ? 'rpt.fw_title_config' : 'rpt.fw_title')} - ${esc(info.hostname)}</title>
 <style>${REPORT_CSS_FW}</style>
 </head>
 <body>
-<h1>🛡️ ${tr('rpt.fw_title')}</h1>
+<h1>🛡️ ${tr(co ? 'rpt.fw_title_config' : 'rpt.fw_title')}</h1>
 <div class="subtitle">${esc(tr('rpt.generated_by'))} · ${esc(info.vendor||info.hostname)} · ${now}</div>
 
-<div class="card"><h2>${esc(tr('exec.title'))}</h2>${buildFirewallExecSummary(info.hostname, health).map(x=>`<p style="margin:4px 0">${esc(x)}</p>`).join('')}</div>
-${urgentHtml}
+${co ? `<p style="font-size:12px;color:#64748b;margin:-6px 0 14px">${esc(tr('rpt.config_only_note'))}</p>` : `<div class="card"><h2>${esc(tr('exec.title'))}</h2>${buildFirewallExecSummary(info.hostname, health).map(x=>`<p style="margin:4px 0">${esc(x)}</p>`).join('')}</div>
+${urgentHtml}`}
 ${(()=>{ const k=/F5 BIG-IP/.test(parsed.vendor||'')?'f5':parsed.vendor==='Cisco IOS'?'ios':''; return k ? `<div class="card"><h2>${esc(tr(k+'.scope_title'))}</h2><p style="margin:4px 0">${esc(tr(k+'.scope_body'))}</p><p style="margin:4px 0;color:#64748b">${esc(tr(k+'.scope_not'))}</p></div>` : ''; })()}
 ${(()=>{ /* 型號與版本限制（XN144）：只有命中時才放；版本以設定檔為準（補填版本只存在稽核頁記憶體） */
+  if (co) return '';
   const M = typeof window !== 'undefined' && window.FwModelLimits ? window.FwModelLimits : null; if (!M) return '';
   const a = M.assess(parsed, ''); if (!a.supported || !a.items || !a.items.length) return '';
   return `<div class="card"><h2>${esc(tr('ml.title'))}</h2><p style="margin:4px 0">${esc(tr('ml.model').replace('{model}', a.model).replace('{series}', a.series).replace('{version}', a.version || '-'))}</p>`
@@ -831,6 +835,7 @@ ${(()=>{ /* 型號與版本限制（XN144）：只有命中時才放；版本以
     + a.items.map(it => `<tr><td>${esc(tr('ml.lim_' + it.id))}</td><td>${esc(tr('ml.st_' + it.status).replace('{since}', it.since))}</td><td>${it.uses.map(u => esc(tr('ml.f_' + u.kind) + '：' + u.refs.slice(0, 10).join(', '))).join('<br>')}</td><td><a href="${esc(it.src)}">${esc(tr('ml.src'))}</a></td></tr>`).join('')
     + `</tbody></table><p style="margin:4px 0;color:#64748b">${esc(tr('ml.asof').replace('{date}', a.asof))}</p></div>`; })()}
 ${(()=>{ /* 數量上限（XN145）：只有超過或接近時才放 */
+  if (co) return '';
   const M = typeof window !== 'undefined' && window.FwModelLimits && window.FwModelLimits.mvAssess ? window.FwModelLimits : null; if (!M || !/fortigate/i.test(parsed.vendor || '')) return '';
   const mv = M.mvAssess(parsed, { model: (parsed.deviceInfo || {}).model, version: (parsed.deviceInfo || {}).firmware });
   const top = mv.supported ? mv.items.filter(i => i.level === 'over' || i.level === 'near') : []; if (!top.length) return '';
@@ -839,6 +844,7 @@ ${(()=>{ /* 數量上限（XN145）：只有超過或接近時才放 */
     + top.map(it => `<tr><td>${esc(it.obj)}</td><td>${esc(it.count + ' / ' + it.limit)}</td><td>${esc(tr('mv.scope_' + it.scope) + (it.where ? '：' + it.where : ''))}</td><td>${esc(tr('mv.lv_' + it.level))}</td></tr>`).join('')
     + `</tbody></table><p style="margin:4px 0;color:#64748b">${esc(tr('mv.note'))} <a href="${esc(mv.src)}">${esc(tr('ml.src'))}</a></p></div>`; })()}
 ${(()=>{ /* Palo Alto／Juniper SRX 數量上限（XN150）：只有超過或接近時才放 */
+  if (co) return '';
   const M = typeof window !== 'undefined' && window.FwModelLimits && window.FwModelLimits.paAssess ? window.FwModelLimits : null; if (!M || !/^(PaloAlto|Juniper)/i.test(parsed.vendor || '')) return '';
   const m = (parsed.deviceInfo || {}).model, r = /^PaloAlto/i.test(parsed.vendor) ? M.paAssess(parsed, { model: m }) : M.junosAssess(parsed, { model: m });
   const top = r.supported ? r.items.filter(i => i.level === 'over' || i.level === 'near') : []; if (!top.length) return '';
@@ -855,7 +861,7 @@ ${(()=>{ /* Palo Alto／Juniper SRX 數量上限（XN150）：只有超過或接
 </div>
 
 <div class="stats">
-  ${stat(tr('rpt.stat_health')+' '+health.grade, health.score, health.gradeColor, 'sec-audit')}
+  ${co ? '' : stat(tr('rpt.stat_health')+' '+health.grade, health.score, health.gradeColor, 'sec-audit')}
   ${stat(tr('rpt.stat_iface'), parsed.interfaces.length, '#0e7490', 'sec-interfaces')}
   ${stat(tr('rpt.stat_policy'), parsed.policies.length, '#0369a1', 'sec-policies')}
   ${optStats.filter(x => x[1]).map(x => stat(...x)).join('')}
@@ -864,7 +870,7 @@ ${(()=>{ /* Palo Alto／Juniper SRX 數量上限（XN150）：只有超過或接
 </div>
 ${optStats.some(x => !x[1]) ? `<p style="font-size:12px;color:#64748b;margin:-6px 0 18px">${esc(tr('rpt.stat_none').replace('{list}', optStats.filter(x => !x[1]).map(x => x[0]).join(tr('rpt.list_sep'))))}</p>` : ''}
 
-<div class="section" id="sec-audit">
+${co ? '' : `<div class="section" id="sec-audit">
   <div class="section-title">🏥 ${tr('rpt.sec_audit')}${_fwParen(`${health.grade} / ${health.score}`)}</div>
   ${health.issues.length ? `<div class="overflow"><table>
     <thead><tr><th>${tr('audit.col_check')}</th><th>${tr('audit.col_result')}</th></tr></thead>
@@ -875,7 +881,7 @@ ${optStats.some(x => !x[1]) ? `<p style="font-size:12px;color:#64748b;margin:-6p
     <tbody>${complianceRows || '<tr><td colspan="5" style="text-align:center;color:#64748b">'+tr('rpt.no_data')+'</td></tr>'}</tbody>
   </table></div>
   ${compliancePassed ? `<p style="margin-top:6px;font-size:12px;color:#64748b">${esc(tr('rpt.passed_note').replace('{n}', compliancePassed))}</p>` : ''}
-</div>
+</div>`}
 
 <div class="section" id="sec-interfaces">
   <div class="section-title">🔌 ${tr('rpt.sec_interfaces')} (${parsed.interfaces.length})</div>

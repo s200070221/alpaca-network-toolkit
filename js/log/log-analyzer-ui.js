@@ -1138,7 +1138,7 @@ function renderIssues() {
       <td class="is-inl" data-label="${L('confidence')}"><span class="conf-tag ${is.confidence}">${tr('conf.' + is.confidence)}</span></td>
       ${hasSource ? `<td data-label="${L('source')}">${esc(sourceCell)}</td>` : ''}
       <td data-label="${L('basis')}">${esc(basisText)}</td>
-      <td class="is-sample" data-label="${L('sample')}">${swPortBtn(is)}${issueActorLink(is)}${relBtn}${esc(issueSample(is))}</td>
+      <td class="is-sample" data-label="${L('sample')}">${swPortBtn(is)}${fwWwanBtn(is)}${issueActorLink(is)}${relBtn}${esc(issueSample(is))}</td>
       <td class="is-inl">${noteCell}</td>
       <td class="is-inl">${statusCell}</td></tr>`;
     return { html, searchText };

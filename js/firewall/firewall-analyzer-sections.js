@@ -280,14 +280,36 @@ function wwanObjHtml(obj, names){
   if(!names||!names.size) return esc(obj);
   return String(obj).split(/(\s*(?:→|↔|\/)\s*|\s+)/).map(t=>names.has(t)?`<span class="wwan-jump" role="button" tabindex="0" data-wwan-jump="${esc(t)}">${esc(t)}</span>`:esc(t)).join('');
 }
-function buildWwanDiagHtml(dx, names){
+// log 行動網路事件（XN243）：設備名稱與目前設定相同才列出對照與時間軸；不同時只顯示提示。清除按鈕以 data-wwan-ev-clear 事件代理
+function buildWwanEventsHtml(ev, ww, hostname){
+  if(!ev) return '';
+  const clr=`<button type="button" class="btn btn-ghost btn-sm" data-wwan-ev-clear>${esc(tr('wwan.ev_clear'))}</button>`;
+  let h=`<div data-wwan-ev style="margin:4px 0 18px;padding:10px 12px;border:1px solid var(--border);border-radius:6px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px">📜 ${esc(tr('wwan.ev_title').replace('{host}',ev.host).replace('{n}',ev.items.length))} ${clr}</div>`;
+  if(String(ev.host).toLowerCase()!==String(hostname||'').toLowerCase())
+    return h+`<div style="font-size:12px;color:var(--yellow)">${esc(tr('wwan.ev_host_diff').replace('{host}',ev.host).replace('{cfg}',hostname||'-'))}</div></div>`;
+  const chk=wwanEventCheck(ev.items, ww);
+  h+=chk.length?chk.map(c=>`<div style="font-size:12px;margin:3px 0">${c.id==='flip'?pill(tr('wwan.sev_medium'),'p-warn'):pill(tr('wwan.ev_mismatch'),'p-deny')} ${esc(tr('wwan.evc_'+c.id).replace('{n}',c.n))}</div>`).join('')
+    :`<div style="font-size:12px;color:var(--green)">✓ ${esc(tr('wwan.ev_ok'))}</div>`;
+  const tl=wwanEventTimeline(ev.items);
+  h+=`<div style="overflow-x:auto;margin-top:8px"><table data-wwan-ev-tl><thead><tr><th>${tr('wwan.ev_col_hour')}</th><th>${tr('wwan.ev_col_total')}</th><th>${tr('wwan.ev_col_kinds')}</th></tr></thead><tbody>`;
+  tl.forEach(r=>{ h+=`<tr><td class="mono">${esc(r.hour==='-'?tr('wwan.ev_no_time'):r.hour)}</td><td style="text-align:center">${r.total}</td><td style="font-size:11px">${Object.keys(r.counts).map(k=>esc(tr('wwan.evk_'+k))+' ×'+r.counts[k]).join(htmlLangFor(_lang)==='en'?', ':'、')}</td></tr>`; });
+  return h+'</tbody></table></div></div>';
+}
+window.buildWwanEventsHtml=buildWwanEventsHtml;
+// 修正指令草稿（XN242）：有片段的列在建議下方加可展開的 <pre> 與複製按鈕（app.js 以事件代理處理 data-wwan-copy）
+function wwanSnippetHtml(x, ww){
+  const sn=typeof wwanFixSnippet==='function'?wwanFixSnippet(x, ww):'';
+  if(!sn) return '';
+  return `<details class="wwan-fix"><summary>${esc(tr('wwan.fix_snippet'))}</summary><pre>${esc('# '+tr('wwan.fix_draft_note')+'\n'+sn)}</pre><button type="button" class="btn btn-ghost btn-sm" data-wwan-copy>${esc(tr('wwan.fix_copy'))}</button></details>`;
+}
+function buildWwanDiagHtml(dx, names, ww){
   const head=`<div style="margin-top:4px;font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px">🩺 ${tr('wwan.dx_title')}</div>`;
   if(!dx.length) return head+`<div style="font-size:12px;color:var(--green);margin-bottom:12px">✓ ${tr('wwan.dx_none')}</div>`;
   const sevPill=s=>s==='high'?pill(tr('wwan.sev_high'),'p-deny'):s==='medium'?pill(tr('wwan.sev_medium'),'p-warn'):pill(tr('wwan.sev_low'),'p-dim');
   let h=head+`<div style="overflow-x:auto"><table data-wwan-dx><thead><tr><th>${tr('wwan.dx_col_sev')}</th><th>${tr('wwan.dx_col_item')}</th><th>${tr('wwan.dx_col_obj')}</th><th>${tr('wwan.dx_col_fix')}</th></tr></thead><tbody>`;
   dx.forEach(x=>{
     const k=wwanDxKey(x.id);
-    h+=`<tr><td>${sevPill(x.sev)}</td><td>${esc(tr('wwan.dx_'+k))}</td><td class="mono" style="font-size:11px">${wwanObjHtml(x.obj, names)}</td><td style="font-size:11px;color:var(--text-dim)">${esc(tr('wwan.fix_'+k))}</td></tr>`;
+    h+=`<tr><td>${sevPill(x.sev)}</td><td>${esc(tr('wwan.dx_'+k))}</td><td class="mono" style="font-size:11px">${wwanObjHtml(x.obj, names)}</td><td style="font-size:11px;color:var(--text-dim)">${esc(tr('wwan.fix_'+k))}${wwanSnippetHtml(x, ww)}</td></tr>`;
   });
   return h+'</tbody></table></div>';
 }
@@ -321,7 +343,7 @@ function buildWwanSectionHtml(ww, filterByVdom){
     // 依嚴重度拆分（UX60）：稽核頁只計高／中，拆開後兩邊數字對得起來
     ...(dx.length?[['high','var(--red)'],['medium','var(--yellow)'],['low','var(--text-dim)']].map(([k,c])=>({l:tr('wwan.dx_title')+_fwParen(tr('wwan.sev_'+k)),v:dx.filter(x=>x.sev===k).length,c})).filter(x=>x.v>0):[{l:tr('wwan.dx_title'),v:0,c:'var(--green)'}]),
   ]);
-  let html=buildWwanDiagHtml(dx, wwanJumpNames(ww))+buildWwanCellularHtml(ww.cellular);
+  let html=buildWwanDiagHtml(dx, wwanJumpNames(ww), ww)+buildWwanCellularHtml(ww.cellular);
   const render5GModemBlock=(m,label)=>{
     if(!m)return'';
     let r=`<div style="margin-top:20px;font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px">📶 ${label}</div>`;

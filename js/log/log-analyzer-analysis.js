@@ -1015,6 +1015,43 @@ function sendSwPortBatch(issues) {
   const w = window.open('switch-config-parser.html?view=inventory', '_blank');
   if (!w) { try { localStorage.removeItem('_netAnalyzer_swPortEvents'); } catch (e) {} alert(tr('err.popup_blocked')); }
 }
+// log → 防火牆 WWAN 頁（XN243）：同一台設備的全部行動網路事件（FortiGate WWAN logid）送到防火牆分析，
+// 一次性交接 key `_netAnalyzer_fwWwanEvents` {ts, host, items:[{t, kind, modem?, state?}]}，最多 500 筆（取最新的）；
+// 設備名稱只允許主機名稱字元，modem／state 只留短英數，其餘欄位（訊息原文、位址）不送
+const FW_WWAN_BATCH_MAX = 500;
+const FW_WWAN_HOST_RE = /^[A-Za-z0-9._-]{1,64}$/, FW_WWAN_TOKEN_RE = /^[A-Za-z0-9 _.-]{1,32}$/;
+function buildFwWwanBatch(events, host) {
+  if (!FW_WWAN_HOST_RE.test(host || '')) return { host: '', items: [], total: 0 };
+  const items = [];
+  (events || []).forEach(e => {
+    if ((e.host || '') !== host) return;
+    const n = e._netOps !== undefined ? e._netOps : (e._netOps = netOpsInfo(e));
+    if (!n || n.kind !== 'wwanEvent') return;
+    const o = { t: e.timestamp ? e.timestamp.toISOString() : null, kind: n.wwan };
+    if (FW_WWAN_TOKEN_RE.test(n.modem || '')) o.modem = n.modem;
+    if (FW_WWAN_TOKEN_RE.test(n.state || '')) o.state = n.state;
+    items.push(o);
+  });
+  return { host, items: items.slice(-FW_WWAN_BATCH_MAX), total: items.length };
+}
+function sendFwWwanEvents(host) {
+  const b = buildFwWwanBatch(EVENTS, host);
+  if (!b.items.length) return;
+  try { localStorage.setItem('_netAnalyzer_fwWwanEvents', JSON.stringify({ ts: Date.now(), host: b.host, items: b.items })); } catch (e) { alert(tr('err.storage_full')); return; }
+  const w = window.open('firewall-analyzer-fixed.html', '_blank');
+  if (!w) { try { localStorage.removeItem('_netAnalyzer_fwWwanEvents'); } catch (e) {} alert(tr('err.popup_blocked')); }
+}
+// 行動網路問題列（wwanSimFlip／wwanUnstable）的 📶 按鈕，以 data-fw-wwan 帶設備名稱、事件代理處理
+function fwWwanBtn(is) {
+  if (!is || (is.category !== 'wwanSimFlip' && is.category !== 'wwanUnstable')) return '';
+  const host = (is.relatedHosts || [])[0] || '';
+  if (!FW_WWAN_HOST_RE.test(host)) return '';
+  return `<button class="fwq-btn swq-btn" data-fw-wwan="${esc(host)}" title="${esc(tr('fwww.btn_tip'))}" aria-label="${esc(tr('fwww.btn_tip'))}">📶</button> `;
+}
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', e => {
+  const b = e.target && e.target.closest && e.target.closest('[data-fw-wwan]');
+  if (b) sendFwWwanEvents(b.getAttribute('data-fw-wwan'));
+});
 function swPortBtn(is) {
   const q = buildSwPortPayload(is);
   if (!q) return '';

@@ -940,9 +940,11 @@ function buildSwitchUrgentHtml(health){
   if(!urgent.length)return'';
   return`<div class="card" style="border-left:4px solid #dc2626"><h2>${esc(tr('rpt.urgent_title'))}</h2><ol style="padding-left:20px">${urgent.map(i=>`<li style="margin:4px 0">${esc(i.label)} (${esc(String(i.count))})</li>`).join('')}</ol></div>`;
 }
-function exportHTMLReport(mode){
+function exportHTMLReport(mode,opts){
   if(!parsed)return;
   const p=parsed;
+  // 純設定報表（XN245）：opts.configOnly 時不放主管摘要與優先處理項，只留設定表
+  const co=!!(opts&&opts.configOnly);
   const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   // Render VLAN ip-subnet-vlan properly (ipSubnets is array of objects {cidr,network,mask})
   function fmtIpSubnets(arr){
@@ -981,10 +983,10 @@ function exportHTMLReport(mode){
 <style>${REPORT_CSS}</style>
 </head>
 <body><div class="wrap">
-<h1>🔀 ${tr('rpt.h1')}</h1>
+<h1>🔀 ${tr(co?'rpt.h1_config':'rpt.h1')}</h1>
 <div class="rpt-subtitle">${esc(tr('rpt.generated_by'))} · ${rptVendorLabel} · ${new Date().toLocaleString(tkLocale(_lang))}</div>
 
-<div class="card"><h2>${esc(tr('exec.title'))}</h2>${buildSwitchExecSummary(p.sys.hostname,computeSwitchHealth(p,_swHealthOpts(p))).map(x=>`<p style="margin:4px 0">${esc(x)}</p>`).join('')}</div>${buildSwitchUrgentHtml(computeSwitchHealth(p,_swHealthOpts(p)))}
+${co?`<p style="font-size:12px;color:#64748b;margin:-6px 0 14px">${esc(tr('rpt.config_only_note'))}</p>`:`<div class="card"><h2>${esc(tr('exec.title'))}</h2>${buildSwitchExecSummary(p.sys.hostname,computeSwitchHealth(p,_swHealthOpts(p))).map(x=>`<p style="margin:4px 0">${esc(x)}</p>`).join('')}</div>${buildSwitchUrgentHtml(computeSwitchHealth(p,_swHealthOpts(p)))}`}
 
 <div class="card">
   <h2>${tr('rpt.device_overview')}</h2>
@@ -1274,7 +1276,7 @@ ${(p.lldp&&p.lldp.length)?`<div class="card" id="sec-lldp">
     printWin.document.open();printWin.document.write(reportHtml);printWin.document.close();
     printWin.onload=()=>{printWin.focus();printWin.print();};
   } else {
-    dlHtml(reportHtml,`${hn()}_report.html`);
+    dlHtml(reportHtml,`${hn()}_${co?'config':'report'}.html`);
   }
 }
 

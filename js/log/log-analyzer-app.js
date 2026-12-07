@@ -139,6 +139,9 @@ async function doAnalyze() {
         crit: ISSUES.filter(is => is.severityNorm === 'Critical' || is.severityNorm === 'High').length,
         warn: ISSUES.filter(is => is.severityNorm === 'Medium').length,
         open: ISSUES.filter(is => issueStatusOf(_baselineDiffKey(is)) === 'open').length, top: _top };
+      // 行動網路頻繁換 SIM 的設備（XN244）：入口頁與防火牆摘要同名時提示關聯；只存主機名稱，最多 5 個
+      const _wwH = [...new Set(ISSUES.filter(is => is.category === 'wwanSimFlip' || is.category === 'wwanUnstable').map(is => (is.relatedHosts || [])[0]).filter(h => /^[A-Za-z0-9._-]{1,64}$/.test(h || '')))].slice(0, 5);
+      if (_wwH.length) _entry.wwanHosts = _wwH;
       // 問題數趨勢（第二十五輪 LH）：覆蓋前把同一來源上一筆的問題數放進 history，最多 5 筆
       const _prev = _sum.find(x => x && x.tool === 'log_analyzer' && x.name === _name);
       // 兩分鐘內重新分析（例如載入前期 log 後自動重跑）視為同一次，不另記一筆歷史

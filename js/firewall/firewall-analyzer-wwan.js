@@ -198,7 +198,145 @@
     return res;
   }
 
+  // 修正指令草稿（XN242）：依診斷 id 回傳 FortiOS CLI 片段（語法依 FortiOS CLI reference：extension-controller dataplan／
+  // extender-profile config cellular 的 set dataplan、system link-monitor、system lte-modem 的 data-plan／sim-switch）。
+  // 名稱取自解析結果，需要使用者填的值以 <…> 標示；沒有適用片段（wp-multi 等）回傳空字串
+  const q = v => '"' + String(v).replace(/["\\]/g, '') + '"';
+  const block = (head, lines) => [head, ...lines.map(l => '    ' + l), 'end'].join('\n');
+  const dpEdit = (name, sets) => block('config extension-controller dataplan', ['edit ' + q(name), ...sets.map(x => '    ' + x), 'next']);
+  function wwanFixSnippet(dx, ww) {
+    if (!dx || !ww) return '';
+    const dps = new Map((ww.dataplans || []).map(d => [d.name, d]));
+    const profs = new Map((ww.extProfiles || []).map(p => [p.name, p]));
+    const dp = dps.get(dx.obj);
+    switch (dx.id) {
+      case 'dp-missing-key': {
+        if (!dp) return '';
+        const k = { slot: 'set slot <sim1|sim2>', carrier: 'set carrier <carrier>', iccid: 'set iccid <ICCID>' }[dp.type];
+        return k ? dpEdit(dp.name, [k]) : '';
+      }
+      case 'dp-no-apn': return dp ? dpEdit(dp.name, ['set apn <apn>']) : '';
+      case 'dp-auth-mismatch':
+        if (!dp) return '';
+        return dpEdit(dp.name, dp.authType === 'none' ? ['set auth-type <pap|chap>'] : ['set username <username>', 'set password <password>']);
+      case 'dp-overlap': {
+        const b = dx.obj.split(' ↔ ')[1];
+        return b && dps.has(b) ? dpEdit(b, ['set type iccid', 'set iccid <ICCID>']) : '';
+      }
+      case 'prof-missing-dp': {
+        const n = dx.obj.split(' → ')[1];
+        return n ? dpEdit(n, ['set type generic', 'set apn <apn>']) : '';
+      }
+      case 'sim-no-dp': {
+        const [pn, mk, sim] = dx.obj.split(' / ');
+        const prof = profs.get(pn);
+        if (!prof || !mk || !sim) return '';
+        const nn = `${pn}-${mk}-${sim}`;
+        return dpEdit(nn, ['set type slot', 'set slot ' + sim, 'set modem-id ' + mk, 'set apn <apn>']) + '\n' +
+          block('config extension-controller extender-profile', ['edit ' + q(pn), '    config cellular', '        set dataplan ' + [...(prof.dataplans || []), nn].map(q).join(' '), '    end', 'next']);
+      }
+      case 'lte-no-apn': return block('config system lte-modem', ['set apn <apn>']);
+      case 'ss-no-lm': {
+        const lm = ww.lteModem || {};
+        const name = dx.obj === 'sim-switch' ? 'lte-probe' : dx.obj;
+        return block('config system link-monitor', ['edit ' + q(name), '    set srcintf ' + (has(lm.iface) ? q(lm.iface) : '<interface>'), '    set server <server-ip>', 'next']) + '\n' +
+          block('config system lte-modem', ['config sim-switch', '    set by-link-monitor enable', '    set link-monitor ' + q(name), 'end']);
+      }
+      case 'ss-no-dp': return block('config system lte-modem', ['config data-plan', '    edit <name>', '        set target-sim-slot <SIM-slot-1|SIM-slot-2>', '        set data-limit <MB>', '    next', 'end']);
+      case 'pin-in-init':
+        return /^system modem/.test(dx.obj) ? block('config system modem', ['unset pin-init']) : block('config system lte-modem', ['unset extra-init', 'set sim1-pin <PIN>']);
+      default: return '';
+    }
+  }
+
+  // log 行動網路事件（XN243）：log 分析以一次性交接送來 {ts, host, items:[{t, kind, modem?, state?}]}，這裡逐欄驗證，
+  // 不合格的筆略過，全部不合格回傳 null；只存記憶體
+  const EV_KINDS = new Set(['simSwitchConn', 'simSwitchLm', 'simSwitchPlan', 'simFlip', 'simState', 'bearer', 'opMode', 'sim5g', 'usbAdd', 'usbRemove']);
+  const EV_HOST_RE = /^[A-Za-z0-9._-]{1,64}$/, EV_TOKEN_RE = /^[A-Za-z0-9 _.-]{1,32}$/, EV_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+  function wwanEventsSanitize(obj) {
+    if (!obj || typeof obj !== 'object' || !EV_HOST_RE.test(obj.host || '') || !Array.isArray(obj.items)) return null;
+    const items = obj.items.slice(0, 500).filter(x => x && EV_KINDS.has(x.kind) && (x.t === null || EV_TIME_RE.test(x.t || ''))).map(x => {
+      const o = { t: x.t, kind: x.kind };
+      if (EV_TOKEN_RE.test(x.modem || '')) o.modem = x.modem;
+      if (EV_TOKEN_RE.test(x.state || '')) o.state = x.state;
+      return o;
+    });
+    return items.length ? { host: obj.host, items } : null;
+  }
+  // 依小時彙總各類事件次數（時間取 log 工具 toISOString() 的前 13 碼，與 log 頁顯示的時間一致），沒有時間的歸在 '-'；回傳 [{hour, counts:{kind:n}, total}]，舊到新
+  function wwanEventTimeline(items) {
+    const m = new Map();
+    (items || []).forEach(x => {
+      const h = x.t ? x.t.slice(0, 13).replace('T', ' ') : '-';
+      if (!m.has(h)) m.set(h, { hour: h, counts: Object.create(null), total: 0 });
+      const r = m.get(h); r.counts[x.kind] = (r.counts[x.kind] || 0) + 1; r.total++;
+    });
+    return [...m.values()].sort((a, b) => (a.hour === '-') - (b.hour === '-') || a.hour.localeCompare(b.hour));
+  }
+  // 事件與設定對照：回傳 [{id, n}]，id 對應 i18n wwan.evc_<id>
+  //   lm    有 link-monitor 觸發的換 SIM，設定卻沒有啟用 by-link-monitor 或指定的 link-monitor 不存在
+  //   plan  有數據量觸發的換 SIM，設定卻沒有 data-plan 條件（lte-modem by-data-plan＋data-plan，或 extender auto-switch dataplan）
+  //   conn  有斷線觸發的換 SIM，設定卻沒有 by-connection-state（或 extender auto-switch disconnect）
+  //   flip  有 SIM 來回切換，提示檢查 switch-back 與 link-monitor 門檻
+  //   nocfg 設定檔沒有任何行動網路設定
+  function wwanEventCheck(items, ww) {
+    const cnt = k => (items || []).filter(x => x.kind === k).length;
+    const out = [];
+    const lm = (ww && ww.lteModem) || null, ss = (lm && lm.simSwitch) || {};
+    const autos = ((ww && ww.extProfiles) || []).flatMap(p => [p.modem1, p.modem2]).filter(Boolean).map(m => m.autoSwitch || {});
+    const lmNames = ((ww && ww.linkMonitors) || []).map(x => x.name);
+    if (!wwanHasData(ww)) { out.push({ id: 'nocfg', n: (items || []).length }); return out; }
+    const nLm = cnt('simSwitchLm'), nPlan = cnt('simSwitchPlan'), nConn = cnt('simSwitchConn'), nFlip = cnt('simFlip');
+    if (nLm && !(ss.byLinkMonitor === 'enable' && lmNames.includes(ss.linkMonitor))) out.push({ id: 'lm', n: nLm });
+    if (nPlan && !((ss.byDataPlan === 'enable' && ((lm && lm.dataPlans) || []).length) || autos.some(a => a.dataplan === 'enable'))) out.push({ id: 'plan', n: nPlan });
+    if (nConn && !(ss.byConnection === 'enable' || autos.some(a => a.disconnect === 'enable'))) out.push({ id: 'conn', n: nConn });
+    if (nFlip) out.push({ id: 'flip', n: nFlip });
+    return out;
+  }
+
+  // 新舊設定比對（XN241）：把各種行動網路設定攤平成 {name:'種類 名稱', _key, 欄位…}，巢狀物件以「.」接成欄位名稱，
+  // 陣列接成一行文字；欄位前綴 _ 與 _vdom 不比。PIN 在解析時已只記 set／notset，system modem 的 pin-init 只記有無 +CPIN
+  const DIFF_KINDS = [['dataplans', 'dataplan'], ['profiles', 'wwan-profile'], ['extProfiles', 'extender-profile'], ['extenders', 'extender'],
+    ['linkMonitors', 'link-monitor'], ['cellular', 'cellular'], ['lteInterfaces', 'lte'], ['apnProfiles', 'apn-profile']];
+  function flatFields(o, pre, out) {
+    Object.keys(o || {}).forEach(k => {
+      const v = o[k];
+      if (k === 'name' || k[0] === '_' || v == null) return;
+      if (Array.isArray(v)) out[pre + k] = v.map(x => x && typeof x === 'object' ? Object.values(x).join(':') : String(x)).join(', ');
+      else if (typeof v === 'object') flatFields(v, pre + k + '.', out);
+      else out[pre + k] = String(v);
+    });
+    return out;
+  }
+  function wwanDiffItems(parsed) {
+    const ww = parsed && parsed.wwan;
+    if (!ww) return [];
+    const out = [];
+    const push = (kind, name, obj) => out.push(Object.assign(flatFields(obj, '', {}), { name: kind + ' ' + name, _key: kind + '/' + name }));
+    DIFF_KINDS.forEach(([k, kind]) => (ww[k] || []).forEach(o => push(kind, o.name || o.id || o.iface || '-', o)));
+    if (ww.lteModem) push('system', 'lte-modem', ww.lteModem);
+    if (ww.systemModem) push('system', 'modem', Object.assign({}, ww.systemModem, { pinInit: /\+CPIN/i.test(ww.systemModem.pinInit || '') ? '+CPIN' : (has(ww.systemModem.pinInit) ? 'set' : '-') }));
+    if (ww.modem5G) ['modem1', 'modem2'].forEach(m => { if (ww.modem5G[m]) push('5g-modem', m, ww.modem5G[m]); });
+    return out;
+  }
+  // 回傳 {added, removed, changed:[{key, old, new, diffFields}], dxNew:[{id, sev, obj}]}；dxNew 是新版才有的診斷
+  function wwanDiff(oldParsed, newParsed) {
+    const a = wwanDiffItems(oldParsed), b = wwanDiffItems(newParsed);
+    const fields = [...new Set([...a, ...b].flatMap(o => Object.keys(o)))].filter(f => f !== 'name' && f[0] !== '_');
+    const res = tkDiffByKey(a, b, o => o._key, fields);
+    const dk = d => d.id + '|' + d.obj;
+    const oldDx = new Set(wwanDiagnose(oldParsed && oldParsed.wwan).map(dk));
+    res.dxNew = wwanDiagnose(newParsed && newParsed.wwan).filter(d => !oldDx.has(dk(d)));
+    return res;
+  }
+
   window.wwanCellIfaces = wwanCellIfaces;
+  window.wwanDiffItems = wwanDiffItems;
+  window.wwanDiff = wwanDiff;
+  window.wwanFixSnippet = wwanFixSnippet;
+  window.wwanEventsSanitize = wwanEventsSanitize;
+  window.wwanEventTimeline = wwanEventTimeline;
+  window.wwanEventCheck = wwanEventCheck;
   window.wwanAudit = wwanAudit;
   window.wwanHasData = wwanHasData;
   window.wwanMerge = wwanMerge;

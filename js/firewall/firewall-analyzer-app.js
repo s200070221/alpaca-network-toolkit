@@ -820,6 +820,9 @@ const App = (() => {
       // 韌體落在已遭利用漏洞範圍（XN63）：入口頁綜合健檢標示，只存數量與 CVE 編號
       const kev=act.find(i=>i.key==='firmware_kev');
       if(kev){entry.kev=kev.count;entry.cves=(kev.cves||[]).slice(0,5);}
+      // 行動網路診斷（XN244）：只存高／中／低數量，不存名稱與設定內容
+      if(p&&p.wwan&&typeof wwanDiagnose==='function'){const dx=wwanDiagnose(p.wwan);
+        if(dx.length)entry.wwan={high:dx.filter(x=>x.sev==='high').length,medium:dx.filter(x=>x.sev==='medium').length,low:dx.filter(x=>x.sev==='low').length};}
       // 支援期限（XN188）：依使用者自備清單 fw_eol_list，只存已終止／即將終止的狀態與日期
       if(typeof invEolSummary==='function'){let t='';try{t=localStorage.getItem('fw_eol_list')||'';}catch(e){}
         const eol=invEolSummary(fwEolRow(p),t,new Date());if(eol)entry.eol=eol;}
@@ -992,7 +995,7 @@ function onParsed(){
     if(wwanNav){
       const ww=d.wwan;
       // 有任何行動網路相關設定或介面即顯示
-      const hasWwan=wwanHasData(ww)||
+      const hasWwan=wwanHasData(ww)||!!_fwWwanEvents||
         (d.interfaces||[]).some(i=>i.type==='wwan'||i.type==='lte'||i.type==='cellular'||/^(wwan|modem\d?)$/i.test(i.name));
       wwanNav.style.display=hasWwan?'':'none';
       // 與 case 'wwan' 的計數公式（1339行附近）保持一致，先前漏了 has5G 分支，僅有 5G Modem
@@ -1045,6 +1048,7 @@ function onParsed(){
     // 分析完先看摘要（XN51）；只上傳無線控制器時沒有防火牆規則，直接開 WiFi 分析頁
     showSection(_onlyWlcUpload()&&WIFI_DATA?'wifi':'summary');
     _applyPendingFwQuery();
+    if(_fwWwanEvents&&!_fwPendingQuery)showSection('wwan');
     renderNextBar();
   }
 
@@ -1170,6 +1174,14 @@ function onParsed(){
   }
   window._wwanJump=_wwanJump;
   $('tbl-wrap').addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-wwan-jump]');if(t)_wwanJump(t.dataset.wwanJump);});
+  // 修正指令草稿複製（XN242）：複製同一個 details 內 <pre> 的文字；不支援 Clipboard API 時以暫存 textarea 複製
+  $('tbl-wrap').addEventListener('click',e=>{
+    const b=e.target.closest&&e.target.closest('[data-wwan-copy]'); if(!b)return;
+    const pre=b.parentNode.querySelector('pre'); if(!pre)return;
+    const txt=pre.textContent, done=()=>{b.textContent=tr('wwan.fix_copied');setTimeout(()=>{b.textContent=tr('wwan.fix_copy');},1500);};
+    const fallback=()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();done();};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,fallback);else fallback();
+  });
   $('tbl-wrap').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const t=e.target.closest&&e.target.closest('[data-wwan-jump]');if(t){e.preventDefault();_wwanJump(t.dataset.wwanJump);}});
   window._triggerLangRefresh=function(){
     if(CURRENT_SECTION && PARSED) showSection(CURRENT_SECTION);
@@ -1459,13 +1471,15 @@ function onParsed(){
       case 'wwan': {
         $('sum-wrap').innerHTML=''; $('tbl-wrap').innerHTML=''; $('filter-action').style.display='none';
         const ww=d.wwan;
+        // log 交接來的行動網路事件（XN243）放在最上方；設定沒有行動網路時只顯示事件區塊
+        const _evH=_fwWwanEvents?buildWwanEventsHtml(_fwWwanEvents, ww, (d.deviceInfo||{}).hostname):'';
         if(!wwanHasData(ww)){
-          $('tbl-wrap').innerHTML=`<div class="nodata">${tr('wwan.no_wwan')}</div>`; return;
+          $('tbl-wrap').innerHTML=_evH+`<div class="nodata">${tr('wwan.no_wwan')}</div>`; return;
         }
         $('tbl-section-label').textContent=tr('wwan.section_label');
         const _wwanR=buildWwanSectionHtml(ww, filterByVdom);
         $('sum-wrap').innerHTML=_wwanR.sumHtml;
-        $('tbl-wrap').innerHTML=_wwanR.html;
+        $('tbl-wrap').innerHTML=_evH+_wwanR.html;
         // 頁尾（UX60）：原本以 dataplan 等數量配「Modem/Profile」單位，改為只在 modem／profile 時用該單位，有診斷時附診斷數
         const _ww=[_wwanR.cnt&&(ww.profiles?.length||ww.lteInterfaces?.length||ww.modem5G)?`${_wwanR.cnt} ${tr('unit.modem_profile')}`:ww.cellular?.length?`${ww.cellular.length} ${tr('unit.wwan_iface')}`:'',
           _wwanR.dxCount?tr('wwan.dx_title')+_fwParen(_wwanR.dxCount):''].filter(Boolean).join(' · ');
@@ -2673,14 +2687,17 @@ function onParsed(){
     const d=PARSED;
     const hn=d.deviceInfo.hostname;
     const ds=dateStr();
+    // 純設定報表（XN245）：與完整報表同一個 exportHTML()，只是不含健檢內容
+    const cfgOnly=(type==='html-config'||type==='print-config');
+    if(cfgOnly) type=type==='html-config'?'html-report':'print-pdf';
     if(type==='html-report'){
       // 2026-08-24：exportHTML() 已改為 chunked async（大量規則時避免同步拼接凍結畫面），
       // 呼叫端改 await；用滑鼠游標變化給使用者簡單的視覺回饋（沙漏/wait），比修改匯出卡片
       // 內部 DOM 結構安全，不依賴卡片的巢狀標籤結構
       document.body.style.cursor='wait';
       try{
-        const html=await Reporter.exportHTML(d, WIFI_DATA, _fwHealthOpts());
-        Reporter.download(html,`fw_report_${hn}_${ds}.html`,'text/html');
+        const html=await Reporter.exportHTML(d, WIFI_DATA, Object.assign(_fwHealthOpts(), {configOnly:cfgOnly}));
+        Reporter.download(html,`fw_${cfgOnly?'config':'report'}_${hn}_${ds}.html`,'text/html');
       } finally {
         document.body.style.cursor='';
       }
@@ -2690,7 +2707,7 @@ function onParsed(){
       // 使用者可在瀏覽器列印對話框選「另存為 PDF」；零外部依賴、離線可用
       const printWin=window.open('','_blank');
       if(!printWin){alert(tr('err.popup_blocked'));return;}
-      const html=await Reporter.exportHTML(d, WIFI_DATA, _fwHealthOpts());
+      const html=await Reporter.exportHTML(d, WIFI_DATA, Object.assign(_fwHealthOpts(), {configOnly:cfgOnly}));
       printWin.document.open();printWin.document.write(html);printWin.document.close();
       printWin.onload=()=>{printWin.focus();printWin.print();};
     }
@@ -3997,6 +4014,21 @@ function onParsed(){
     renderFwqBar();
     if (PARSED && PARSED.policies) _applyPendingFwQuery();
   };
+  // log → 防火牆 WWAN 頁（XN243）：eggs.js 取出 `_netAnalyzer_fwWwanEvents` 後呼叫，驗證後只存記憶體；設定載入後切到 WWAN 頁
+  let _fwWwanEvents = null;
+  window._fwSetWwanEvents = function(obj) {
+    const v = wwanEventsSanitize(obj); if (!v) return;
+    _fwWwanEvents = v;
+    if (PARSED) { const n = $('nav-wwan'); if (n) n.style.display = ''; showSection('wwan'); }
+  };
+  $('tbl-wrap').addEventListener('click', e => {
+    if (!(e.target.closest && e.target.closest('[data-wwan-ev-clear]'))) return;
+    _fwWwanEvents = null;
+    if (!PARSED) return;
+    const has = wwanHasData(PARSED.wwan), n = $('nav-wwan');
+    if (n && !has) n.style.display = 'none';
+    showSection(has ? 'wwan' : 'summary');
+  });
   window._fwClearPendingQuery = function() { _fwPendingQuery = null; renderFwqBar(); };
   function _applyPendingFwQuery() {
     if (!_fwPendingQuery) return;
