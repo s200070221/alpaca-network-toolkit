@@ -296,6 +296,7 @@ function buildWwanEventsHtml(ev, ww, hostname){
   return h+'</tbody></table></div></div>';
 }
 window.buildWwanEventsHtml=buildWwanEventsHtml;
+window.buildWwanDiagHtml=buildWwanDiagHtml;
 // 修正指令草稿（XN242）：有片段的列在建議下方加可展開的 <pre> 與複製按鈕（app.js 以事件代理處理 data-wwan-copy）
 function wwanSnippetHtml(x, ww){
   const sn=typeof wwanFixSnippet==='function'?wwanFixSnippet(x, ww):'';
@@ -309,7 +310,10 @@ function buildWwanDiagHtml(dx, names, ww){
   let h=head+`<div style="overflow-x:auto"><table data-wwan-dx><thead><tr><th>${tr('wwan.dx_col_sev')}</th><th>${tr('wwan.dx_col_item')}</th><th>${tr('wwan.dx_col_obj')}</th><th>${tr('wwan.dx_col_fix')}</th></tr></thead><tbody>`;
   dx.forEach(x=>{
     const k=wwanDxKey(x.id);
-    h+=`<tr><td>${sevPill(x.sev)}</td><td>${esc(tr('wwan.dx_'+k))}</td><td class="mono" style="font-size:11px">${wwanObjHtml(x.obj, names)}</td><td style="font-size:11px;color:var(--text-dim)">${esc(tr('wwan.fix_'+k))}${wwanSnippetHtml(x, ww)}</td></tr>`;
+    h+=`<tr><td>${sevPill(x.sev)}</td><td>${esc(tr('wwan.dx_'+k))}</td><td class="mono" style="font-size:11px">${wwanObjHtml(x.obj, names)}</td><td style="font-size:11px;color:var(--text-dim)">${esc(tr('wwan.fix_'+k))}</td></tr>`;
+    // 修正指令草稿放在下一列跨全部欄位，避免撐寬表格（手機寬度，B3）
+    const sn=wwanSnippetHtml(x, ww);
+    if(sn) h+=`<tr class="wwan-fix-row"><td colspan="4">${sn}</td></tr>`;
   });
   return h+'</tbody></table></div>';
 }

@@ -1739,6 +1739,8 @@ function onParsed(){
   function _filterHtmlRows(q){
     let shown=0;
     document.querySelectorAll('#tbl-wrap table tbody tr').forEach(tr=>{
+      // 修正草稿列跟著上一列（診斷列）顯示或隱藏，不單獨比對、不計數
+      if(tr.classList.contains('wwan-fix-row')){ const pv=tr.previousElementSibling; tr.style.display=pv?pv.style.display:''; return; }
       const ok=!q||tr.textContent.toLowerCase().includes(q);
       tr.style.display=ok?'':'none'; if(ok)shown++;
     });

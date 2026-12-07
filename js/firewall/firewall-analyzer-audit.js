@@ -2088,7 +2088,9 @@
       result.added.forEach(item => { h += `<tr><td>${pill(tr('diff.status_added'), 'p-allow')}</td><td class="mono" style="font-size:11px">${esc(item.name)}</td><td>-</td></tr>`; });
       result.removed.forEach(item => { h += `<tr><td>${pill(tr('diff.status_removed'), 'p-deny')}</td><td class="mono" style="font-size:11px">${esc(item.name)}</td><td>-</td></tr>`; });
       result.changed.forEach(c => {
-        const lines = c.diffFields.map(f => `<div><b>${esc(f)}</b>：${esc(c.old[f] == null ? '-' : c.old[f])} → ${esc(c.new[f] == null ? '-' : c.new[f])}</div>`).join('');
+        // 中文介面用全形冒號，其餘用半形（B1）
+        const colon = /^zh/.test(htmlLangFor(_lang)) ? '：' : ': ';
+        const lines = c.diffFields.map(f => `<div><b>${esc(f)}</b>${colon}${esc(c.old[f] == null ? '-' : c.old[f])} → ${esc(c.new[f] == null ? '-' : c.new[f])}</div>`).join('');
         h += `<tr><td>${pill(tr('diff.status_changed'), 'p-warn')}</td><td class="mono" style="font-size:11px">${esc(c.new.name)}</td><td class="mono" style="font-size:11px">${lines}</td></tr>`;
       });
       h += '</tbody></table></div>';

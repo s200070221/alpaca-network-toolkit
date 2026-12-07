@@ -298,13 +298,17 @@
   // 陣列接成一行文字；欄位前綴 _ 與 _vdom 不比。PIN 在解析時已只記 set／notset，system modem 的 pin-init 只記有無 +CPIN
   const DIFF_KINDS = [['dataplans', 'dataplan'], ['profiles', 'wwan-profile'], ['extProfiles', 'extender-profile'], ['extenders', 'extender'],
     ['linkMonitors', 'link-monitor'], ['cellular', 'cellular'], ['lteInterfaces', 'lte'], ['apnProfiles', 'apn-profile']];
+  // 欄位名稱轉成 CLI 關鍵字寫法（simSwitch.byDataPlan → sim-switch.by-data-plan，B4）；
+  // 未設定（null／空字串／'-'／空陣列）一律不放，比對時與舊版缺欄位視為相同（B2）
+  const cliKey = k => k.replace(/[A-Z]/g, m => '-' + m.toLowerCase());
   function flatFields(o, pre, out) {
     Object.keys(o || {}).forEach(k => {
       const v = o[k];
-      if (k === 'name' || k[0] === '_' || v == null) return;
-      if (Array.isArray(v)) out[pre + k] = v.map(x => x && typeof x === 'object' ? Object.values(x).join(':') : String(x)).join(', ');
-      else if (typeof v === 'object') flatFields(v, pre + k + '.', out);
-      else out[pre + k] = String(v);
+      if (k === 'name' || k[0] === '_' || v == null || v === '' || v === '-' || (Array.isArray(v) && !v.length)) return;
+      const key = pre + cliKey(k);
+      if (Array.isArray(v)) out[key] = v.map(x => x && typeof x === 'object' ? Object.values(x).join(':') : String(x)).join(', ');
+      else if (typeof v === 'object') flatFields(v, key + '.', out);
+      else out[key] = String(v);
     });
     return out;
   }

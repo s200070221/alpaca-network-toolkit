@@ -187,7 +187,7 @@ input[type=file]{display:none}
 /* 多表格分頁（行動網路、SD-WAN、DNS 等）的子表格（UX60）：原本沒有內距與表頭樣式，欄位擠在一起 */
 #tbl-wrap table:not(.data-tbl){border-collapse:collapse;font-size:12px}
 .wwan-jump{color:var(--accent);text-decoration:underline dotted;cursor:pointer}
-.wwan-fix{margin-top:4px}.wwan-fix summary{cursor:pointer;color:var(--accent)}.wwan-fix pre{margin:4px 0;padding:6px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;font-size:11px;color:var(--text);white-space:pre;overflow-x:auto;max-width:520px}
+.wwan-fix{margin-top:4px}.wwan-fix summary{cursor:pointer;color:var(--accent)}.wwan-fix pre{margin:4px 0;padding:6px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;font-size:11px;color:var(--text);white-space:pre;overflow-x:auto;max-width:min(640px,calc(100vw - 120px))}#tbl-wrap tr.wwan-fix-row>td{padding-top:0}
 @keyframes wwanFlash{from{background:rgba(0,200,240,.28)}to{background:transparent}}
 #tbl-wrap tr.wwan-flash>td{animation:wwanFlash 1.6s ease-out}
 #tbl-wrap table:not(.data-tbl)>thead>tr>th{padding:6px 10px;text-align:left;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--text-dim);border-bottom:1px solid var(--border);white-space:nowrap;background:var(--surface2)}
@@ -364,6 +364,7 @@ body[data-theme="light"] .p-orange{background:rgba(251,146,60,.2);color:#9a3412;
   /* Data table: prevent overflow */
   #tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
   table{min-width:520px}
+  table[data-wwan-dx],table[data-wwan-ev-tl]{min-width:0}
   /* Section header: compact */
   .section-header{padding:8px 12px;flex-wrap:wrap;gap:6px}
   .tbl-label-row{flex-wrap:wrap;gap:6px}
