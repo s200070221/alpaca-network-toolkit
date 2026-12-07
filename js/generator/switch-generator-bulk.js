@@ -108,8 +108,9 @@ function renderBulkView(){
   if(p)p.innerHTML=`<div style="color:var(--green);font-weight:600">${esc(_bulkView.title())}</div>`;
   // r.name／狀態內含 CSV 的 devicename／hostname／vendor，一律 esc()（r.color 為固定列舉值）
   // 設計批次（UX58）：有 item 的列可「在表單開啟」切換表單到該台，目前顯示的那台標「表單中」
-  if(l)l.innerHTML=_bulkView.results.map((r,k)=>`<div style="color:${r.color}">${esc(r.name)} · ${esc(typeof r.status==='function'?r.status():r.status)}`
-    +(r.item?(k===_bulkView.cur?` <b data-bulk-cur style="color:var(--text-dim,#64748b)">${esc(tr('bulk.in_form'))}</b> <button type="button" class="btn btn-sm" data-bulk-save="${k}" title="${esc(tr('bulk.save_form_tip'))}" style="font-size:11px;padding:1px 8px">${esc(tr('bulk.save_form'))}</button>`:` <button type="button" class="btn btn-sm" data-bulk-open="${k}" style="font-size:11px;padding:1px 8px">${esc(tr('bulk.open_form'))}</button>`):'')+'</div>').join('');
+  // 每列文字與按鈕分兩段（續223）：窄螢幕時按鈕整段換行，不把狀態文字拆開
+  if(l)l.innerHTML=_bulkView.results.map((r,k)=>`<div style="color:${r.color};display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin:2px 0"><span data-bulk-text>${esc(r.name)} · ${esc(typeof r.status==='function'?r.status():r.status)}</span>`
+    +(r.item?(k===_bulkView.cur?`<span><b data-bulk-cur style="color:var(--text-dim,#64748b)">${esc(tr('bulk.in_form'))}</b> <button type="button" class="btn btn-sm" data-bulk-save="${k}" title="${esc(tr('bulk.save_form_tip'))}" style="font-size:11px;padding:1px 8px">${esc(tr('bulk.save_form'))}</button></span>`:`<span><button type="button" class="btn btn-sm" data-bulk-open="${k}" style="font-size:11px;padding:1px 8px">${esc(tr('bulk.open_form'))}</button></span>`):'')+'</div>').join('');
   if(l&&!l.dataset.bulkOpenBound){
     l.dataset.bulkOpenBound='1';
     l.addEventListener('click',e=>{ const b=e.target.closest('[data-bulk-open]'),w=e.target.closest('[data-bulk-save]'); if(b)bulkOpenInForm(+b.getAttribute('data-bulk-open')); else if(w)bulkSaveFromForm(+w.getAttribute('data-bulk-save')); });
@@ -119,25 +120,44 @@ function renderBulkView(){
 function bulkOpenInForm(k){
   const r=_bulkView&&_bulkView.results[k];
   if(!r||!r.item)return;
-  applyHandoffModel(JSON.parse(JSON.stringify(r.item)));
+  // 寫回過的那台（續223）：載入寫回時的表單內容，不回到原始設計
+  if(r.formModel)bulkApplyFormModel(JSON.parse(JSON.stringify(r.formModel)));
+  else applyHandoffModel(JSON.parse(JSON.stringify(r.item)));
+  if(r.formModel)document.getElementById('output').value=window.bulkConfigs[r.file]||'';   // applyModelToForm 不會重新產生
   const cur=(document.getElementById('output')||{}).value||'';
   renderSessionDiff(null,cur);_lastGeneratedCfg=cur;
   _bulkView.cur=k; renderBulkView();
   const out=document.getElementById('output');
   if(out&&out.scrollIntoView)out.scrollIntoView({block:'center'});
 }
+// collectModel() 的內容套回表單（applyModelToForm 不處理型號選單，另外比照 applyHandoffModel 選取並保留介面表）
+function bulkApplyFormModel(m){
+  applyModelToForm(m);
+  if(typeof updateDeviceModelOptions==='function')updateDeviceModelOptions();
+  const dmSel=document.getElementById('device-model');
+  if(m.deviceModel&&dmSel&&Array.prototype.some.call(dmSel.options,o=>o.value===m.deviceModel)){
+    const keepBox=document.getElementById('device-model-keep');
+    if(keepBox)keepBox.checked=true;
+    dmSel.value=m.deviceModel;
+  }
+}
+// 讀回驗證的對象：有設定檔且不是 SONiC 的 config_db.json（批次產生與寫回共用，續223）
+const rbTargets=list=>list.filter(r=>r.file&&!/\.json$/.test(r.file));
 // 把表單寫回批次（XN233）：表單目前內容重算這台的設定／增量指令／計畫書，覆寫 bulkConfigs 對應檔案並重新讀回驗證。
 // 讀回仍與設計的串接埠比對，修改偏離設計時會列出差異
 function bulkSaveFromForm(k){
   const r=_bulkView&&_bulkView.results[k];
   if(!r||!r.item||k!==_bulkView.cur)return false;
-  bulkBuildOne(r,collectModel(),r.oldModel||null,r.item);
+  const m=collectModel();
+  r.formModel=JSON.parse(JSON.stringify(m));
+  r.rb=null;
+  bulkBuildOne(r,m,r.oldModel||null,r.item);
   r.edited=true;
   // 產生結果框顯示寫回的內容，「本次變更」比對開啟時與寫回後
   const out=document.getElementById('output'),cfg=window.bulkConfigs[r.file]||'';
   if(out){renderSessionDiff(out.value,cfg);out.value=cfg;_lastGeneratedCfg=cfg;}
   renderBulkView();
-  designReadback([r]);
+  designReadback(rbTargets([r]));
   return true;
 }
 // 讀回驗證（XN225）：把產生結果交給交換器分析頁解析（隱藏 iframe，swAnalyzerFrame），與設計的串接埠比對；
@@ -269,7 +289,7 @@ function genBatchFromDesign(items,workOrder,design){
   // 標題的「表單目前顯示」跟著在表單開啟的那台（UX58）
   const host=()=>String((results[_bulkView&&_bulkView.cur>=0?_bulkView.cur:0]||{}).name||items[0].name||'');
   showBulkView(()=>tr(isDelta?'bulk.from_design_delta':'bulk.from_design').replace('{n}',n).replace('{host}',host()),results,0);
-  designReadback(results.filter(r=>r.file&&!/\.json$/.test(r.file)));
+  designReadback(rbTargets(results));
   // UX57：批次逐台套用時 generate() 會依精簡模式收合批量卡片，結果清單看不到——展開並捲到清單；
   // 「本次變更」差異的基準改成目前表單（原本是拿上一台設備的設定互比）
   if(card){card.classList.remove('folded');card.dataset.userOpen='1';card.dataset.userClosed='';if(card.firstElementChild)card.firstElementChild.setAttribute('aria-expanded','true');}
