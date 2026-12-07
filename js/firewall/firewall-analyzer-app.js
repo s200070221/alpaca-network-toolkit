@@ -886,12 +886,8 @@ const App = (() => {
         netflow:[...(a.logservers?.netflow||[]),...(b.logservers?.netflow||[])],
         logForward:[...(a.logservers?.logForward||[]),...(b.logservers?.logForward||[])],
       },
-      wwan:{
-        profiles:[...(a.wwan?.profiles||[]),...(b.wwan?.profiles||[])],
-        lteModem:a.wwan?.lteModem||b.wwan?.lteModem||null,
-        systemModem:a.wwan?.systemModem||b.wwan?.systemModem||null,
-        modem5G:a.wwan?.modem5G||b.wwan?.modem5G||null,
-      },
+      // 改用 wwanMerge()：先前只合併 profiles 等 4 項，MikroTik 的 lteInterfaces／apnProfiles 在這裡遺失（XN236）
+      wwan:wwanMerge(a.wwan,b.wwan),
       webfilterProfiles:[...(a.webfilterProfiles||[]),...(b.webfilterProfiles||[])],
       ipsSensors:[...(a.ipsSensors||[]),...(b.ipsSensors||[])],
     };
@@ -996,27 +992,24 @@ function onParsed(){
     if(wwanNav){
       const ww=d.wwan;
       // 有任何行動網路相關設定或介面即顯示
-      const hasWwan=ww&&(
-        (ww.profiles?.length>0)||
-        ww.lteModem!=null||
-        ww.systemModem!=null||
-        ww.modem5G!=null||
-        (ww.lteInterfaces?.length>0)||
-        (d.interfaces||[]).some(i=>i.type==='wwan'||i.type==='lte'||/^(wwan|modem\d?)$/i.test(i.name))
-      );
+      const hasWwan=wwanHasData(ww)||
+        (d.interfaces||[]).some(i=>i.type==='wwan'||i.type==='lte'||i.type==='cellular'||/^(wwan|modem\d?)$/i.test(i.name));
       wwanNav.style.display=hasWwan?'':'none';
       // 與 case 'wwan' 的計數公式（1339行附近）保持一致，先前漏了 has5G 分支，僅有 5G Modem
       // 設定（無 profiles/lteInterfaces/lteModem）時側邊欄徽章會顯示 "0"（2026-09 全功能審查發現）
       if(hasWwan){
-        const m5g=ww.modem5G; const has5G=m5g&&(m5g.modem1||m5g.modem2);
+        const m5g=ww?.modem5G; const has5G=m5g&&(m5g.modem1||m5g.modem2);
         const el=$('nc-wwan');
-        if(el)el.textContent=(ww.profiles?.length)||(ww.lteInterfaces?.length)||(has5G?(m5g.modem1?1:0)+(m5g.modem2?1:0):(ww.lteModem?'1':'0'));
+        if(el)el.textContent=(ww?.profiles?.length)||(ww?.lteInterfaces?.length)||(ww?.cellular?.length)||(ww?.dataplans?.length)||(has5G?(m5g.modem1?1:0)+(m5g.modem2?1:0):(ww?.lteModem?'1':'0'));
       }
       showEc('ec-wwan-profiles', (ww?.profiles?.length||0)>0);
       showEc('ec-wwan-lte-iface', (ww?.lteInterfaces?.length||0)>0);
       showEc('ec-wwan-apn-profiles', (ww?.apnProfiles?.length||0)>0);
       showEc('ec-wwan-5g-modem', ww?.modem5G!=null);
       showEc('ec-wwan-lte-modem', ww?.lteModem!=null);
+      showEc('ec-wwan-cellular', (ww?.cellular?.length||0)>0);
+      showEc('ec-wwan-dataplans', (ww?.dataplans?.length||0)>0);
+      showEc('ec-wwan-diag', wwanDiagnose(ww).length>0);
     }
     // 無線 AP nav
     const wlanNav=$('nav-wlan');
@@ -1452,7 +1445,7 @@ function onParsed(){
       case 'wwan': {
         $('sum-wrap').innerHTML=''; $('tbl-wrap').innerHTML=''; $('filter-action').style.display='none';
         const ww=d.wwan;
-        if(!ww||(!ww.profiles?.length&&!ww.lteModem&&!ww.systemModem&&!ww.modem5G&&!ww.lteInterfaces?.length)){
+        if(!wwanHasData(ww)){
           $('tbl-wrap').innerHTML=`<div class="nodata">${tr('wwan.no_wwan')}</div>`; return;
         }
         $('tbl-section-label').textContent=tr('wwan.section_label');
@@ -1733,7 +1726,7 @@ function onParsed(){
 
   // ── Pill helpers ──────────────────────────────────────────────
   function pAction(a){const l=(a||'').toLowerCase();if(l==='accept'||l==='allow')return pill('ALLOW','p-allow');if(l==='deny'||l==='drop')return pill('DENY','p-deny');return pill(a||'-','p-gray');}
-  function pType(t){const tl=(t||'').toLowerCase();if(tl==='wwan'||tl==='lte')return pill('📱 WWAN','p-info');if(tl==='vlan')return pill('VLAN','p-warn');if(tl==='tunnel')return pill('TUNNEL','p-purple');if(tl==='loopback')return pill('LOOP','p-gray');if(tl==='aggregate'||tl==='bond'||tl==='lag')return pill('LAG','p-orange');return pill(t||'physical','p-gray');}
+  function pType(t){const tl=(t||'').toLowerCase();if(tl==='wwan'||tl==='lte'||tl==='cellular')return pill('📱 WWAN','p-info');if(tl==='vlan')return pill('VLAN','p-warn');if(tl==='tunnel')return pill('TUNNEL','p-purple');if(tl==='loopback')return pill('LOOP','p-gray');if(tl==='aggregate'||tl==='bond'||tl==='lag')return pill('LAG','p-orange');return pill(t||'physical','p-gray');}
   function pRole(r){const u=(r||'').toUpperCase();if(u==='WAN')return pill('WAN','p-deny');if(u==='LAN')return pill('LAN','p-allow');if(u==='DMZ')return pill('DMZ','p-warn');if(u==='MGMT')return pill('MGMT','p-info');if(u==='HA')return pill('HA','p-purple');return pill(r||'-','p-gray');}
   function pProto(p){const u=(p||'').toUpperCase();if(u==='TCP')return pill('TCP','p-info');if(u==='UDP')return pill('UDP','p-orange');if(u==='TCP/UDP'||u==='TCPUDP')return pill('TCP/UDP','p-allow');if(u.includes('ICMP'))return pill('ICMP','p-warn');if(u==='GROUP')return pill('GROUP','p-purple');return pill(p||'-','p-gray');}
   function pRouteType(t){const tl=(t||'').toLowerCase();if(tl==='static')return pill('STATIC','p-info');if(tl==='static6')return pill('STATIC6','p-info');if(tl==='policy')return pill('PBR','p-warn');if(tl==='ospf')return pill('OSPF','p-purple');if(tl==='bgp')return pill('BGP','p-orange');if(tl==='rip')return pill('RIP','p-deny');return pill(t||'-','p-gray');}
@@ -2595,6 +2588,9 @@ function onParsed(){
     'wwan-apn-profiles': d => d.wwan?.apnProfiles||[],
     'wwan-5g-modem': d => { const m=d.wwan?.modem5G; if(!m) return []; return [m.modem1?{...m.modem1,slot:'modem1'}:null, m.modem2?{...m.modem2,slot:'modem2'}:null].filter(Boolean); },
     'wwan-lte-modem': d => d.wwan?.lteModem?[d.wwan.lteModem]:[],
+    'wwan-cellular': d => d.wwan?.cellular||[],
+    'wwan-dataplans': d => d.wwan?.dataplans||[],
+    'wwan-diag': d => wwanDiagnose(d.wwan),
     'wlan-interfaces': d => d.wlan?.interfaces||[],
     'wlan-capsman': d => d.wlan?.capsmanConfigs||[],
     'fortiswitch-switches': () => FORTISWITCH_DATA?.switches||[],
@@ -3897,7 +3893,7 @@ function onParsed(){
      'ec-dns-servers','ec-dns-proxy','ec-dns-static',
      'ec-snmp-agent','ec-snmp-communities','ec-snmp-v3users','ec-snmp-traps',
      'ec-log-syslog','ec-log-fortianalyzer','ec-log-netflow','ec-log-forward',
-     'ec-wwan-profiles','ec-wwan-lte-iface','ec-wwan-apn-profiles','ec-wwan-5g-modem','ec-wwan-lte-modem',
+     'ec-wwan-profiles','ec-wwan-lte-iface','ec-wwan-apn-profiles','ec-wwan-5g-modem','ec-wwan-lte-modem','ec-wwan-cellular','ec-wwan-dataplans','ec-wwan-diag',
      'ec-wlan-interfaces','ec-wlan-capsman',
      'ec-fortiswitch-switches','ec-fortiswitch-ports','ec-fortiswitch-mac-policies','ec-fortiswitch-nac-policies',
     ].forEach(id => { const el=$(id); if(el) el.style.display='none'; });

@@ -96,15 +96,28 @@ const OpenWrtParser = (() => {
         const [sip, sbits] = raw.split('/');
         return { ip: sip || '-', mask: sbits ? prefixToMask(parseInt(sbits)) : '255.255.255.255' };
       });
+      const cell = CELL_PROTOS.has(val(s, 'proto'));
       out.push({
-        name, ip, mask: val(s, 'netmask', '-'), type: 'physical', vlanId: '-',
+        name, ip, mask: val(s, 'netmask', '-'), type: cell ? 'cellular' : 'physical', vlanId: '-', metric: val(s, 'metric', '-'),
         alias: val(s, 'ifname') || val(s, 'device') || name, desc: '',
         status: 'up', mtu: '-', speed: '-', mode: val(s, 'proto') === 'dhcp' ? 'dhcp' : 'static',
-        vdom: '-', role: /^wan/i.test(name) ? 'WAN' : 'LAN', allowaccess: '-',
+        vdom: '-', role: cell || /^wan/i.test(name) ? 'WAN' : 'LAN', allowaccess: '-',
         secondaryIps,
       });
     });
     return out;
+  }
+
+  // 行動網路（XN237）：OpenWrt netifd proto 腳本（qmi／mbim／ncm／3g／modemmanager）的 apn、auth、username、
+  // pincode、pdptype（modemmanager 為 iptype）、metric；PIN 只記有無
+  const CELL_PROTOS = new Set(['qmi', 'mbim', 'ncm', '3g', 'modemmanager']);
+  function parseCellular(pkgs) {
+    return (pkgs.network || []).filter(s => s.type === 'interface' && CELL_PROTOS.has(val(s, 'proto'))).map(s => ({
+      name: s.name || '(anonymous)', kind: val(s, 'proto'), apn: val(s, 'apn', '-') || '-', auth: val(s, 'auth', '-') || '-',
+      user: val(s, 'username') ? 'set' : '-', pin: val(s, 'pincode') ? 'set' : 'notset',
+      iptype: val(s, 'pdptype') || val(s, 'iptype') || '-', slot: '-', metric: val(s, 'metric', '-') || '-',
+      disabled: val(s, 'disabled') === '1' || val(s, 'auto') === '0', note: '',
+    }));
   }
 
   function bitsFromMask(mask) {
@@ -353,7 +366,7 @@ const OpenWrtParser = (() => {
       users: [], schedules: [],
       sdwan: { enabled: false, lbMode: '-', zones: [], members: [], healthChecks: [], services: [], neighbors: [] },
       dhcp: parseDHCP(pkgs), dns: null, snmp: null, logservers: null,
-      wwan: null, wlan: null,
+      wwan: (c => c.length ? { cellular: c } : null)(parseCellular(pkgs)), wlan: null,
     };
   }
 

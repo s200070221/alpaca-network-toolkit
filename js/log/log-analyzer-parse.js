@@ -1261,6 +1261,12 @@ function parseComwareLine(line, lineNo) {
 // - Juniper：SNMP_TRAP_LINK_DOWN／UP、UI_COMMIT
 // - FortiGate：logid 0100044546（屬性設定）／0100044547（物件屬性設定）
 // - MikroTik：「… changed by 帳號」
+// FortiGate 行動網路事件（XN239）：FortiOS Log Message Reference 的系統事件（type 01、subtype 00），logid = 0100＋6 碼訊息編號
+// 46519 SIM_SWITCH_CONNECTION_STATE（斷線觸發換 SIM）、46520 SIM_SWITCH_LINK_MONITOR、46524 SIM_SWITCH_DATA_PLAN、
+// 46521 SIM_FLIP（短時間來回切換，Warning）、46512 SIM_STATE、46516 BEARER_TECH_CHANGE、46510 OP_MODE、
+// 46709 5G_MODEM_SIM_STATE、20023／20024 USB LTE 數據機插入／移除。其他廠牌查無官方固定句型，不判斷
+const FG_WWAN_LOGIDS = { '0100046519': 'simSwitchConn', '0100046520': 'simSwitchLm', '0100046524': 'simSwitchPlan', '0100046521': 'simFlip',
+  '0100046512': 'simState', '0100046516': 'bearer', '0100046510': 'opMode', '0100046709': 'sim5g', '0100020023': 'usbAdd', '0100020024': 'usbRemove' };
 const ASA_READONLY_CMD_RE = /^(?:show|sh|ping|traceroute|terminal|more|dir|enable|exit|quit|help|who|history|logout)\b/i;
 const COMWARE_READONLY_CMD_RE = /^\s*(dis(?:play)?|ping|tracert|quit|return|screen-length|terminal|undo\s+terminal|dir|more|save|sys(?:tem-view)?|help|history|super)\b/i;
 function netOpsInfo(evt) {
@@ -1273,6 +1279,8 @@ function netOpsInfo(evt) {
       const ipm = String(f.ui || '').match(/\(([\d.:a-fA-F]+)\)/);
       return { kind: 'configChange', user: f.user || '', srcip: ipm ? ipm[1] : '', detail: [f.action, f.cfgpath, f.cfgobj].filter(Boolean).join(' ') };
     }
+    const ww = FG_WWAN_LOGIDS[f.logid];
+    if (ww) return { kind: 'wwanEvent', wwan: ww, detail: f.msg || f.logdesc || '', modem: f.modem || '', state: f.state || '' };
     return null;
   }
   if (evt.cloudRaw) {
@@ -1410,7 +1418,9 @@ function netOpsInfo(evt) {
   if (mc) return { kind: 'configChange', user: mc.user, detail: `${mc.obj} ${mc.op}` };
   return null;
 }
-const NETOPS_CATEGORIES = new Set(['linkUpDown', 'errDisable', 'stpChange', 'poeFault', 'hwAlarm', 'configChange', 'macFlap']);
+const NETOPS_CATEGORIES = new Set(['linkUpDown', 'errDisable', 'stpChange', 'poeFault', 'hwAlarm', 'configChange', 'macFlap', 'wwanEvent']);
+// 行動網路（XN239）：SIM_FLIP 出現即列 wwanSimFlip；換 SIM（斷線、link monitor、數據量）在 WWAN_SW_WINDOW_MS 內 ≥ WWAN_SW_MIN 次列 wwanUnstable
+const WWAN_SW_WINDOW_MS = 60 * 60 * 1000, WWAN_SW_MIN = 3, WWAN_SWITCH = new Set(['simSwitchConn', 'simSwitchLm', 'simSwitchPlan']);
 // 維運問題彙整：
 // - linkFlap：同一設備同一介面在 LINK_FLAP_WINDOW_MS 內 down ≥ LINK_FLAP_MIN 次（有實體層訊息時只算實體層，
 //   避免同一次斷線的實體層與協定層訊息重複計算）
@@ -1429,8 +1439,10 @@ function detectNetOpsIssues(events) {
     else if (n.kind === 'stpChange' || n.kind === 'hwAlarm') add(`${n.kind}|${host}|`, e);
     else if (n.kind === 'configChange') add(`configChange|${host}|${n.user || n.srcip || '-'}`, e);
     else if (n.kind === 'macFlap') add(`macFlap|${host}|${n.mac}`, e);
+    else if (n.kind === 'wwanEvent' && n.wwan === 'simFlip') add(`wwanSimFlip|${host}|`, e);
+    else if (n.kind === 'wwanEvent' && WWAN_SWITCH.has(n.wwan)) add(`wwanUnstable|${host}|`, e);
   });
-  const SEV = { errDisable: 'High', hwAlarm: 'High', poeFault: 'Medium', configChange: 'Low', linkFlap: 'Medium', macFlap: 'Medium' };
+  const SEV = { errDisable: 'High', hwAlarm: 'High', poeFault: 'Medium', configChange: 'Low', linkFlap: 'Medium', macFlap: 'Medium', wwanSimFlip: 'Medium', wwanUnstable: 'Medium' };
   const issues = [];
   for (const [key, list] of groups) {
     const [kind, host, sub] = key.split('|');
@@ -1447,6 +1459,14 @@ function detectNetOpsIssues(events) {
       if (best < LINK_FLAP_MIN) continue;
       count = downs.length;
     }
+    if (kind === 'wwanUnstable') {
+      let best = 0;
+      for (let i = 0, j = 0; i < sorted.length; i++) {
+        while (effectiveTime(sorted[i]) - effectiveTime(sorted[j]) > WWAN_SW_WINDOW_MS) j++;
+        best = Math.max(best, i - j + 1);
+      }
+      if (best < WWAN_SW_MIN) continue;
+    }
     const sev = kind === 'stpChange' ? (sorted.some(e => infoOf(e).major) ? 'Medium' : 'Low') : SEV[kind];
     const first = sorted[0], last = sorted[sorted.length - 1];
     const who = kind === 'configChange' ? [...new Set(sorted.map(e => infoOf(e).user).filter(Boolean))].join(', ') : '';
@@ -1461,7 +1481,7 @@ function detectNetOpsIssues(events) {
           last: detailSample ? { key: 'sample.configChange_last', p: { v: detailSample } } : '' })
         : { sampleRaw: `${host !== '-' ? host + ' ' : ''}${sub ? sub + '：' : ''}${last.raw}` }),
       relatedHosts: [host !== '-' ? host : '', sub].filter(Boolean), relatedEvents: related,
-      confidence: kind === 'linkFlap' ? 'heuristic' : 'confirmed',
+      confidence: kind === 'linkFlap' || kind === 'wwanUnstable' ? 'heuristic' : 'confirmed',
       // 介面類問題另存設備與介面，供「到交換器設定查看」按鈕使用（YH）
       ...(kind === 'linkFlap' || kind === 'errDisable' || kind === 'poeFault' ? { netHost: host !== '-' ? host : '', netIface: sub } : {}),
       // MAC 飄移：帶出涉及的兩個埠（依出現次數）、MAC 與 VLAN，供交換器分析對照兩個埠與終端定位（ZQ）

@@ -23,7 +23,7 @@ const VyOSParser = (() => {
   // vrrp 的 interface 'eth1'）；group 只有在 vrrp 底下是標籤，firewall group／source group 是容器
   const VYOS_TAG = new Set(['rule', 'name', 'ipv6-name', 'address-group', 'network-group', 'port-group', 'interface-group', 'domain-group',
     'mac-group', 'ipv6-address-group', 'ipv6-network-group', 'ethernet', 'vif', 'vif-s', 'vif-c', 'bonding', 'bridge', 'dummy', 'loopback',
-    'pppoe', 'wireguard', 'vti', 'tunnel', 'openvpn', 'wireless', 'user', 'route', 'route6', 'next-hop', 'interface', 'shared-network-name',
+    'pppoe', 'wireguard', 'vti', 'tunnel', 'openvpn', 'wireless', 'wwan', 'user', 'route', 'route6', 'next-hop', 'interface', 'shared-network-name',
     'subnet', 'static-mapping', 'peer', 'neighbor', 'area', 'server', 'community', 'host', 'trap-target', 'facility', 'ike-group', 'esp-group', 'proposal', 'zone',
     'from', 'route-map', 'prefix-list', 'access-list', 'psk', 'ca', 'certificate', 'virtual-server', 'table', 'instance']);
   const VYOS_SET_TOP = /^set\s+(?:firewall|interfaces|nat|system|protocols|service|vpn|policy|high-availability|container|pki|qos|vrf|load-balancing)\s/;
@@ -68,7 +68,7 @@ const VyOSParser = (() => {
   }
 
   // ── 介面 ───────────────────────────────────────────────────
-  const IF_TYPES = ['ethernet', 'bonding', 'bridge', 'dummy', 'loopback', 'pppoe', 'wireguard', 'vti', 'tunnel', 'openvpn'];
+  const IF_TYPES = ['ethernet', 'bonding', 'bridge', 'dummy', 'loopback', 'pppoe', 'wireguard', 'vti', 'tunnel', 'openvpn', 'wwan'];
   function ifFirewallNames(node) {
     const fw = child(node, 'firewall');
     return fw ? ['in', 'out', 'local'].map(d => val(child(fw, d), 'name')).filter(Boolean) : [];
@@ -86,11 +86,20 @@ const VyOSParser = (() => {
     const desc = val(node, 'description') || '';
     return {
       name, ip, mask, ip6: v6[0] || '-', ip6s: v6, secondaryIps: v4.slice(1).map(a => { const [i, m] = cidrSplit(a); return { ip: i, mask: m }; }),
-      type: type === 'loopback' || type === 'dummy' ? 'loopback' : type === 'ethernet' ? 'physical' : type === 'bonding' ? 'aggregate' : type === 'pppoe' ? 'pppoe' : type === 'bridge' ? 'bridge' : 'tunnel',
+      type: type === 'loopback' || type === 'dummy' ? 'loopback' : type === 'ethernet' ? 'physical' : type === 'bonding' ? 'aggregate' : type === 'pppoe' ? 'pppoe' : type === 'bridge' ? 'bridge' : type === 'wwan' ? 'cellular' : 'tunnel',
       vlanId: vlanId || '-', alias: name, desc, status: hasFlag(node, 'disable') ? 'down' : 'up',
       mtu: val(node, 'mtu') || '-', speed: val(node, 'speed') || '-', mode: vals(node, 'address').includes('dhcp') ? 'dhcp' : addrs.length ? 'static' : '-',
-      vdom: '-', role: inferRole(`${type} ${name} ${desc} ${ifFirewallNames(node).join(' ')}`), allowaccess: '-',
+      vdom: '-', role: type === 'wwan' ? 'WAN' : inferRole(`${type} ${name} ${desc} ${ifFirewallNames(node).join(' ')}`), allowaccess: '-',
     };
+  }
+  // 行動網路（XN237）：interfaces wwan <名稱> 的 apn、authentication username／password、disable（vyos-1x interfaces_wwan.xml.in）；
+  // VyOS 沒有 SIM PIN 設定，記為 '-'
+  function parseCellular(tree) {
+    return Object.entries(childrenPrefixed(child(tree, 'interfaces'), 'wwan')).map(([key, node]) => {
+      const auth = child(node, 'authentication');
+      return { name: key.slice(4).trim(), kind: 'wwan', apn: val(node, 'apn') || '-', auth: auth ? 'pap/chap' : '-', user: val(auth, 'username') ? 'set' : '-',
+        pin: '-', iptype: '-', slot: '-', metric: '-', disabled: hasFlag(node, 'disable'), note: '' };
+    }).filter(c => c.name);
   }
   function parseInterfaces(tree) {
     const out = [];
@@ -380,7 +389,7 @@ const VyOSParser = (() => {
       addresses, services, users: L.parseUsers(tree), schedules: [],
       sdwan: { enabled: false, lbMode: '-', zones: [], members: [], healthChecks: [], services: [], neighbors: [] },
       // 比照 EdgeRouter：onParsed() 對這些欄位只做 truthy 判斷，未解析一律給 null
-      ...L.parseServicesVyatta(tree), wwan: null, wlan: null,
+      ...L.parseServicesVyatta(tree), wwan: (c => c.length ? { cellular: c } : null)(parseCellular(tree)), wlan: null,
     };
   }
 

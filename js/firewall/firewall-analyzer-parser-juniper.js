@@ -216,6 +216,7 @@ const JuniperParser = (() => {
                    : ifName.startsWith('irb') ? 'irb'
                    : ifName.startsWith('vlan') ? 'vlan'
                    : ifName.startsWith('st0') ? 'tunnel'
+                   : /^(?:cl-|dl\d)/.test(ifName) ? 'cellular'
                    : 'physical';
 
       const desc = val(ifNode, 'description').replace(/^"|"$/g, '');
@@ -1154,12 +1155,45 @@ const JuniperParser = (() => {
       snmp:       parseSnmp(text, tree),
       logservers: parseLogServers(text, tree),
       mgmtPlane:  parseMgmtPlane(tree),
+      wwan:       parseCellular(tree),
       _tree:      tree,
       _vdomNames: [],
       _isMultiVdom: false,
     };
   }
 
+
+  // ── 行動網路（XN237）：SRX 的 cl-N/0/0（act-sim、cellular-options sim S select-profile profile-id N、
+  // dialer-options pool）與 dl 介面的 dialer pool；backup-options interface 為主線路故障時改走的備援介面。
+  // APN 由 request modem wireless create-profile 存在數據機內、不在設定檔，SIM PIN 沒有設定敘述
+  function parseCellular(tree) {
+    const intf = path(tree, ['interfaces']);
+    if (!intf) return null;
+    const cellular = [], backups = [];
+    Object.entries(intf._children).forEach(([ifName, ifNode]) => {
+      if (/^cl-/.test(ifName)) {
+        const sim = val(ifNode, 'act-sim') || '1';
+        const simNode = path(ifNode, ['cellular-options', 'sim ' + sim]);
+        const prof = simNode ? (val(simNode, 'select-profile profile-id') || '') : '';
+        const pool = (val(path(ifNode, ['dialer-options']), 'pool') || '').split(/\s+/)[0];
+        cellular.push({ name: ifName, kind: 'cl', apn: '-', auth: '-', user: '-', pin: '-', iptype: '-', slot: 'sim ' + sim + (prof ? ` / profile ${prof}` : ''),
+          metric: '-', disabled: ifNode._values.includes('disable'), note: 'apn_in_modem', pool });
+      }
+      Object.entries(ifNode._children).forEach(([uk, un]) => {
+        if (!uk.startsWith('unit ')) return;
+        const b = val(path(un, ['backup-options']), 'interface');
+        if (b) backups.push({ iface: `${ifName}.${uk.slice(5)}`, backup: b });
+      });
+    });
+    // 實際承載流量的是 dialer 介面（dl0.0）：依 dialer pool 對應，稽核與政策比對以它為準
+    const dlPool = Object.create(null);
+    Object.entries(intf._children).filter(([n]) => /^dl\d/.test(n)).forEach(([n, node]) => Object.entries(node._children).forEach(([uk, un]) => {
+      const pl = (val(path(un, ['dialer-options']), 'pool') || '').split(/\s+/)[0];
+      if (uk.startsWith('unit ') && pl) dlPool[pl] = `${n}.${uk.slice(5)}`;
+    }));
+    cellular.forEach(c => { if (c.pool && dlPool[c.pool]) c.iface = dlPool[c.pool]; });
+    return cellular.length ? { cellular, backups } : null;
+  }
 
   // ── Juniper SRX AppQoE / Multi-WAN path selection ─────────────────────────
   // SRX uses CoS + policy routing; no native "SD-WAN" config block

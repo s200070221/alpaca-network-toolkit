@@ -69,9 +69,10 @@ const ZyxelParser = (() => {
       const ipM = body.match(/^ip address\s+([\d.]+)\s+([\d.]+)/m);
       const descM = body.match(/^description\s+(.+)/m);
       const zone = ifaceZone[name] || '-';
-      const role = /^WAN/i.test(zone) ? 'WAN' : /^DMZ/i.test(zone) ? 'DMZ' : /^LAN/i.test(zone) ? 'LAN' : 'LAN';
+      const cell = /^cellular\d/i.test(name);
+      const role = /^WAN/i.test(zone) || (cell && zone === '-') ? 'WAN' : /^DMZ/i.test(zone) ? 'DMZ' : /^LAN/i.test(zone) ? 'LAN' : 'LAN';
       return {
-        name, ip: ipM ? ipM[1] : '-', mask: ipM ? ipM[2] : '-', type: 'physical',
+        name, ip: ipM ? ipM[1] : '-', mask: ipM ? ipM[2] : '-', type: cell ? 'cellular' : 'physical',
         vlanId: '-', alias: name, desc: descM ? descM[1].trim() : '',
         status: /^shutdown\s*$/m.test(body) ? 'down' : 'up',
         mtu: '-', speed: '-', mode: ipM ? 'static' : 'dhcp',
@@ -233,6 +234,16 @@ const ZyxelParser = (() => {
     return out;
   }
 
+  // 行動網路（XN237）：interface cellularN 子模式的 apn、pin（ZLD CLI Reference Guide 行動網路介面指令）；PIN 只記有無
+  function parseCellular(blocks) {
+    return Object.entries(blocks.interfaces).filter(([name]) => /^cellular\d/i.test(name)).map(([name, lines]) => {
+      const body = lines.join('\n');
+      const apn = (body.match(/^apn\s+(\S+)/m) || [])[1];
+      return { name, kind: 'cellular', apn: apn ? apn.replace(/^"|"$/g, '') : '-', auth: '-', user: '-', pin: /^pin\s+\S+/m.test(body) ? 'set' : 'notset',
+        iptype: '-', slot: '-', metric: '-', disabled: /^shutdown\s*$/m.test(body), note: '' };
+    });
+  }
+
   function detect(text) {
     return /^secure-policy\s+(?:insert\s+)?\d+/m.test(text)
         && (/^address-object\s+\S+\s+\S+/m.test(text) || /^service-object\s+\S+\s+(tcp|udp)/im.test(text) || /ZyWALL|USG FLEX|Zyxel/i.test(text));
@@ -265,7 +276,7 @@ const ZyxelParser = (() => {
       // null` 既有慣例改用 null（onParsed()/exportHTML()/merge() 對這些欄位的 guard 皆已是
       // `d.xxx&&...`，null 可安全短路），非新增規則、只是修正型別
       dhcp: null, dns: null, snmp: null, logservers: null,
-      wwan: null, wlan: null,
+      wwan: (c => c.length ? { cellular: c } : null)(parseCellular(blocks)), wlan: null,
     };
   }
 

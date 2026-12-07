@@ -899,7 +899,9 @@ const MikrotikParser = (() => {
       const p = parseLine(l);
       return {
         name:        p['name'] || '-',
-        apnProfile:  p['apn'] || '-',
+        // RouterOS v7 為 apn-profiles（預設 default）；PIN 只記有無（XN236）
+        apnProfile:  p['apn-profiles'] || p['apn'] || 'default',
+        pin:         p['pin'] ? 'set' : 'notset',
         allowRoaming:p['allow-roaming'] || 'no',
         disabled:    p['disabled'] || 'no',
         comment:     p['comment'] || '-',

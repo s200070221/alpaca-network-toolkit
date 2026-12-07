@@ -236,6 +236,18 @@ const Reporter = (() => {
         headers = [tr('col.status'),tr('wwan.col_port'),'APN',tr('wwan.col_auth'),tr('wwan.col_autoswitch')];
         rows = data.map(r => [r.status,r.modemPort,r.apn,r.authType,r.autoSwitch]);
         break;
+      case 'wwan-cellular':
+        headers = [tr('col.name'),tr('wwan.col_kind'),'APN',tr('wwan.col_auth'),tr('wwan.col_user'),tr('wwan.col_simpin'),tr('wwan.col_ip_type'),'SIM',tr('wwan.col_distance'),tr('col.status')];
+        rows = data.map(r => [r.name,r.kind,r.apn,r.auth,r.user,r.pin,r.iptype,r.slot,r.metric,r.disabled?'disable':'enable']);
+        break;
+      case 'wwan-dataplans':
+        headers = [tr('col.name'),tr('wwan.col_match'),'Slot','Carrier','ICCID','Modem','APN',tr('wwan.col_auth'),tr('wwan.col_user'),'PDN'];
+        rows = data.map(r => [r.name,r.type,r.slot,r.carrier,r.iccid,r.modemId,r.apn,r.authType,r.username,r.pdn]);
+        break;
+      case 'wwan-diag':
+        headers = [tr('wwan.dx_col_sev'),tr('wwan.dx_col_item'),tr('wwan.dx_col_obj'),tr('wwan.dx_col_fix')];
+        rows = data.map(r => { const k = String(r.id).replace(/-/g, '_'); return [tr('wwan.sev_' + r.sev), tr('wwan.dx_' + k), r.obj, tr('wwan.fix_' + k)]; });
+        break;
       case 'wlan-interfaces':
         headers = [tr('col.name'),'SSID',tr('col.wifi_band'),tr('col.mode'),tr('col.wifi_freq'),tr('col.wifi_chan_width'),tr('col.wifi_country'),tr('col.wifi_sec_profile'),tr('col.wifi_auth'),tr('col.wifi_key'),tr('col.status'),tr('col.desc')];
         rows = data.map(r => [r.name,r.ssid,r.band,r.mode,r.frequency,r.channelWidth,r.country,r.secProfile,r.authTypes,r.hasKey?'set':'not-set',r.disabled==='yes'?'disable':'enable',r.comment]);
@@ -679,7 +691,7 @@ b{font-weight:600}small{color:#64748b;font-size:11px}
       if (!ww) return '';
       const m5g = ww.modem5G;
       const has5G = m5g && (m5g.modem1 || m5g.modem2);
-      if (!has5G && !ww.profiles?.length && !ww.lteModem && !ww.lteInterfaces?.length) return '';
+      if (typeof wwanHasData === 'function' ? !wwanHasData(ww) : (!has5G && !ww.profiles?.length && !ww.lteModem && !ww.lteInterfaces?.length)) return '';
       const e2 = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
       const fmt5G = (m, label) => {
         if (!m) return '';
@@ -700,6 +712,23 @@ b{font-weight:600}small{color:#64748b;font-size:11px}
       };
       let h = '<div class="section" id="sec-wwan">';
       h += '<div class="section-title">&#x1F4F1; ' + tr('wwan.section_label') + '</div>';
+      // WWAN 診斷與通用行動網路介面（XN236／XN237）
+      const dx = typeof wwanDiagnose === 'function' ? wwanDiagnose(ww) : [];
+      if (dx.length) {
+        h += '<div style="font-size:11px;color:#b91c1c;font-weight:600;margin:12px 0 6px">&#x1FA7A; ' + tr('wwan.dx_title') + '</div>';
+        h += '<div class="overflow"><table><thead><tr><th>'+tr('wwan.dx_col_sev')+'</th><th>'+tr('wwan.dx_col_item')+'</th><th>'+tr('wwan.dx_col_obj')+'</th><th>'+tr('wwan.dx_col_fix')+'</th></tr></thead><tbody>';
+        dx.forEach(x => { const k = String(x.id).replace(/-/g, '_');
+          h += '<tr><td>' + e2(tr('wwan.sev_' + x.sev)) + '</td><td>' + e2(tr('wwan.dx_' + k)) + '</td><td style="font-family:monospace">' + e2(x.obj) + '</td><td style="color:#64748b">' + e2(tr('wwan.fix_' + k)) + '</td></tr>'; });
+        h += '</tbody></table></div>';
+      }
+      if (ww.cellular?.length) {
+        h += '<div style="font-size:11px;color:#0e7490;font-weight:600;margin:12px 0 6px">&#x1F4F1; ' + tr('wwan.cell_title') + '</div>';
+        h += '<div class="overflow"><table><thead><tr><th>'+tr('col.name')+'</th><th>'+tr('wwan.col_kind')+'</th><th>APN</th><th>'+tr('wwan.col_auth')+'</th><th>'+tr('wwan.col_simpin')+'</th><th>SIM</th><th>'+tr('wwan.col_distance')+'</th></tr></thead><tbody>';
+        ww.cellular.forEach(c => {
+          h += '<tr><td style="font-family:monospace">' + e2(c.name) + '</td><td>' + e2(c.kind) + '</td><td style="font-family:monospace">' + e2(c.apn) + '</td><td>' + e2(c.auth) + '</td><td>' + e2(c.pin==='set'?tr('wwan.pin_set'):c.pin==='notset'?tr('wwan.pin_notset'):tr('wwan.pin_na')) + '</td><td>' + e2(c.slot) + '</td><td>' + e2(c.metric) + '</td></tr>';
+        });
+        h += '</tbody></table></div>';
+      }
       if (has5G) {
         h += fmt5G(m5g.modem1, '5G Modem 1');
         h += fmt5G(m5g.modem2, '5G Modem 2');

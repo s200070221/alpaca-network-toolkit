@@ -946,17 +946,121 @@ const FortigateParser = (() => {
     };
   }
 
+  // 只取區段頂層的 set（略過巢狀 config…end），避免 7.6 sim-switch 內的 sim-slot 被當成頂層欄位
+  function topLevelText(lines) {
+    const out = [];
+    let depth = 0;
+    for (const raw of lines) {
+      const l = raw.trim();
+      if (l.startsWith('config ')) { depth++; continue; }
+      if (l === 'end' && depth > 0) { depth--; continue; }
+      if (depth === 0) out.push(raw);
+    }
+    return out.join('\n');
+  }
+  const pinOf = v => v ? 'set' : 'notset';
+
+  // config system lte-modem（FortiOS 7.2.3／7.6.7 CLI reference）：PIN 只記有無，extra-init 只記是否含 AT+CPIN
   function parseLteModem(lines) {
     const { sectionLines, found } = extractSection(lines, 'system lte-modem');
     if (!found) return null;
-    const t = sectionLines.join('\n');
+    const t = topLevelText(sectionLines);
+    const { sectionLines: dpL } = extractSection(sectionLines, 'data-plan');
+    const { sectionLines: ssL, found: hasSs } = extractSection(sectionLines, 'sim-switch');
+    const ss = hasSs ? topLevelText(ssL) : '';
     return {
       status:     gv(t, 'status') || 'disable',
       autoSwitch: gv(t, 'auto-switch') || 'disable',
       modemPort:  gv(t, 'modem-port') || '-',
       apn:        gv(t, 'apn') || '-',
       authType:   gv(t, 'authtype') || '-',
+      username:   gv(t, 'username') ? 'set' : '-',
+      simSlot:    gv(t, 'sim-slot') || '-',
+      sim1Pin:    pinOf(gv(t, 'sim1-pin')),
+      sim2Pin:    pinOf(gv(t, 'sim2-pin')),
+      forceProfile: gv(t, 'force-wireless-profile') || '0',
+      initPin:    /\+CPIN/i.test(gv(t, 'extra-init')),
+      pdptype:    gv(t, 'pdptype') || '-',
+      mode:       gv(t, 'mode') || '-',
+      iface:      gv(t, 'interface') || '-',
+      dataPlans:  parseEdits(dpL).map(e => ({ name: e.name, iccid: gv(e.text, 'iccid') || '-',
+        slot: gv(e.text, 'target-sim-slot') || '-', limit: gv(e.text, 'data-limit') || '-' })),
+      simSwitch:  hasSs ? {
+        bySimState:     gv(ss, 'by-sim-state') || '-',
+        byConnection:   gv(ss, 'by-connection-state') || '-',
+        byDataPlan:     gv(ss, 'by-data-plan') || '-',
+        byLinkMonitor:  gv(ss, 'by-link-monitor') || '-',
+        linkMonitor:    gv(ss, 'link-monitor') || '-',
+        simSlot:        gv(ss, 'sim-slot') || '-',
+      } : null,
     };
+  }
+
+  // FortiExtender 數據方案（7.2+ extension-controller dataplan；6.4 extender-controller dataplan）。
+  // show 不輸出預設值：type 預設 generic、modem-id 預設 all、auth-type 預設 none（7.2.3 CLI reference）
+  function parseFgtDataplans(lines) {
+    const secs = ['extension-controller dataplan', 'extender-controller dataplan'];
+    return secs.flatMap(k => parseEdits(extractSection(lines, k).sectionLines)).map(e => {
+      const t = e.text;
+      return {
+        name:     e.name,
+        type:     gv(t, 'type') || 'generic',
+        slot:     gv(t, 'slot') || '-',
+        carrier:  gv(t, 'carrier') || '-',
+        iccid:    gv(t, 'iccid') || '-',
+        modemId:  gv(t, 'modem-id') || 'all',
+        apn:      gv(t, 'apn') || '-',
+        authType: gv(t, 'auth-type') || 'none',
+        username: gv(t, 'username') ? 'set' : '-',
+        passwd:   gv(t, 'password') ? 'set' : '-',
+        pdn:      gv(t, 'pdn') || 'ipv4-only',
+      };
+    });
+  }
+
+  // extender-profile：config cellular 的 set dataplan 清單、modem1／modem2 預設 SIM 與 PIN 開關（pin-code 值不保留）、auto-switch
+  function parseFgtExtenderProfiles(lines) {
+    return parseEdits(extractSection(lines, 'extension-controller extender-profile').sectionLines).map(e => {
+      const pl = e.text.split('\n');
+      const { sectionLines: cl } = extractSection(pl, 'cellular');
+      const modem = key => {
+        const { sectionLines: ml, found } = extractSection(cl, key);
+        if (!found) return null;
+        const t = topLevelText(ml);
+        const { sectionLines: al, found: hasA } = extractSection(ml, 'auto-switch');
+        const a = hasA ? topLevelText(al) : '';
+        return {
+          defaultSim: gv(t, 'default-sim') || 'sim1',
+          sim1Pin:    gv(t, 'sim1-pin') === 'enable' && gv(t, 'sim1-pin-code') ? 'set' : 'notset',
+          sim2Pin:    gv(t, 'sim2-pin') === 'enable' && gv(t, 'sim2-pin-code') ? 'set' : 'notset',
+          redundant:  gv(t, 'redundant-mode') || 'disable',
+          autoSwitch: hasA ? { disconnect: gv(a, 'disconnect') || 'disable', signal: gv(a, 'signal') || 'disable',
+            dataplan: gv(a, 'dataplan') || 'disable', switchBack: gv(a, 'switch-back') || '-' } : null,
+        };
+      };
+      return {
+        name:      e.name,
+        model:     gv(e.text, 'model') || '-',
+        dataplans: gvs(topLevelText(cl), 'dataplan').split(/,\s*/).filter(Boolean),
+        modem1:    modem('modem1'),
+        modem2:    modem('modem2'),
+      };
+    });
+  }
+
+  function parseFgtExtenders(lines) {
+    return parseEdits(extractSection(lines, 'extension-controller extender').sectionLines).map(e => ({
+      id: e.name, name: gv(e.text, 'name') || gv(e.text, 'ext-name') || '-',
+      profile: gv(e.text, 'profile') || '-', authorized: gv(e.text, 'authorized') || '-',
+    }));
+  }
+
+  // config system link-monitor：update-static-route 預設 enable
+  function parseLinkMonitors(lines) {
+    return parseEdits(extractSection(lines, 'system link-monitor').sectionLines).map(e => ({
+      name: e.name, srcintf: gv(e.text, 'srcintf') || '-', server: gvs(e.text, 'server') || '-',
+      updateRoute: gv(e.text, 'update-static-route') || 'enable', status: gv(e.text, 'status') || 'enable',
+    }));
   }
 
   function parseSystemModem(lines) {
@@ -1436,6 +1540,12 @@ const FortigateParser = (() => {
     const lteModem    = parseLteModem(globalLineArr);
     const systemModem = parseSystemModem(globalLineArr);
     const modem5G     = parse5GModem(globalLineArr);
+    // FortiExtender 與 link-monitor 不分 VDOM 位置，整份設定一次讀（extractSection 會合併同名區段）
+    const allLineArr  = text.split(/\r?\n/);
+    const dataplans   = parseFgtDataplans(allLineArr);
+    const extProfiles = parseFgtExtenderProfiles(allLineArr);
+    const extenders   = parseFgtExtenders(allLineArr);
+    const linkMonitors = parseLinkMonitors(allLineArr);
 
     // Merge all vdoms
     // SD-WAN: merge per-vdom results, or use globalSdwan for single-VDOM
@@ -1507,6 +1617,10 @@ const FortigateParser = (() => {
         lteModem,
         systemModem,
         modem5G,
+        dataplans,
+        extProfiles,
+        extenders,
+        linkMonitors,
       },
     };
 

@@ -77,6 +77,7 @@ const FILES = [
   'js/firewall/firewall-analyzer-panel.js',
   'js/firewall/firewall-analyzer-reporter.js',
   'js/firewall/firewall-analyzer-sections.js',
+  'js/firewall/firewall-analyzer-wwan.js',
   'js/firewall/firewall-analyzer-wifi-parser.js',
   'js/switch/switch-analyzer-app.js',
   'js/switch/switch-analyzer-views.js',

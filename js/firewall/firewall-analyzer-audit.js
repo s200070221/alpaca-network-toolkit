@@ -819,6 +819,8 @@
     const i = ifs.find(x => String(x.name || '').toLowerCase() === n || String(x.nameif || '').toLowerCase() === n);
     if (!i) return { ext: null, basis: '' };
     if (i.role === 'WAN' || i.role === 'external') return { ext: true, basis: 'role' };
+    // 行動網路介面（XN238）一律對外：LTE／5G 取得的是電信商位址，介面上的管理服務等同開在網際網路
+    if (/^(cellular|wwan|lte)$/i.test(i.type || '')) return { ext: true, basis: 'wwan' };
     const zone = i.zone || i._zone || (/juniper/i.test(parsed.vendor || '') ? i._vdom : '');
     if (zone && _EXT_ZONE_RE.test(zone)) return { ext: true, basis: 'zone', zone };
     const def = (parsed.routes || []).find(r => /^0\.0\.0\.0(\/0| 0\.0\.0\.0)$/.test(String(r.dst || '').trim()) && r.status !== 'disable' &&
@@ -1224,7 +1226,7 @@
       // guessRole() 皆回傳大寫 'WAN'/'LAN'/'DMZ'/...，僅 ASA 用 'external'/'internal'/'dmz'，
       // 兩者字面不同不會誤判彼此），i.nameif 比對涵蓋 ASA 的 nameif 命名慣例（如 outside）
       // 與 i.name（實體介面名稱如 GigabitEthernet0/0）分屬不同欄位，僅比對 i.name 永遠測不到
-      const isExt = i.role === 'WAN' || i.role === 'external' ||
+      const isExt = i.role === 'WAN' || i.role === 'external' || /^(cellular|wwan|lte)$/i.test(i.type || '') ||
         (i.name || '').toLowerCase().match(/^(wan|ext|outside|untrust)/) ||
         (i.nameif || '').toLowerCase().match(/^(wan|ext|outside|untrust)/);
       // 逐項比對（2026-10-24 修正）：原本 acc.includes('http') 會把 https 也算成明文 HTTP；HTTPS 管理介面對外改由 exposed-svc 檢查
@@ -1259,6 +1261,21 @@
         mg.length ? mg.map(x => `${tr('expose.svc_' + x.svc)}${x.name ? '（' + x.name + '）' : ''}@${x.iface}`).slice(0, 8).join(', ') : tr('audit.normal'),
         ['CISA BOD 23-02', 'NIST 800-53 SC-7'], mg.map(x => ({ kind: 'iface', name: x.iface })));
     }
+    // 6b3. 行動網路（XN238，firewall-analyzer-wwan.js wwanAudit／wwanDiagnose）：只在有行動網路介面時評估
+    const wwA = typeof wwanAudit === 'function' ? wwanAudit(parsed) : null;
+    if (wwA && wwA.cells.length) {
+      const ifItems = arr => arr.map(n => ({ kind: 'iface', name: n }));
+      f('wwan-pin', tr('audit.check_wwan_pin'), wwA.pin.length, 'low',
+        wwA.pin.length ? wwA.pin.join(', ') + tr('audit.rec_wwan_pin') : tr('audit.normal'), ['NIST 800-53 IA-3'], ifItems(wwA.pin));
+      f('wwan-backup', tr('audit.check_wwan_backup'), wwA.backup.length, 'medium',
+        wwA.backup.length ? wwA.backup.map(b => `${b.iface}（${tr('audit.wwan_r_' + b.reason)}）`).join(', ') + tr('audit.rec_wwan_backup') : tr('audit.normal'),
+        ['NIST 800-53 CP-8', 'ISO27001 A.8.14'], ifItems(wwA.backup.map(b => b.iface)));
+      f('wwan-policy', tr('audit.check_wwan_policy'), wwA.policy.length, 'medium',
+        wwA.policy.length ? wwA.policy.join(', ') + tr('audit.rec_wwan_policy') : tr('audit.normal'), ['NIST 800-53 CP-8'], ifItems(wwA.policy));
+    }
+    const wwD = parsed.wwan && typeof wwanDiagnose === 'function' ? wwanDiagnose(parsed.wwan).filter(x => x.sev !== 'low') : [];
+    if (wwD.length) f('wwan-diag', tr('audit.check_wwan_diag'), wwD.length, wwD.some(x => x.sev === 'high') ? 'high' : 'medium',
+      wwD.map(x => x.obj).slice(0, 6).join(', ') + tr('audit.rec_wwan_diag'), ['NIST 800-53 CM-6'], []);
     // 6c. 指定來源到網際網路不限目的與服務（XN92）：來源不是 any（any-any 已另外列出）、目的 any、服務 any，且目的介面或區域對外。
     // 伺服器、CI、資料庫網段應只開必要的對外連線，避免資料被直接送出（NIST 800-53 SC-7(5)、PCI-DSS 1.3.2 限制對外流量）
     // 使用者網段的上網規則多半長這樣，設定檔看不出來源是使用者還是伺服器，因此列為 low、不計入健康度，由使用者確認
@@ -2198,6 +2215,9 @@
       ['mt-proxy-socks', 'health.mt_proxy_socks'],
       ['rt-wan-new-forward', 'health.rt_wan_forward'],
       ['rt-mgmt-wan', 'health.rt_mgmt_wan'],
+      ['wwan-backup', 'health.wwan_backup'],
+      ['wwan-policy', 'health.wwan_policy'],
+      ['wwan-diag', 'health.wwan_diag'],
       ['bgp-ebgp-no-policy', 'health.bgp_ebgp_no_policy'],
       ['snmpv3-weak', 'health.snmpv3_weak'],
       ['ipv6-any-open', 'health.ipv6_any_open'],

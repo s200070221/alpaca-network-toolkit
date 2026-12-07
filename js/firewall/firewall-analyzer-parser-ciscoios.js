@@ -177,7 +177,7 @@ const CiscoIOSParser = (() => {
       const m = b.head.match(/^interface (\S+)/);
       if (!m) return;
       const name = m[1];
-      const o = { name, ip: '-', mask: '-', secondaryIps: [], type: /^Loopback/i.test(name) ? 'loopback' : /^Tunnel/i.test(name) ? 'tunnel' : /^Vlan|^BVI|^BDI/i.test(name) ? 'vlan' : /\.\d+$/.test(name) ? 'vlan' : 'physical',
+      const o = { name, ip: '-', mask: '-', secondaryIps: [], type: /^Loopback/i.test(name) ? 'loopback' : /^Tunnel/i.test(name) ? 'tunnel' : /^(?:Cellular|Dialer)/i.test(name) ? 'cellular' : /^Vlan|^BVI|^BDI/i.test(name) ? 'vlan' : /\.\d+$/.test(name) ? 'vlan' : 'physical',
         vlanId: '-', alias: name, desc: '', status: 'up', mtu: '-', speed: '-', mode: 'static', vdom: '-', role: '-', allowaccess: '-', zone: '' };
       b.body.forEach(l => {
         let x;
@@ -190,6 +190,7 @@ const CiscoIOSParser = (() => {
         else if ((x = l.match(/^zone-member security (\S+)/))) o.zone = x[1];
         else if ((x = l.match(/^ip nat (inside|outside)$/))) { o.natSide = x[1]; o.role = x[1] === 'outside' ? 'WAN' : 'LAN'; }
         else if ((x = l.match(/^(?:ip )?vrf forwarding (\S+)/))) o.vrf = x[1];
+        else if ((x = l.match(/^dialer pool(?:-member)? (\d+)/))) o.dialerPool = x[1];
       });
       interfaces.push(o);
     });
@@ -333,8 +334,9 @@ const CiscoIOSParser = (() => {
       if (!IP_RE.test(t[0])) { device = t[0]; i = 1; }
       if (IP_RE.test(t[i] || '')) { gateway = t[i]; i++; }
       const dist = /^\d+$/.test(t[i] || '') ? t[i] : '1';
+      const trk = (m[4].match(/\btrack (\d+)/) || [])[1] || '';
       routes.push({ id: String(routes.length + 1), type: m[2] === '0.0.0.0' && m[3] === '0.0.0.0' ? 'default' : 'static', dst: `${m[2]} ${m[3]}`, device, gateway, distance: dist, priority: '1',
-        status: 'enable', blackhole: /^Null0$/i.test(device) ? 'enable' : 'disable', comment: '-', vrf: m[1] || 'global', vdom: 'global' });
+        status: 'enable', blackhole: /^Null0$/i.test(device) ? 'enable' : 'disable', comment: '-', vrf: m[1] || 'global', vdom: 'global', track: trk });
     });
 
     // ── 帳號與管理服務 ──
@@ -355,6 +357,22 @@ const CiscoIOSParser = (() => {
       // 設備本身當 TFTP 伺服器（XN173，Cisco IOS Command Reference：tftp-server 檔名 [alias 名稱] [access-list-number]）
       tftp: bl.map(b => b.head.match(/^tftp-server\s+(\S+)(?:\s+alias\s+\S+)?(?:\s+(\d+))?\s*$/)).filter(Boolean).map(m => ({ file: m[1], acl: m[2] || '' })) };
 
+    // ── 行動網路（XN237）：IOS XE controller Cellular 的 profile id／lte sim data-profile（Cisco 文件 222838）；
+    // SIM PIN 的設定語法查無官方文件，記為 '-'（不判定）
+    const cellProfiles = Object.create(null), cellSim = [];
+    bl.filter(b => /^controller Cellular /i.test(b.head)).forEach(b => b.body.forEach(l => {
+      let x;
+      if ((x = l.match(/^profile id (\d+)\s*(.*)$/))) {
+        const t = x[2].split(/\s+/), kv = k => { const i = t.indexOf(k); return i >= 0 && t[i + 1] ? t[i + 1] : ''; };
+        cellProfiles[x[1]] = { apn: kv('apn'), auth: kv('authentication'), user: kv('username'), pdn: kv('pdn-type') || kv('pdp-type') };
+      } else if ((x = l.match(/^lte sim data-profile (\d+)(?: attach-profile (\d+))?(?: slot (\d+))?/))) cellSim.push({ data: x[1], slot: x[3] || '0' });
+    }));
+    const cellular = interfaces.filter(i => i.type === 'cellular' && /^Cellular/i.test(i.name)).map(i => {
+      const sim = cellSim[0], pr = sim ? cellProfiles[sim.data] : null;
+      return { name: i.name, kind: 'Cellular', apn: pr && pr.apn ? pr.apn : '-', auth: pr && pr.auth ? pr.auth : '-', user: pr && pr.user ? 'set' : '-',
+        pin: '-', iptype: pr && pr.pdn ? pr.pdn : '-', slot: sim ? sim.slot : '-', metric: '-', disabled: i.status === 'down', note: '' };
+    });
+
     return {
       vendor: 'Cisco IOS',
       deviceInfo: { vendor: 'Cisco IOS', hostname, firmware: verM ? verM[1] : '-', model: '-', serial: '-', vdom: [], iosXe: !!isXe },
@@ -362,7 +380,7 @@ const CiscoIOSParser = (() => {
       nf: { rules, defaults: {}, forward: hasZbf ? ['fwd-in', 'zbf', 'fwd-out'] : ['fwd-in', 'fwd-out'], input: hasZbf && rules.some(r => r._chain === 'zbf-self') ? ['input', 'zbf-self'] : ['input'] },
       rtRouter, routes, ha: null, nat, vpn: [], addresses, services, users, schedules: [],
       sdwan: { enabled: false, lbMode: '-', zones: [], members: [], healthChecks: [], services: [], neighbors: [] },
-      snmp: null, logservers: null, dns: null, dhcp: null, wwan: null, wlan: null,
+      snmp: null, logservers: null, dns: null, dhcp: null, wwan: cellular.length ? { cellular } : null, wlan: null,
       iosScope: { acls: Object.keys(acls).length, boundAcls: bound.length, zonePairs: zonePairs.length, zbf: hasZbf },
     };
   }
@@ -372,7 +390,7 @@ const CiscoIOSParser = (() => {
     const t = String(text || '');
     if (!/^interface \S+/m.test(t) || /^\s*switchport\b/m.test(t) || /^ASA Version|^: Saved/m.test(t)) return false;
     if (!/^(?:version \d|hostname \S|ip route |line vty)/m.test(t)) return false;
-    return /^zone(?:-pair)? security \S+/m.test(t) || /^ip nat inside source /m.test(t) || /^ip inspect name /m.test(t) || /^\s+ip access-group \S+ (?:in|out)/m.test(t);
+    return /^zone(?:-pair)? security \S+/m.test(t) || /^controller Cellular /m.test(t) || /^ip nat inside source /m.test(t) || /^ip inspect name /m.test(t) || /^\s+ip access-group \S+ (?:in|out)/m.test(t);
   }
 
   return { parse, detect };

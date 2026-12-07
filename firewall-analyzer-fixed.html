@@ -49,6 +49,7 @@
 <link rel="preload" as="script" href="js/shared/vuln-seed.js">
 <link rel="preload" as="script" href="js/firewall/firewall-analyzer-audit.js">
 <link rel="preload" as="script" href="js/firewall/firewall-analyzer-sections.js">
+<link rel="preload" as="script" href="js/firewall/firewall-analyzer-wwan.js">
 <link rel="preload" as="script" href="js/firewall/firewall-analyzer-app.js">
 <link rel="preload" as="script" href="js/firewall/firewall-analyzer-eggs.js">
 <!-- preload:end -->
@@ -882,6 +883,9 @@ body[data-theme="light"] .p-orange{background:rgba(251,146,60,.2);color:#9a3412;
         <div class="export-card" id="ec-wwan-apn-profiles" style="display:none" onclick="doExport('csv-wwan-apn-profiles')"><div class="ec-ico">📱</div><div class="ec-title" data-i18n="ec.wwan_apn_profiles">APN 設定檔</div><div class="ec-sub">CSV</div></div>
         <div class="export-card" id="ec-wwan-5g-modem" style="display:none" onclick="doExport('csv-wwan-5g-modem')"><div class="ec-ico">📱</div><div class="ec-title" data-i18n="ec.wwan_5g_modem">5G Modem</div><div class="ec-sub">CSV</div></div>
         <div class="export-card" id="ec-wwan-lte-modem" style="display:none" onclick="doExport('csv-wwan-lte-modem')"><div class="ec-ico">📱</div><div class="ec-title" data-i18n="ec.wwan_lte_modem">LTE Modem</div><div class="ec-sub">CSV</div></div>
+        <div class="export-card" id="ec-wwan-cellular" style="display:none" onclick="doExport('csv-wwan-cellular')"><div class="ec-ico">📱</div><div class="ec-title" data-i18n="ec.wwan_cellular">行動網路介面</div><div class="ec-sub">CSV</div></div>
+        <div class="export-card" id="ec-wwan-dataplans" style="display:none" onclick="doExport('csv-wwan-dataplans')"><div class="ec-ico">📱</div><div class="ec-title" data-i18n="ec.wwan_dataplans">數據方案</div><div class="ec-sub">CSV</div></div>
+        <div class="export-card" id="ec-wwan-diag" style="display:none" onclick="doExport('csv-wwan-diag')"><div class="ec-ico">📱</div><div class="ec-title" data-i18n="ec.wwan_diag">WWAN 診斷</div><div class="ec-sub">CSV</div></div>
         <div class="export-card" id="ec-wlan-interfaces" style="display:none" onclick="doExport('csv-wlan-interfaces')"><div class="ec-ico">📶</div><div class="ec-title" data-i18n="ec.wlan_interfaces">無線介面</div><div class="ec-sub">CSV</div></div>
         <div class="export-card" id="ec-wlan-capsman" style="display:none" onclick="doExport('csv-wlan-capsman')"><div class="ec-ico">📶</div><div class="ec-title" data-i18n="ec.wlan_capsman">CAPsMAN 設定</div><div class="ec-sub">CSV</div></div>
         <div class="export-card" id="ec-fortiswitch-switches" style="display:none" onclick="doExport('csv-fortiswitch-switches')"><div class="ec-ico">🔗</div><div class="ec-title" data-i18n="ec.fortiswitch_switches">FortiSwitch</div><div class="ec-sub">CSV</div></div>
@@ -1019,6 +1023,7 @@ body[data-theme="light"] .p-orange{background:rgba(251,146,60,.2);color:#9a3412;
 <script src="js/shared/vuln-seed.js"></script>
 <script src="js/firewall/firewall-analyzer-audit.js"></script>
 <script src="js/firewall/firewall-analyzer-sections.js"></script>
+<script src="js/firewall/firewall-analyzer-wwan.js"></script>
 <script src="js/firewall/firewall-analyzer-app.js"></script>
 <script src="js/firewall/firewall-analyzer-eggs.js"></script>
 

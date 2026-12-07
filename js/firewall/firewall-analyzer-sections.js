@@ -267,7 +267,33 @@ function buildLogSectionHtml(lg, filterByVdom, ll){
   return { sumHtml, html };
 }
 
+// WWAN 診斷表（XN236）：wwanDiagnose() 的結果，排除建議在 wwan.fix_<id>
+const wwanDxKey = id => String(id).replace(/-/g, '_');
+function buildWwanDiagHtml(dx){
+  const head=`<div style="margin-top:4px;font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px">🩺 ${tr('wwan.dx_title')}</div>`;
+  if(!dx.length) return head+`<div style="font-size:12px;color:var(--green);margin-bottom:12px">✓ ${tr('wwan.dx_none')}</div>`;
+  const sevPill=s=>s==='high'?pill(tr('wwan.sev_high'),'p-deny'):s==='medium'?pill(tr('wwan.sev_medium'),'p-warn'):pill(tr('wwan.sev_low'),'p-dim');
+  let h=head+`<div style="overflow-x:auto"><table data-wwan-dx><thead><tr><th>${tr('wwan.dx_col_sev')}</th><th>${tr('wwan.dx_col_item')}</th><th>${tr('wwan.dx_col_obj')}</th><th>${tr('wwan.dx_col_fix')}</th></tr></thead><tbody>`;
+  dx.forEach(x=>{
+    const k=wwanDxKey(x.id);
+    h+=`<tr><td>${sevPill(x.sev)}</td><td>${esc(tr('wwan.dx_'+k))}</td><td class="mono" style="font-size:11px">${esc(x.obj)}</td><td style="font-size:11px;color:var(--text-dim)">${esc(tr('wwan.fix_'+k))}</td></tr>`;
+  });
+  return h+'</tbody></table></div>';
+}
+// 通用行動網路介面表（XN237）：Cisco IOS／OpenWrt／VyOS／pfSense／Juniper／Zyxel 解析器輸出的 wwan.cellular
+function buildWwanCellularHtml(list){
+  if(!list||!list.length) return '';
+  const pinTxt=p=>p==='set'?tr('wwan.pin_set'):p==='notset'?tr('wwan.pin_notset'):tr('wwan.pin_na');
+  let h=`<div style="margin-top:20px;font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px">📱 ${tr('wwan.cell_title')}</div>`;
+  h+=`<div style="overflow-x:auto"><table data-wwan-cell><thead><tr><th>${tr('col.name')}</th><th>${tr('wwan.col_kind')}</th><th>APN</th><th>${tr('wwan.col_auth')}</th><th>${tr('wwan.col_user')}</th><th>${tr('wwan.col_simpin')}</th><th>${tr('wwan.col_ip_type')}</th><th>SIM</th><th>${tr('wwan.col_distance')}</th><th>${tr('col.status')}</th><th>${tr('wwan.col_note')}</th></tr></thead><tbody>`;
+  list.forEach(c=>{
+    h+=`<tr><td class="mono" style="color:var(--accent)">${esc(c.name)}</td><td>${esc(c.kind||'-')}</td><td class="mono">${esc(c.apn||'-')}</td><td>${esc(c.auth||'-')}</td><td>${c.user==='set'?tr('wwan.pin_set'):'-'}</td><td style="color:${c.pin==='set'?'var(--green)':'var(--text-dim)'}">${pinTxt(c.pin)}</td><td>${esc(c.iptype||'-')}</td><td>${esc(c.slot||'-')}</td><td style="text-align:center">${esc(c.metric||'-')}</td><td>${c.disabled?pill(tr('wwan.pill_disable'),'p-deny'):pill(tr('wwan.pill_enable'),'p-allow')}</td><td style="color:var(--text-dim);font-size:11px">${esc(c.note?tr('wwan.note_'+c.note):'')}</td></tr>`;
+  });
+  return h+'</tbody></table></div>';
+}
+
 function buildWwanSectionHtml(ww, filterByVdom){
+  const dx=wwanDiagnose(ww);
   const dualSim=ww.profiles?.length>0&&[...new Set(ww.profiles.map(p=>p.modemId))].length>1;
   const m5g=ww.modem5G;
   const has5G=m5g&&(m5g.modem1||m5g.modem2);
@@ -279,8 +305,11 @@ function buildWwanSectionHtml(ww, filterByVdom){
     ...(has5G?[{l:'SIM1 PIN',v:sim1Set?tr('wwan.pin_set'):tr('wwan.pin_notset'),c:sim1Set?'var(--green)':'var(--text-dim)'}]:[]),
     ...(has5G?[{l:'SIM2 PIN',v:sim2Set?tr('wwan.pin_set'):tr('wwan.pin_notset'),c:sim2Set?'var(--green)':'var(--text-dim)'}]:[]),
     ...(ww.lteModem?[{l:'LTE Modem',v:ww.lteModem.status,c:ww.lteModem.status==='enable'?'var(--green)':'var(--text-dim)'}]:[]),
+    ...(ww.cellular?.length?[{l:tr('wwan.cell_title'),v:ww.cellular.length,c:'var(--accent)'}]:[]),
+    ...(ww.dataplans?.length?[{l:'Dataplan',v:ww.dataplans.length,c:'var(--accent)'}]:[]),
+    {l:tr('wwan.dx_title'),v:dx.length,c:dx.some(x=>x.sev==='high')?'var(--red)':dx.length?'var(--yellow)':'var(--green)'},
   ]);
-  let html='';
+  let html=buildWwanDiagHtml(dx)+buildWwanCellularHtml(ww.cellular);
   const render5GModemBlock=(m,label)=>{
     if(!m)return'';
     let r=`<div style="margin-top:20px;font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px">📶 ${label}</div>`;
@@ -322,16 +351,51 @@ function buildWwanSectionHtml(ww, filterByVdom){
   }
   if(ww.lteModem){
     html+=`<div style="margin-top:20px;font-size:12px;font-weight:600;color:var(--yellow);margin-bottom:8px">⚙ ${tr('wwan.lte_settings')}</div>`;
-    html+=`<table><thead><tr><th>${tr('col.status')}</th><th>${tr('wwan.col_port')}</th><th>APN</th><th>${tr('wwan.col_auth')}</th><th>${tr('wwan.col_autoswitch')}</th></tr></thead><tbody><tr>
+    html+=`<table><thead><tr><th>${tr('col.status')}</th><th>${tr('wwan.col_port')}</th><th>APN</th><th>${tr('wwan.col_auth')}</th><th>${tr('wwan.col_autoswitch')}</th><th>SIM</th><th>${tr('wwan.col_sim1pin')}</th><th>${tr('wwan.col_sim2pin')}</th><th>${tr('wwan.col_force_profile')}</th><th>${tr('wwan.col_simswitch')}</th></tr></thead><tbody><tr>
       <td>${ww.lteModem.status==='enable'?pill(tr('wwan.pill_enable'),'p-allow'):pill(tr('wwan.pill_disable'),'p-deny')}</td>
       <td class="mono">${esc(ww.lteModem.modemPort)}</td>
       <td class="mono">${esc(ww.lteModem.apn)}</td>
       <td>${esc(ww.lteModem.authType)}</td>
       <td>${ww.lteModem.autoSwitch==='enable'?pill(tr('wwan.pill_enable'),'p-allow'):pill(tr('wwan.pill_disable'),'p-dim')}</td>
+      <td>${esc(ww.lteModem.simSlot||'-')}</td>
+      <td>${ww.lteModem.sim1Pin==='set'?tr('wwan.pin_set'):tr('wwan.pin_notset')}</td>
+      <td>${ww.lteModem.sim2Pin==='set'?tr('wwan.pin_set'):tr('wwan.pin_notset')}</td>
+      <td>${esc(ww.lteModem.forceProfile||'0')}</td>
+      <td style="font-size:11px">${ww.lteModem.simSwitch?esc(['by-sim-state','by-connection-state','by-data-plan','by-link-monitor'].filter((k,i)=>[ww.lteModem.simSwitch.bySimState,ww.lteModem.simSwitch.byConnection,ww.lteModem.simSwitch.byDataPlan,ww.lteModem.simSwitch.byLinkMonitor][i]==='enable').join(', ')||'-'):'-'}</td>
     </tr></tbody></table>`;
   }
   if(ww.systemModem&&ww.systemModem.pinInit&&ww.systemModem.pinInit!=='-'){
-    html+=`<div style="margin-top:16px;font-size:11px;color:var(--text-dim)">⚙ ${tr('wwan.modem_at')}：<span class="mono">${esc(ww.systemModem.pinInit)}</span></div>`;
+    html+=`<div style="margin-top:16px;font-size:11px;color:var(--text-dim)">⚙ ${tr('wwan.modem_at')}：<span class="mono">${esc(String(ww.systemModem.pinInit).replace(/(\+CPIN=)"?[^",\s]*"?/gi,'$1****'))}</span></div>`;
+  }
+  if(ww.dataplans?.length){
+    html+=`<div style="margin-top:20px;font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px">📋 ${tr('wwan.dp_title')}</div>`;
+    html+=`<div style="overflow-x:auto"><table><thead><tr><th>${tr('col.name')}</th><th>${tr('wwan.col_match')}</th><th>Modem</th><th>APN</th><th>${tr('wwan.col_auth')}</th><th>${tr('wwan.col_user')}</th><th>PDN</th></tr></thead><tbody>`;
+    ww.dataplans.forEach(p=>{
+      const m=p.type==='slot'?p.slot:p.type==='carrier'?p.carrier:p.type==='iccid'?p.iccid:'';
+      html+=`<tr><td class="mono" style="color:var(--accent)">${esc(p.name)}</td><td>${esc(p.type)}${m?` <span class="mono">${esc(m)}</span>`:''}</td><td>${esc(p.modemId)}</td><td class="mono">${esc(p.apn)}</td><td>${esc(p.authType)}</td><td>${p.username==='set'?tr('wwan.pin_set'):'-'}</td><td>${esc(p.pdn)}</td></tr>`;
+    });
+    html+='</tbody></table></div>';
+  }
+  if(ww.extProfiles?.length){
+    const mtxt=m=>m?`${esc(m.defaultSim)} · PIN ${[m.sim1Pin==='set'?'sim1':'',m.sim2Pin==='set'?'sim2':''].filter(Boolean).join('/')||'-'}${m.redundant==='enable'?' · redundant':''}${m.autoSwitch?' · auto-switch '+esc(['disconnect','signal','dataplan'].filter(k=>m.autoSwitch[k]==='enable').join('/')||'-'):''}`:'-';
+    html+=`<div style="margin-top:20px;font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px">📡 ${tr('wwan.ext_profile')}</div>`;
+    html+=`<div style="overflow-x:auto"><table><thead><tr><th>${tr('col.name')}</th><th>Model</th><th>Dataplan</th><th>Modem 1</th><th>Modem 2</th></tr></thead><tbody>`;
+    ww.extProfiles.forEach(p=>{
+      html+=`<tr><td class="mono" style="color:var(--accent)">${esc(p.name)}</td><td>${esc(p.model)}</td><td class="mono" style="font-size:11px">${esc(p.dataplans.join(', ')||'-')}</td><td style="font-size:11px">${mtxt(p.modem1)}</td><td style="font-size:11px">${mtxt(p.modem2)}</td></tr>`;
+    });
+    html+='</tbody></table></div>';
+  }
+  if(ww.extenders?.length){
+    html+=`<div style="margin-top:16px;font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px">📡 FortiExtender</div>`;
+    html+=`<table><thead><tr><th>ID</th><th>${tr('col.name')}</th><th>Profile</th><th>${tr('col.status')}</th></tr></thead><tbody>`;
+    ww.extenders.forEach(x=>{ html+=`<tr><td class="mono">${esc(x.id)}</td><td>${esc(x.name)}</td><td class="mono">${esc(x.profile)}</td><td>${esc(x.authorized)}</td></tr>`; });
+    html+='</tbody></table>';
+  }
+  if(ww.linkMonitors?.length&&wwanHasData({...ww,linkMonitors:[]})){
+    html+=`<div style="margin-top:16px;font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px">🔎 Link Monitor</div>`;
+    html+=`<table><thead><tr><th>${tr('col.name')}</th><th>${tr('wwan.col_iface')}</th><th>Server</th><th>${tr('wwan.col_update_route')}</th></tr></thead><tbody>`;
+    ww.linkMonitors.forEach(x=>{ html+=`<tr><td class="mono">${esc(x.name)}</td><td class="mono">${esc(x.srcintf)}</td><td class="mono">${esc(x.server)}</td><td>${esc(x.updateRoute)}</td></tr>`; });
+    html+='</tbody></table>';
   }
   if(ww.lteInterfaces?.length){
     html+=`<div style="margin-top:20px;font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px">📱 ${tr('wwan.lte_iface')}</div>`;
@@ -364,7 +428,7 @@ function buildWwanSectionHtml(ww, filterByVdom){
     html+=`</tbody></table>`;
   }
   if(!html){html=`<div class="nodata">${tr('wwan.no_modem_detail')}</div>`;}
-  const cnt=(ww.profiles?.length)||(ww.lteInterfaces?.length)||(has5G?(m5g.modem1?1:0)+(m5g.modem2?1:0):0);
+  const cnt=(ww.profiles?.length)||(ww.lteInterfaces?.length)||(ww.cellular?.length)||(ww.dataplans?.length)||(has5G?(m5g.modem1?1:0)+(m5g.modem2?1:0):0);
   return { sumHtml, html, cnt };
 }
 

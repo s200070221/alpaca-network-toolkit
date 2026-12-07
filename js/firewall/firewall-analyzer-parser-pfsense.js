@@ -725,11 +725,25 @@ const PfsenseParser = (() => {
       dns:        parseDns(xml),
       snmp:       parseSnmp(xml),
       logservers: parseLogServers(xml),
+      wwan:       (c => c.length ? { cellular: c } : null)(parseCellular(xml, ifMap)),
       _vdomNames: [],
       _isMultiVdom: false,
     };
   }
 
+
+  // ── 行動網路（XN237）：<ppps><ppp> 中 type 為 ppp（3G/4G 數據機）的 apn、simpin、username、ports
+  // （pfSense interfaces_ppps_edit.php 欄位）；名稱用指派到該 ppp 介面的介面描述，PIN 只記有無
+  function parseCellular(xml, ifMap) {
+    const ppps = xv(xml, 'ppps');
+    if (!ppps) return [];
+    return xblks(ppps, 'ppp').map(b => b._inner).filter(t => xv(t, 'type') === 'ppp').map(t => {
+      const realif = xv(t, 'if') || '-';
+      const asg = Object.entries(ifMap).find(([, v]) => v.realif === realif);
+      return { name: asg ? `${asg[1].descr} (${realif})` : realif, kind: 'ppp', apn: xv(t, 'apn') || '-', auth: '-', user: xv(t, 'username') ? 'set' : '-',
+        pin: xv(t, 'simpin') ? 'set' : 'notset', iptype: '-', slot: '-', metric: '-', disabled: false, note: '', ports: xv(t, 'ports') || '-', iface: realif };
+    });
+  }
 
   // ── pfSense/OPNsense Multi-WAN / Gateway Groups ────────────────────────────
 
