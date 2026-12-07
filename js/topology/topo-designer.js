@@ -1212,6 +1212,25 @@
     return { cables, devices };
   }
 
+  // 支援期限（XN232）：重用交換器分析的 invParseEolCsv()／invEolCheck()（switch-analyzer-inventory.js），
+  // 清單為交換器分析已存的 sw_eol_list；廠牌代碼換成交換器分析 parsed.vendor 的寫法。只回傳已終止／即將終止／已停售
+  const EOL_SHOW = ['expired', 'soon', 'eos'];
+  function designEol(d, text, now) {
+    const out = new Map();
+    if (!String(text || '').trim() || typeof invParseEolCsv !== 'function' || typeof invEolCheck !== 'function') return out;
+    const p = invParseEolCsv(text);
+    if (!p.entries.length) return out;
+    // 型號先用設計檔的型號代碼（多半就是料號，不分大小寫），對不到再用型號資料的顯示名稱
+    d.devices.forEach(x => {
+      const m = findModel(x.vendor, x.model), v = GEN_VENDOR[x.vendor] || x.vendor;
+      const r = [x.model, m && m.label].filter(Boolean).map(model => invEolCheck([{ hostname: x.hostname, vendor: v, model }], p.entries, now || new Date())[0]).find(r => r.match);
+      if (!r || !EOL_SHOW.includes(r.status)) return;
+      const dt = r.status === 'eos' ? r.match.endOfSale : r.match.endOfSupport;
+      out.set(r.hostname, { status: r.status, end: dt ? dt.toISOString().slice(0, 10) : '', days: r.daysLeft });
+    });
+    return out;
+  }
+
   // 埠事件（XN230）：交換器分析交接來的 log 埠事件，逐筆檢查（同 cabling setPortEvents 規則），只存記憶體
   const EV_MAX = 500, EV_KINDS = ['linkFlap', 'errDisable', 'poeFault', 'macFlap', 'nacAuthFail'];
   const EV_PORT_RE = /^[A-Za-z][A-Za-z0-9\/.:\- ]{0,63}$/;
@@ -1236,8 +1255,24 @@
     return out;
   }
 
+  // 施工總表的不穩定接線（XN235）：新設計中兩端有 log 埠事件的線，同一條線的類別合併、次數相加（最多 UNSTABLE_MAX 條，次數多的在前）
+  const UNSTABLE_MAX = 50;
+  // oldD（選填）：舊版設計，本次要拆的線只在舊版，一併列入（同一條線以兩端「名稱|埠」不分大小寫去重）
+  function unstableOf(d, events, oldD) {
+    if (!events || !events.length) return [];
+    const out = [], seen = new Set();
+    [d, oldD].filter(Boolean).forEach(x => linkEvents(x, events).forEach((evs, i) => {
+      const l = x.links[i], host = id => (devById(x, id) || {}).hostname || '';
+      const a = { host: host(l.a.dev), port: l.a.port }, b = { host: host(l.b.dev), port: l.b.port }, k = [a, b].map(e => lc(e.host) + '|' + lc(e.port)).sort().join('~');
+      if (seen.has(k)) return;
+      seen.add(k);
+      out.push({ a, b, kinds: [...new Set(evs.map(e => e.kind))].slice(0, 5), count: evs.reduce((n, e) => n + e.count, 0) });
+    }));
+    return out.sort((x, y) => y.count - x.count).slice(0, UNSTABLE_MAX);
+  }
+
   const api = {
-    cleanEvents, linkEvents, EV_KINDS,
+    cleanEvents, linkEvents, EV_KINDS, designEol, unstableOf,
     addPair, removePair, setPeer, pairIssues, PAIR_VENDORS, PAIR_ISSUE_TYPES, unitOf,
     readDesignRaw, changeDevice, canStack, devPortObjs, normMemberModels, isMixedStack, STACK_VENDORS, MAX_MEMBERS, parallelOffsets, l2Graph, carries, edgeCarries, l2Analyze, l2Path, L2P_REASONS, failureImpact, designFailures, FAIL_KINDS, setStpPri, stpTree, designStp, stpAdvice, demoDesign, stpCost, speedBps, STP_PRI_DEFAULT, autoLayout, makeHistory, designToSvg, designToDrawio, designToMermaid,
     VENDORS, VENDOR_IDS, vendorName, shortPort, modelChoices, findModel, portsOf, newDesign, addDevice, removeDevice, moveDevice, addLink, removeLink,
@@ -1552,9 +1587,15 @@
     $('td-list-tools').hidden = !D.devices.length;
     $('td-bom-csv').hidden = !D.links.length;
     $('td-bom-sum').textContent = D.links.length ? bomSummaryText(cableBom(D)) : '';
+    let eolText = '';
+    try { eolText = localStorage.getItem('sw_eol_list') || ''; } catch (e) { eolText = ''; }
+    const eol = D.devices.length ? designEol(D, eolText) : new Map();
+    const eolBadge = h => { const e = eol.get(h); return e ? `<div data-td-eol="${e.status}" style="margin:0;font-size:12px;color:${e.status === 'eos' ? 'var(--dim)' : e.status === 'soon' ? 'var(--yellow)' : 'var(--red)'}">${esc(T('td.eol_' + e.status, { date: e.end, d: e.days }))}</div>` : ''; };
+    const es = $('td-eol-sum'), ec = st => [...eol.values()].filter(e => e.status === st).length;
+    if (es) { es.hidden = !eol.size; es.style.color = ec('expired') ? 'var(--red)' : 'var(--yellow)'; es.textContent = eol.size ? T('td.eol_sum', { expired: ec('expired'), soon: ec('soon'), eos: ec('eos') }) : ''; }
     $('td-dev-list').innerHTML = D.devices.length
       ? `<table class="td-devtbl"><thead><tr><th>${esc(tr('td.col_host'))}</th><th>${esc(tr('td.col_vendor'))}</th><th>${esc(tr('td.col_model'))}</th><th>${esc(tr('td.col_ports'))}</th><th title="${esc(tr('td.ratio_tip'))}">${esc(tr('td.col_ratio'))}</th><th></th></tr></thead><tbody>`
-        + D.devices.map(x => { const m = findModel(x.vendor, x.model), us = ups.get(x.id) || {}; const L = k => esc(tr(k) + tr('td.label_sep')); return `<tr><td class="td-devname">${esc(x.hostname)}</td><td data-label="${L('td.col_vendor')}">${esc(vendorName(x.vendor))}</td><td data-label="${L('td.col_model')}">${esc(m ? m.label : '?')}${isMixedStack(x) ? x.memberModels.map((v, k) => (v ? `<div class="hint" style="margin:0">${esc(T('td.member_model', { k: k + 1 }))}: ${esc((findModel(x.vendor, v) || {}).label || v)}</div>` : '')).join('') : ''}</td><td data-label="${L('td.col_ports')}">${esc(T('td.ports_used', { used: usedPorts(D, x.id).size, total: us.total != null ? us.total : portObjsOf(x).filter(p => !p.mgmt).length }))}${us.total != null ? ' · ' + esc(T('td.ports_free', { n: us.free })) : ''}${x.members > 1 ? ' · ' + esc(T(isMixedStack(x) ? 'td.stack_mixed' : 'td.stack_badge', { n: x.members })) : ''}</td><td data-label="${L('td.col_ratio')}" title="${esc(tr('td.ratio_tip'))}">${us.ratio != null ? esc(us.ratio.toFixed(1) + ':1') : '—'}</td><td class="td-devact"><button class="btn btn-sm" data-td-send="${esc(x.id)}">${esc(tr('td.send'))}</button> <button class="btn btn-sm" data-td-pp="${esc(x.id)}">${esc(tr('td.pp_btn'))}</button> <button class="btn btn-sm" data-td-edit-dev="${esc(x.id)}">${esc(tr('td.edit_dev'))}</button> <button class="btn btn-sm" data-td-rm-dev="${esc(x.id)}">${esc(tr('td.rm'))}</button></td></tr>`; }).join('') + '</tbody></table>'
+        + D.devices.map(x => { const m = findModel(x.vendor, x.model), us = ups.get(x.id) || {}; const L = k => esc(tr(k) + tr('td.label_sep')); return `<tr><td class="td-devname">${esc(x.hostname)}</td><td data-label="${L('td.col_vendor')}">${esc(vendorName(x.vendor))}</td><td data-label="${L('td.col_model')}">${esc(m ? m.label : '?')}${isMixedStack(x) ? x.memberModels.map((v, k) => (v ? `<div class="hint" style="margin:0">${esc(T('td.member_model', { k: k + 1 }))}: ${esc((findModel(x.vendor, v) || {}).label || v)}</div>` : '')).join('') : ''}${eolBadge(x.hostname)}</td><td data-label="${L('td.col_ports')}">${esc(T('td.ports_used', { used: usedPorts(D, x.id).size, total: us.total != null ? us.total : portObjsOf(x).filter(p => !p.mgmt).length }))}${us.total != null ? ' · ' + esc(T('td.ports_free', { n: us.free })) : ''}${x.members > 1 ? ' · ' + esc(T(isMixedStack(x) ? 'td.stack_mixed' : 'td.stack_badge', { n: x.members })) : ''}</td><td data-label="${L('td.col_ratio')}" title="${esc(tr('td.ratio_tip'))}">${us.ratio != null ? esc(us.ratio.toFixed(1) + ':1') : '—'}</td><td class="td-devact"><button class="btn btn-sm" data-td-send="${esc(x.id)}">${esc(tr('td.send'))}</button> <button class="btn btn-sm" data-td-pp="${esc(x.id)}">${esc(tr('td.pp_btn'))}</button> <button class="btn btn-sm" data-td-edit-dev="${esc(x.id)}">${esc(tr('td.edit_dev'))}</button> <button class="btn btn-sm" data-td-rm-dev="${esc(x.id)}">${esc(tr('td.rm'))}</button></td></tr>`; }).join('') + '</tbody></table>'
       : `<div class="hint">${esc(tr('td.no_devices'))}</div>`;
     renderPortPlan();
     renderDiff();
@@ -1731,11 +1772,12 @@
       const it = batchItem(x), o = diffOld.devices.find(y => lc(y.hostname) === lc(x.hostname));
       const op = o && generatorModel(diffOld, o.id, genOpts());   // 新舊用同一個選項：增量指令只反映設計變更
       return it && op ? Object.assign(it, { oldParsed: op }) : null;
-    }).filter(Boolean), diffWorkOrder(diffOld, D));
+    }).filter(Boolean), Object.assign(diffWorkOrder(diffOld, D), { unstable: unstableOf(D, portEvs, diffOld) }));
   }
   function sendItemsToGenerator(items, workOrder) {
     if (!items.length) return false;
-    try { localStorage.setItem(BATCH_KEY, JSON.stringify(Object.assign({ ts: Date.now(), items }, workOrder ? { workOrder } : {}))); } catch (e) { return false; }
+    // 施工包附設計檔（XN234）：目前設計（buildDesign 的格式，與「存檔」相同），產生器放進 ZIP 的 topology-design.json
+    try { localStorage.setItem(BATCH_KEY, JSON.stringify(Object.assign({ ts: Date.now(), items, design: JSON.stringify(buildDesign(D)) }, workOrder ? { workOrder } : {}))); } catch (e) { return false; }
     const w = window.open('switch-config-generator.html', '_blank');
     if (!w) { try { localStorage.removeItem(BATCH_KEY); } catch (e) { /* 略過 */ } say(tr('td.send_blocked'), true); return false; }
     try { w.opener = null; } catch (e) { /* 略過 */ }

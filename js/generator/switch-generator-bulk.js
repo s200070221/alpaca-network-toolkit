@@ -109,10 +109,10 @@ function renderBulkView(){
   // r.name／狀態內含 CSV 的 devicename／hostname／vendor，一律 esc()（r.color 為固定列舉值）
   // 設計批次（UX58）：有 item 的列可「在表單開啟」切換表單到該台，目前顯示的那台標「表單中」
   if(l)l.innerHTML=_bulkView.results.map((r,k)=>`<div style="color:${r.color}">${esc(r.name)} · ${esc(typeof r.status==='function'?r.status():r.status)}`
-    +(r.item?(k===_bulkView.cur?` <b data-bulk-cur style="color:var(--text-dim,#64748b)">${esc(tr('bulk.in_form'))}</b>`:` <button type="button" class="btn btn-sm" data-bulk-open="${k}" style="font-size:11px;padding:1px 8px">${esc(tr('bulk.open_form'))}</button>`):'')+'</div>').join('');
+    +(r.item?(k===_bulkView.cur?` <b data-bulk-cur style="color:var(--text-dim,#64748b)">${esc(tr('bulk.in_form'))}</b> <button type="button" class="btn btn-sm" data-bulk-save="${k}" title="${esc(tr('bulk.save_form_tip'))}" style="font-size:11px;padding:1px 8px">${esc(tr('bulk.save_form'))}</button>`:` <button type="button" class="btn btn-sm" data-bulk-open="${k}" style="font-size:11px;padding:1px 8px">${esc(tr('bulk.open_form'))}</button>`):'')+'</div>').join('');
   if(l&&!l.dataset.bulkOpenBound){
     l.dataset.bulkOpenBound='1';
-    l.addEventListener('click',e=>{ const b=e.target.closest('[data-bulk-open]'); if(b)bulkOpenInForm(+b.getAttribute('data-bulk-open')); });
+    l.addEventListener('click',e=>{ const b=e.target.closest('[data-bulk-open]'),w=e.target.closest('[data-bulk-save]'); if(b)bulkOpenInForm(+b.getAttribute('data-bulk-open')); else if(w)bulkSaveFromForm(+w.getAttribute('data-bulk-save')); });
   }
 }
 // 把批次中的某一台套回表單（UX58）：比照 genBatchFromDesign() 結尾，「本次變更」以這台為基準
@@ -125,6 +125,20 @@ function bulkOpenInForm(k){
   _bulkView.cur=k; renderBulkView();
   const out=document.getElementById('output');
   if(out&&out.scrollIntoView)out.scrollIntoView({block:'center'});
+}
+// 把表單寫回批次（XN233）：表單目前內容重算這台的設定／增量指令／計畫書，覆寫 bulkConfigs 對應檔案並重新讀回驗證。
+// 讀回仍與設計的串接埠比對，修改偏離設計時會列出差異
+function bulkSaveFromForm(k){
+  const r=_bulkView&&_bulkView.results[k];
+  if(!r||!r.item||k!==_bulkView.cur)return false;
+  bulkBuildOne(r,collectModel(),r.oldModel||null,r.item);
+  r.edited=true;
+  // 產生結果框顯示寫回的內容，「本次變更」比對開啟時與寫回後
+  const out=document.getElementById('output'),cfg=window.bulkConfigs[r.file]||'';
+  if(out){renderSessionDiff(out.value,cfg);out.value=cfg;_lastGeneratedCfg=cfg;}
+  renderBulkView();
+  designReadback([r]);
+  return true;
 }
 // 讀回驗證（XN225）：把產生結果交給交換器分析頁解析（隱藏 iframe，swAnalyzerFrame），與設計的串接埠比對；
 // 不擋畫面，完成後重繪批量清單。單檔版或找不到分析頁時標「無法讀回」，不算失敗
@@ -148,11 +162,21 @@ function designReadback(list){
 // 完成後表單載回第一台。items 來自一次性交接 key _netAnalyzer_swParsedBatch
 // 施工總表（XN228）：設計頁交接的 workOrder 只收要拉／要拆的線（設備名稱、埠、線材編號、速率、媒介），逐欄限制長度與格式
 const WO_OPS=['add','del'];
+const WO_EV_KINDS=['linkFlap','errDisable','poeFault','macFlap','nacAuthFail'];   // 與設計頁 EV_KINDS 相同（XN235）
 function cleanWorkOrder(wo){
   if(!wo||typeof wo!=='object'||!Array.isArray(wo.cables))return null;
   const str=(v,n)=>String(v==null?'':v).replace(/[\r\n]/g,' ').slice(0,n);
   const end=e=>({host:str(e&&e.host,64),port:str(e&&e.port,64)});
-  return {cables:wo.cables.slice(0,500).filter(c=>c&&WO_OPS.includes(c.op)&&/^C\d{3,4}$/.test(String(c.id))).map(c=>({op:c.op,id:String(c.id),a:end(c.a),b:end(c.b),speed:str(c.speed,16)}))};
+  // 不穩定接線（XN235）：設計頁依 log 埠事件整理，類別只收 \w{1,32}、次數非負整數，最多 50 條
+  const unstable=(Array.isArray(wo.unstable)?wo.unstable:[]).slice(0,50).filter(u=>u&&typeof u==='object'&&Array.isArray(u.kinds)).map(u=>({a:end(u.a),b:end(u.b),
+    kinds:u.kinds.slice(0,5).map(String).filter(k=>/^\w{1,32}$/.test(k)),count:Math.max(0,Math.floor(Number(u.count))||0)})).filter(u=>u.a.host&&u.b.host&&u.kinds.length);
+  return {cables:wo.cables.slice(0,500).filter(c=>c&&WO_OPS.includes(c.op)&&/^C\d{3,4}$/.test(String(c.id))).map(c=>({op:c.op,id:String(c.id),a:end(c.a),b:end(c.b),speed:str(c.speed,16)})),unstable};
+}
+// 施工包附設計檔（XN234）：只收設計頁 buildDesign() 的 JSON（format alpaca-design、≤2MB），重新排版後放進 ZIP
+const BULK_DESIGN_MAX=2000000, BULK_DESIGN_FILE='topology-design.json';
+function cleanDesignText(t){
+  if(typeof t!=='string'||!t||t.length>BULK_DESIGN_MAX)return null;
+  try{ const o=JSON.parse(t); return o&&typeof o==='object'&&o.format==='alpaca-design'&&Array.isArray(o.devices)?JSON.stringify(o,null,2):null; }catch(e){ return null; }
 }
 // WORK_ORDER.md：①要拉／要拆的線 ②每台檔案與增量驗證、讀回結論（下載當下的狀態文字）③建議施工順序
 function buildWorkOrderMd(wo,results,files){
@@ -167,12 +191,57 @@ function buildWorkOrderMd(wo,results,files){
     const fl=files.filter(f=>f===r.file||f.startsWith(base+'_')).join(', ');
     L.push(`| ${_mdCell(r.name)} | ${_mdCell(fl||'-')} | ${_mdCell(typeof r.status==='function'?r.status():r.status)} |`);
   });
+  if(window.bulkDesign)L.push('',tr('bulk.wo_design').replace('{file}',BULK_DESIGN_FILE));
   L.push('',`## 3. ${tr('bulk.wo_steps')}`,'',...[1,2,3,4].map(i=>`${i}. ${tr('bulk.wo_step'+i)}`),'');
+  // 有 log 埠事件的接線（XN235）：標出是否為本次要拆的線，建議施工時一併檢查線材與光模組
+  const us=wo.unstable||[];
+  if(us.length){
+    const key=(a,b)=>[a.host+'|'+a.port,b.host+'|'+b.port].map(x=>x.toLowerCase()).sort().join('~');
+    const del=new Set(wo.cables.filter(c=>c.op==='del').map(c=>key(c.a,c.b)));
+    const kind=k=>WO_EV_KINDS.includes(k)?tr('bulk.wo_evk_'+k):k;
+    L.push(`## 4. ${tr('bulk.wo_unstable')}`,'',tr('bulk.wo_ev_hint'),'',`| A | B | ${tr('bulk.wo_col_ev')} | ${tr('bulk.wo_col_count')} | ${tr('bulk.wo_col_op')} |`,'|---|---|---|---|---|');
+    us.forEach(u=>L.push(`| ${_mdCell(u.a.host+' '+u.a.port)} | ${_mdCell(u.b.host+' '+u.b.port)} | ${_mdCell(u.kinds.map(kind).join(tr('bulk.list_sep')))} | ${u.count} | ${_mdCell(tr(del.has(key(u.a,u.b))?'bulk.wo_ev_del':'bulk.wo_ev_keep'))} |`));
+    L.push('');
+  }
   return L.join('\n');
 }
-function genBatchFromDesign(items,workOrder){
+// 設計批次的單台產生（XN233 抽出，genBatchFromDesign 與「把表單寫回批次」共用）：raw 為目前表單的 collectModel()，
+// oldModel 有值時另產生增量指令與變更計畫書；設定 res.file／color／status，覆寫 bulkConfigs 中這台的檔案
+function bulkBuildOne(res,raw,oldModel,it){
+  const name=res.name,errs=validateForm().errors.length,model=withSviInterfaces(raw);
+  const base=sanitizeZipEntryName(name),fname=base+(model.vendor==='sonic'?'_config_db.json':'.cfg');
+  if(res.file&&res.file!==fname)delete window.bulkConfigs[res.file];
+  [base+'_delta.txt',base+'_change_plan.md'].forEach(f=>{delete window.bulkConfigs[f];window.bulkExtra.delete(f);});
+  res.file=fname;
+  window.bulkConfigs[fname]=assembleConfigFor(model);
+  let deltaNote=()=>'';
+  if(oldModel){
+    // 換廠牌時新舊模型的介面名稱與語法都不同，增量指令沒有意義：只給完整設定（續217）
+    const ov=String(it.oldParsed&&it.oldParsed.vendor||'');
+    if(ov&&ov!==String(it.parsed&&it.parsed.vendor||raw.vendor)){ deltaNote=()=>' — '+tr('bulk.delta_vendor').replace('{old}',ov).replace('{new}',raw.vendor); }
+    else if(raw.vendor==='cisco'||raw.vendor==='comware'){
+      const r=buildIncrementalCommands(oldModel,raw,raw.vendor),v=verifyDelta(oldModel,raw,raw.vendor);
+      const lines=String(r.text||'').split('\n').filter(l=>l.trim()&&!/^\s*[!#]/.test(l)).length;
+      if(r.text){
+        const dn=base+'_delta.txt',pn=base+'_change_plan.md';
+        window.bulkConfigs[dn]=r.text; window.bulkExtra.add(dn);
+        // 變更計畫書（XN228，沿用 buildChangePlan：風險、驗證與回復指令）
+        try{window.bulkConfigs[pn]=buildChangePlan(oldModel,raw,raw.vendor).text; window.bulkExtra.add(pn);}catch(e){/* 計畫書失敗不影響設定與增量指令 */}
+      }
+      deltaNote=()=>' — '+(!r.text?tr('bulk.delta_none'):(v.ok?tr('bulk.delta_ok'):tr('bulk.delta_bad').replace('{n}',v.diffs.length)).replace('{lines}',lines))
+        +(v.uncovered.length?' · '+tr('bulk.delta_uncovered').replace('{list}',v.uncovered.join(tr('bulk.list_sep'))):'');
+    }else deltaNote=()=>' — '+tr('bulk.delta_full');
+  }
+  res.color=errs?'var(--yellow)':'var(--green)';
+  // 廠牌用選單上的名稱（UX58），不重複主機名稱；寫回過的標「已依表單修改」
+  const vl=(document.querySelector('#vendor option[value="'+model.vendor+'"]')||{}).textContent||model.vendor;
+  res.status=()=>(errs?tr('bulk.design_err').replace('{n}',errs):`✅ ${vl}`)+(res.edited?' · '+tr('bulk.edited'):'')+deltaNote()+rbNote(res.rb);
+  return res;
+}
+function genBatchFromDesign(items,workOrder,design){
   const clone=x=>JSON.parse(JSON.stringify(x));
   window.bulkConfigs={}; window.bulkGold={}; window.bulkExtra=new Set();
+  window.bulkDesign=cleanDesignText(design);
   const results=[];
   const isDelta=items.some(it=>it.oldParsed&&typeof it.oldParsed==='object');
   window.bulkWorkOrder=isDelta?cleanWorkOrder(workOrder):null;
@@ -186,32 +255,8 @@ function genBatchFromDesign(items,workOrder){
         oldModel=JSON.parse(JSON.stringify(collectModel()));
       }
       applyHandoffModel(clone(it));
-      const errs=validateForm().errors.length;
-      const raw=collectModel(), model=withSviInterfaces(raw);
-      const fname=sanitizeZipEntryName(name)+(model.vendor==='sonic'?'_config_db.json':'.cfg');
-      window.bulkConfigs[fname]=assembleConfigFor(model);
-      let deltaNote=()=>'';
-      if(oldModel){
-        // 換廠牌時新舊模型的介面名稱與語法都不同，增量指令沒有意義：只給完整設定（續217）
-        const ov=String(it.oldParsed.vendor||'');
-        if(ov&&ov!==String(it.parsed&&it.parsed.vendor||raw.vendor)){ deltaNote=()=>' — '+tr('bulk.delta_vendor').replace('{old}',ov).replace('{new}',raw.vendor); }
-        else if(raw.vendor==='cisco'||raw.vendor==='comware'){
-          const r=buildIncrementalCommands(oldModel,raw,raw.vendor),v=verifyDelta(oldModel,raw,raw.vendor);
-          const lines=String(r.text||'').split('\n').filter(l=>l.trim()&&!/^\s*[!#]/.test(l)).length;
-          if(r.text){
-            const dn=sanitizeZipEntryName(name)+'_delta.txt',pn=sanitizeZipEntryName(name)+'_change_plan.md';
-            window.bulkConfigs[dn]=r.text; window.bulkExtra.add(dn);
-            // 變更計畫書（XN228，沿用 buildChangePlan：風險、驗證與回復指令）
-            try{window.bulkConfigs[pn]=buildChangePlan(oldModel,raw,raw.vendor).text; window.bulkExtra.add(pn);}catch(e){/* 計畫書失敗不影響設定與增量指令 */}
-          }
-          deltaNote=()=>' — '+(!r.text?tr('bulk.delta_none'):(v.ok?tr('bulk.delta_ok'):tr('bulk.delta_bad').replace('{n}',v.diffs.length)).replace('{lines}',lines))
-            +(v.uncovered.length?' · '+tr('bulk.delta_uncovered').replace('{list}',v.uncovered.join(tr('bulk.list_sep'))):'');
-        }else deltaNote=()=>' — '+tr('bulk.delta_full');
-      }
-      const res={name,file:fname,expected:it.parsed,rb:null,color:errs?'var(--yellow)':'var(--green)',item:clone(it)};
-      // 廠牌用選單上的名稱（UX58），不重複主機名稱
-      const vl=(document.querySelector('#vendor option[value="'+model.vendor+'"]')||{}).textContent||model.vendor;
-      res.status=()=>(errs?tr('bulk.design_err').replace('{n}',errs):`✅ ${vl}`)+deltaNote()+rbNote(res.rb);
+      const res={name,expected:it.parsed,rb:null,item:clone(it),oldModel};
+      bulkBuildOne(res,collectModel(),oldModel,it);
       results.push(res);
     }catch(e){
       results.push({name,status:()=>tr('msg.bulkGenerateFailed').replace('{error}',e.message),color:'var(--red)'});
@@ -315,7 +360,7 @@ function processBulkCSV(){
     const hasSecurityTemplateOverride=headers.includes('securitytemplate');
     const sectionTemplatesForBulk=loadSectionTemplates();
 
-    window.bulkConfigs={}; window.bulkWorkOrder=null; window.bulkExtra=new Set();
+    window.bulkConfigs={}; window.bulkWorkOrder=null; window.bulkExtra=new Set(); window.bulkDesign=null;
     // 黃金基準線（第二十六輪 SF）：每台產生後依 #gen-gold-rules 檢查，結果供清單與 manifest 使用
     window.bulkGold={};
     const goldRules=genGoldParseRules((document.getElementById('gen-gold-rules')||{}).value||'').rules;
@@ -505,6 +550,7 @@ function downloadBulkZip(){
   // 設計差異批次另附施工總表（XN228）：每次下載依當下的驗證與讀回結論重新產生
   const files=Object.assign({},window.bulkConfigs);
   if(window.bulkWorkOrder&&_bulkView)files['WORK_ORDER.md']=buildWorkOrderMd(window.bulkWorkOrder,_bulkView.results,Object.keys(window.bulkConfigs));
+  if(window.bulkDesign)files[BULK_DESIGN_FILE]=window.bulkDesign;
   const zipBuffer=createZip(files,manifest);
   downloadFile(zipBuffer,`switch-configs_${timestamp}.zip`,'application/zip');
 }

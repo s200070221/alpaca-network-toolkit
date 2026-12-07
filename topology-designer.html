@@ -10,6 +10,7 @@
 <link rel="preload" as="script" href="js/generator/switch-generator-models.js">
 <link rel="preload" as="script" href="js/shared/panel-svg.js">
 <link rel="preload" as="script" href="js/switch/switch-analyzer-panel.js">
+<link rel="preload" as="script" href="js/switch/switch-analyzer-inventory.js">
 <link rel="preload" as="script" href="js/topology/topo-designer-i18n.js">
 <link rel="preload" as="script" href="js/topology/topo-designer.js">
 <!-- preload:end -->
@@ -165,7 +166,7 @@ tr[data-td-lag-head] td{background:var(--chip);font-size:12px}
 <section class="card td-o7">
     <h2 data-td-i18n="td.sec_list"></h2>
     <p class="notice" data-td-i18n="td.send_hint"></p>
-    <div class="row" id="td-list-tools" hidden style="align-items:center"><button class="btn" id="td-send-all" data-td-i18n="td.send_all"></button><button class="btn" id="td-bom-csv" data-td-i18n="td.bom_csv"></button><button class="btn" id="td-pp-csv" data-td-i18n="td.pp_csv"></button><label class="hint" style="margin:0;display:inline-flex;flex-direction:row;align-items:center;gap:4px" data-td-i18n-title="td.shut_free_tip"><input type="checkbox" id="td-shut-free"> <span data-td-i18n="td.shut_free"></span></label><span class="hint" id="td-shut-sum" hidden style="margin:0;color:var(--yellow)"></span><span class="hint" id="td-bom-sum" style="margin:0"></span></div>
+    <div class="row" id="td-list-tools" hidden style="align-items:center"><button class="btn" id="td-send-all" data-td-i18n="td.send_all"></button><button class="btn" id="td-bom-csv" data-td-i18n="td.bom_csv"></button><button class="btn" id="td-pp-csv" data-td-i18n="td.pp_csv"></button><label class="hint" style="margin:0;display:inline-flex;flex-direction:row;align-items:center;gap:4px" data-td-i18n-title="td.shut_free_tip"><input type="checkbox" id="td-shut-free"> <span data-td-i18n="td.shut_free"></span></label><span class="hint" id="td-shut-sum" hidden style="margin:0;color:var(--yellow)"></span><span class="hint" id="td-bom-sum" style="margin:0"></span><span class="hint" id="td-eol-sum" hidden style="margin:0;color:var(--red)"></span></div>
     <div class="tbl-wrap" id="td-dev-list"></div>
     <div id="td-portplan" class="end" hidden></div>
     <div id="td-dev-edit" class="end" hidden>
@@ -276,6 +277,7 @@ tr[data-td-lag-head] td{background:var(--chip);font-size:12px}
 <script src="js/generator/switch-generator-models.js"></script>
 <script src="js/shared/panel-svg.js"></script>
 <script src="js/switch/switch-analyzer-panel.js"></script>
+<script src="js/switch/switch-analyzer-inventory.js"></script>
 <script src="js/topology/topo-designer-i18n.js"></script>
 <script src="js/topology/topo-designer.js"></script>
 </body>
