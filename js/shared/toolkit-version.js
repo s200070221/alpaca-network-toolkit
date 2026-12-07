@@ -3,8 +3,29 @@
 // 切換語言時呼叫 renderToolkitVersion(lang)。版本號＝GitHub Release tag，發版時只改這個檔案：
 // 把 TOOLKIT_VERSION 改成發版日期，CHANGELOG 最前面插入一筆（items 只寫 zhTW／en，其餘語言顯示 en）。
 (function () {
-  const TOOLKIT_VERSION = '2026.12.03';
+  const TOOLKIT_VERSION = '2026.12.07';
   const CHANGELOG = [
+    {
+      version: '2026.12.07',
+      items: {
+        zhTW: [
+          '行動網路（LTE／5G）：FortiGate 解析 dataplan、extender-profile、lte-modem SIM 切換與 link-monitor，診斷 APN 重疊、缺 APN、SIM 沒有對應方案等 11 種問題並附 FortiOS 修正指令草稿；Cisco IOS、OpenWrt、VyOS、pfSense／OPNsense、Juniper SRX、MikroTik、Zyxel 新增行動網路介面解讀；稽核新增 SIM PIN、備援路由優先序與故障偵測、政策一致性',
+          'log 分析：依 FortiGate 官方 log ID 偵測換 SIM、SIM 來回切換等行動網路事件，可一鍵帶到防火牆 WWAN 頁，顯示每小時時間軸並與設定的切換條件對照',
+          '防火牆新舊設定比對加入行動網路差異；入口頁健檢報告列出 WWAN 診斷數，並在設定與 log 同時有問題時提示關聯；去識別化遮蔽 SIM PIN、ICCID、APN 與撥號帳號',
+          '防火牆與交換器分析可匯出不含健檢的「設定報表」（HTML／PDF），只列設定內容',
+          '拓樸設計頁：設計版本差異可產生各台增量指令與施工包（線材表、施工順序、變更計畫書）、批次產生後自動讀回驗證、埠分配表、未接線埠一併停用、支援期限標示；log 埠事件可標到接線拓樸與設計頁，不穩定接線進入口頁健檢報告',
+          '介面與修正：多表格分頁搜尋只過濾表格列、診斷對象可點跳到對應設定、手機版摘要卡與清單排版、英文介面標點與單複數、設計頁頂端語言與匯出選單整併',
+        ],
+        en: [
+          'Cellular (LTE/5G): FortiGate parsing of dataplans, extender profiles, lte-modem SIM switching and link-monitors, with 11 diagnoses (overlapping dataplans, missing APN, SIM without a plan, and more) and FortiOS fix command drafts; cellular interfaces are now read for Cisco IOS, OpenWrt, VyOS, pfSense/OPNsense, Juniper SRX, MikroTik and Zyxel; new audit checks for SIM PIN, backup route priority and failure detection, and policy coverage',
+          'Log analyzer: detects cellular events such as SIM switches and SIM flips from official FortiGate log IDs, and can send them to the Firewall Analyzer WWAN page for an hourly timeline checked against the configured switch conditions',
+          'Firewall config diff now includes cellular changes; the hub health report lists WWAN diagnoses and flags devices whose config and log both show cellular issues; the anonymizer masks SIM PINs, ICCIDs, APNs and dial-up accounts',
+          'Firewall and switch analyzers can export a configuration-only report (HTML/PDF) without health checks',
+          'Topology designer: design version diffs produce per-device incremental commands and a work order (cable list, steps, change plans), batch output is read back automatically, port plan, optional shutdown of unused ports, and support end dates; log port events can be shown on the cabling topology and in the designer, and unstable links appear in the hub health report',
+          'Interface and fixes: table search on multi-table pages filters rows only, diagnosis objects link to the matching config, mobile layout of summary cards and lists, English punctuation and plurals, and the designer header language and export menus',
+        ],
+      },
+    },
     {
       version: '2026.12.03',
       items: {
