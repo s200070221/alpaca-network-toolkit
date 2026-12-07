@@ -89,12 +89,14 @@ th.sortable-col:hover{color:var(--accent)}
 /* UX28：問題清單表頭不斷行、範例欄保留寬度；手機寬度改成一個問題一張卡片 */
 #issues-table th,#issues-table .badge,#issues-table .conf-tag{white-space:nowrap}
 #issues-table td.is-sample{min-width:260px}
+/* 分類欄最小寬度（UX60）：原本被範例欄擠成一行兩三個字 */
+#issues-table td.is-cat{min-width:150px}
 @media (max-width:720px){
   #issues-table thead{display:none}
   #issues-table,#issues-table tbody,#issues-table tr{display:block;width:100%}
   #issues-table tr{border-bottom:1px solid var(--border);padding:8px 6px}
   #issues-table td{display:block;border:0;padding:2px 0;min-width:0}
-  #issues-table td.is-cat{font-weight:600}
+  #issues-table td.is-cat{font-weight:600;min-width:0}
   #issues-table td.is-inl{display:inline-block;margin-right:10px;vertical-align:middle}
   #issues-table td[data-label]::before{content:attr(data-label) "："; color:var(--text-dim); font-size:11px}
   #issues-table td.empty{text-align:left}

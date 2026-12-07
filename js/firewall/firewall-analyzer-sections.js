@@ -269,14 +269,25 @@ function buildLogSectionHtml(lg, filterByVdom, ll){
 
 // WWAN 診斷表（XN236）：wwanDiagnose() 的結果，排除建議在 wwan.fix_<id>
 const wwanDxKey = id => String(id).replace(/-/g, '_');
-function buildWwanDiagHtml(dx){
+// 診斷對象中與下方表格名稱相同的部分做成連結（UX60），點了捲到該列；names 為頁面上各表格的名稱
+function wwanJumpNames(ww){
+  const n=new Set();
+  ['dataplans','extProfiles','extenders','linkMonitors','cellular','profiles','lteInterfaces','apnProfiles'].forEach(k=>(ww[k]||[]).forEach(x=>x&&x.name&&n.add(String(x.name))));
+  if(ww.lteModem) n.add('lte-modem');
+  return n;
+}
+function wwanObjHtml(obj, names){
+  if(!names||!names.size) return esc(obj);
+  return String(obj).split(/(\s*(?:→|↔|\/)\s*|\s+)/).map(t=>names.has(t)?`<span class="wwan-jump" role="button" tabindex="0" data-wwan-jump="${esc(t)}">${esc(t)}</span>`:esc(t)).join('');
+}
+function buildWwanDiagHtml(dx, names){
   const head=`<div style="margin-top:4px;font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px">🩺 ${tr('wwan.dx_title')}</div>`;
   if(!dx.length) return head+`<div style="font-size:12px;color:var(--green);margin-bottom:12px">✓ ${tr('wwan.dx_none')}</div>`;
   const sevPill=s=>s==='high'?pill(tr('wwan.sev_high'),'p-deny'):s==='medium'?pill(tr('wwan.sev_medium'),'p-warn'):pill(tr('wwan.sev_low'),'p-dim');
   let h=head+`<div style="overflow-x:auto"><table data-wwan-dx><thead><tr><th>${tr('wwan.dx_col_sev')}</th><th>${tr('wwan.dx_col_item')}</th><th>${tr('wwan.dx_col_obj')}</th><th>${tr('wwan.dx_col_fix')}</th></tr></thead><tbody>`;
   dx.forEach(x=>{
     const k=wwanDxKey(x.id);
-    h+=`<tr><td>${sevPill(x.sev)}</td><td>${esc(tr('wwan.dx_'+k))}</td><td class="mono" style="font-size:11px">${esc(x.obj)}</td><td style="font-size:11px;color:var(--text-dim)">${esc(tr('wwan.fix_'+k))}</td></tr>`;
+    h+=`<tr><td>${sevPill(x.sev)}</td><td>${esc(tr('wwan.dx_'+k))}</td><td class="mono" style="font-size:11px">${wwanObjHtml(x.obj, names)}</td><td style="font-size:11px;color:var(--text-dim)">${esc(tr('wwan.fix_'+k))}</td></tr>`;
   });
   return h+'</tbody></table></div>';
 }
@@ -307,9 +318,10 @@ function buildWwanSectionHtml(ww, filterByVdom){
     ...(ww.lteModem?[{l:'LTE Modem',v:ww.lteModem.status,c:ww.lteModem.status==='enable'?'var(--green)':'var(--text-dim)'}]:[]),
     ...(ww.cellular?.length?[{l:tr('wwan.cell_title'),v:ww.cellular.length,c:'var(--accent)'}]:[]),
     ...(ww.dataplans?.length?[{l:'Dataplan',v:ww.dataplans.length,c:'var(--accent)'}]:[]),
-    {l:tr('wwan.dx_title'),v:dx.length,c:dx.some(x=>x.sev==='high')?'var(--red)':dx.length?'var(--yellow)':'var(--green)'},
+    // 依嚴重度拆分（UX60）：稽核頁只計高／中，拆開後兩邊數字對得起來
+    ...(dx.length?[['high','var(--red)'],['medium','var(--yellow)'],['low','var(--text-dim)']].map(([k,c])=>({l:tr('wwan.dx_title')+_fwParen(tr('wwan.sev_'+k)),v:dx.filter(x=>x.sev===k).length,c})).filter(x=>x.v>0):[{l:tr('wwan.dx_title'),v:0,c:'var(--green)'}]),
   ]);
-  let html=buildWwanDiagHtml(dx)+buildWwanCellularHtml(ww.cellular);
+  let html=buildWwanDiagHtml(dx, wwanJumpNames(ww))+buildWwanCellularHtml(ww.cellular);
   const render5GModemBlock=(m,label)=>{
     if(!m)return'';
     let r=`<div style="margin-top:20px;font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px">📶 ${label}</div>`;
@@ -351,7 +363,7 @@ function buildWwanSectionHtml(ww, filterByVdom){
   }
   if(ww.lteModem){
     html+=`<div style="margin-top:20px;font-size:12px;font-weight:600;color:var(--yellow);margin-bottom:8px">⚙ ${tr('wwan.lte_settings')}</div>`;
-    html+=`<table><thead><tr><th>${tr('col.status')}</th><th>${tr('wwan.col_port')}</th><th>APN</th><th>${tr('wwan.col_auth')}</th><th>${tr('wwan.col_autoswitch')}</th><th>SIM</th><th>${tr('wwan.col_sim1pin')}</th><th>${tr('wwan.col_sim2pin')}</th><th>${tr('wwan.col_force_profile')}</th><th>${tr('wwan.col_simswitch')}</th></tr></thead><tbody><tr>
+    html+=`<table data-wwan-lte><thead><tr><th>${tr('col.status')}</th><th>${tr('wwan.col_port')}</th><th>APN</th><th>${tr('wwan.col_auth')}</th><th>${tr('wwan.col_autoswitch')}</th><th>SIM</th><th>${tr('wwan.col_sim1pin')}</th><th>${tr('wwan.col_sim2pin')}</th><th>${tr('wwan.col_force_profile')}</th><th>${tr('wwan.col_simswitch')}</th></tr></thead><tbody><tr>
       <td>${ww.lteModem.status==='enable'?pill(tr('wwan.pill_enable'),'p-allow'):pill(tr('wwan.pill_disable'),'p-deny')}</td>
       <td class="mono">${esc(ww.lteModem.modemPort)}</td>
       <td class="mono">${esc(ww.lteModem.apn)}</td>
@@ -429,7 +441,7 @@ function buildWwanSectionHtml(ww, filterByVdom){
   }
   if(!html){html=`<div class="nodata">${tr('wwan.no_modem_detail')}</div>`;}
   const cnt=(ww.profiles?.length)||(ww.lteInterfaces?.length)||(ww.cellular?.length)||(ww.dataplans?.length)||(has5G?(m5g.modem1?1:0)+(m5g.modem2?1:0):0);
-  return { sumHtml, html, cnt };
+  return { sumHtml, html, cnt, dxCount: dx.length };
 }
 
 function buildWlanSectionHtml(wl, filterByVdom){
@@ -1256,6 +1268,7 @@ window.buildDnsSectionHtml=buildDnsSectionHtml;
 window.buildSnmpSectionHtml=buildSnmpSectionHtml;
 window.buildLogSectionHtml=buildLogSectionHtml;
 window.buildWwanSectionHtml=buildWwanSectionHtml;
+window.wwanObjHtml=wwanObjHtml; window.wwanJumpNames=wwanJumpNames;
 window.buildWlanSectionHtml=buildWlanSectionHtml;
 window.buildFortiswitchSectionHtml=buildFortiswitchSectionHtml;
 window.buildQuerySectionHtml=buildQuerySectionHtml;

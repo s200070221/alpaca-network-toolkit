@@ -1275,9 +1275,10 @@
       f('wwan-policy', tr('audit.check_wwan_policy'), wwA.policy.length, 'medium',
         wwA.policy.length ? wwA.policy.join(', ') + tr('audit.rec_wwan_policy') : tr('audit.normal'), ['NIST 800-53 CP-8'], ifItems(wwA.policy));
     }
-    const wwD = parsed.wwan && typeof wwanDiagnose === 'function' ? wwanDiagnose(parsed.wwan).filter(x => x.sev !== 'low') : [];
+    const wwAll = parsed.wwan && typeof wwanDiagnose === 'function' ? wwanDiagnose(parsed.wwan) : [];
+    const wwD = wwAll.filter(x => x.sev !== 'low'), wwLow = wwAll.length - wwD.length;  // 低風險只列在行動網路頁，說明中註明數量（UX60）
     if (wwD.length) f('wwan-diag', tr('audit.check_wwan_diag'), wwD.length, wwD.some(x => x.sev === 'high') ? 'high' : 'medium',
-      wwD.map(x => x.obj).slice(0, 6).join(', ') + tr('audit.rec_wwan_diag'), ['NIST 800-53 CM-6'], []);
+      wwD.map(x => x.obj).slice(0, 6).join(', ') + tr('audit.rec_wwan_diag') + (wwLow ? tr('audit.wwan_diag_low').replace('{n}', wwLow) : ''), ['NIST 800-53 CM-6'], []);
     // 6c. 指定來源到網際網路不限目的與服務（XN92）：來源不是 any（any-any 已另外列出）、目的 any、服務 any，且目的介面或區域對外。
     // 伺服器、CI、資料庫網段應只開必要的對外連線，避免資料被直接送出（NIST 800-53 SC-7(5)、PCI-DSS 1.3.2 限制對外流量）
     // 使用者網段的上網規則多半長這樣，設定檔看不出來源是使用者還是伺服器，因此列為 low、不計入健康度，由使用者確認

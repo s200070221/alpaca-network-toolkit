@@ -1159,6 +1159,18 @@ function onParsed(){
     renderSection(section);
   }
   window.showSection=showSection;
+  // 行動網路診斷的對象連結（UX60）：捲到下方表格中名稱相同的列並短暫標亮；lte-modem 對應 LTE Modem 設定表
+  function _wwanJump(name){
+    const rows=name==='lte-modem'?[...document.querySelectorAll('#tbl-wrap table[data-wwan-lte] tbody tr')]
+      :[...document.querySelectorAll('#tbl-wrap table:not([data-wwan-dx]) tbody tr')].filter(tr=>[...tr.cells].slice(0,2).some(td=>td.textContent.trim()===name));
+    const tr=rows[0]; if(!tr)return;
+    tr.style.display='';
+    tr.scrollIntoView({block:'center',behavior:'smooth'});
+    tr.classList.remove('wwan-flash'); void tr.offsetWidth; tr.classList.add('wwan-flash');
+  }
+  window._wwanJump=_wwanJump;
+  $('tbl-wrap').addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-wwan-jump]');if(t)_wwanJump(t.dataset.wwanJump);});
+  $('tbl-wrap').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const t=e.target.closest&&e.target.closest('[data-wwan-jump]');if(t){e.preventDefault();_wwanJump(t.dataset.wwanJump);}});
   window._triggerLangRefresh=function(){
     if(CURRENT_SECTION && PARSED) showSection(CURRENT_SECTION);
     renderReportBar();
@@ -1181,12 +1193,14 @@ function onParsed(){
   function renderSection(sec){
     // 這幾頁是直接把標題／說明／多個區塊寫進 #tbl-wrap，本身沒有左右內距（原本貼齊左邊界）；
     // 其他頁面各自已有內距或是單一表格，維持原樣
-    $('tbl-wrap').style.padding=['summary','snmp','log','audit','query'].includes(sec)?'12px 18px':'';
+    $('tbl-wrap').style.padding=['summary','snmp','log','audit','query','sdwan','ha','dhcp','dns','wwan','wlan'].includes(sec)?'12px 18px':'';
     // 摘要頁沒有表格，搜尋列與匯出 CSV 不適用（XN51）
     const _tbar=document.querySelector('#view-data .tbar'); if(_tbar) _tbar.style.display=sec==='summary'?'none':'';
     // 表格頁尾（筆數）在摘要頁也用不到，原本留下一條空白列（UX41）
     const _tfoot=document.querySelector('#view-data .tbl-foot'); if(_tfoot) _tfoot.style.display=sec==='summary'?'none':'';
     $('tbl-section-label').textContent=(typeof SEC_LABELS[sec]==='function'?SEC_LABELS[sec]():SEC_LABELS[sec])||sec;
+    // 自訂多表格分頁（行動網路、無線等）不經 renderTable()，先清掉上一頁的表格狀態，搜尋改走 _filterHtmlRows()（UX60）
+    _renderState=null;
     const d=PARSED;
     let data,sumCards,thead,rowFn,_extraHtml='';
     switch(sec){
@@ -1452,7 +1466,10 @@ function onParsed(){
         const _wwanR=buildWwanSectionHtml(ww, filterByVdom);
         $('sum-wrap').innerHTML=_wwanR.sumHtml;
         $('tbl-wrap').innerHTML=_wwanR.html;
-        $('tbl-cnt').textContent=_wwanR.cnt?`${_wwanR.cnt} ${tr('unit.modem_profile')}`:tr('unit.wwan_iface');
+        // 頁尾（UX60）：原本以 dataplan 等數量配「Modem/Profile」單位，改為只在 modem／profile 時用該單位，有診斷時附診斷數
+        const _ww=[_wwanR.cnt&&(ww.profiles?.length||ww.lteInterfaces?.length||ww.modem5G)?`${_wwanR.cnt} ${tr('unit.modem_profile')}`:ww.cellular?.length?`${ww.cellular.length} ${tr('unit.wwan_iface')}`:'',
+          _wwanR.dxCount?tr('wwan.dx_title')+_fwParen(_wwanR.dxCount):''].filter(Boolean).join(' · ');
+        $('tbl-cnt').textContent=_ww||tr('unit.wwan_iface');
         return;
       }
 
@@ -1704,8 +1721,17 @@ function onParsed(){
   window.doSearch=doSearch;
   function doFilter(){applyFilters();}
   window.doFilter=doFilter;
+  // 多表格分頁的搜尋（UX60）：原本沿用上一頁的表格狀態重繪，整頁內容被換掉；改為在頁面內各表格逐列比對文字
+  function _filterHtmlRows(q){
+    let shown=0;
+    document.querySelectorAll('#tbl-wrap table tbody tr').forEach(tr=>{
+      const ok=!q||tr.textContent.toLowerCase().includes(q);
+      tr.style.display=ok?'':'none'; if(ok)shown++;
+    });
+    return shown;
+  }
   function applyFilters(){
-    if(!_renderState)return;
+    if(!_renderState){ if(PARSED&&CURRENT_SECTION)_filterHtmlRows(window._searchQ||''); return; }
     const q=window._searchQ||'';
     const af=$('filter-action').value;
     const tf=$('filter-type').value;

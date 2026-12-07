@@ -184,6 +184,13 @@ input[type=file]{display:none}
 .data-tbl{width:100%;border-collapse:collapse;font-size:12px}
 .data-tbl th{background:var(--surface2);padding:9px 13px;text-align:left;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.7px;color:var(--text-dim);border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0;z-index:2;font-family:'JetBrains Mono',monospace;}
 .data-tbl td{padding:8px 13px;border-bottom:1px solid rgba(30,58,95,.35);vertical-align:middle;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 多表格分頁（行動網路、SD-WAN、DNS 等）的子表格（UX60）：原本沒有內距與表頭樣式，欄位擠在一起 */
+#tbl-wrap table:not(.data-tbl){border-collapse:collapse;font-size:12px}
+.wwan-jump{color:var(--accent);text-decoration:underline dotted;cursor:pointer}
+@keyframes wwanFlash{from{background:rgba(0,200,240,.28)}to{background:transparent}}
+#tbl-wrap tr.wwan-flash>td{animation:wwanFlash 1.6s ease-out}
+#tbl-wrap table:not(.data-tbl)>thead>tr>th{padding:6px 10px;text-align:left;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--text-dim);border-bottom:1px solid var(--border);white-space:nowrap;background:var(--surface2)}
+#tbl-wrap table:not(.data-tbl)>tbody>tr>td{padding:6px 10px;border-bottom:1px solid var(--border);vertical-align:top}
 .data-tbl tr:last-child td{border-bottom:none}.data-tbl tr:hover td{background:rgba(0,200,240,.025)}
 .mono{font-family:'JetBrains Mono',monospace;font-size:11px}
 .tbl-foot{padding:9px 18px;border-top:1px solid var(--border);font-size:11px;color:var(--text-dim);font-family:'JetBrains Mono',monospace;display:flex;justify-content:space-between;align-items:center;background:var(--surface);flex-shrink:0;}
