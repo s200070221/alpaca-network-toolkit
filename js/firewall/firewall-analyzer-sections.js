@@ -465,7 +465,7 @@ function buildWlanSectionHtml(wl, filterByVdom){
     html+='</tbody></table></div>';
   }
   if(wl.capsmanConfigs.length){
-    html+=`<div style="margin-top:20px;font-size:12px;font-weight:600;color:var(--yellow);margin-bottom:8px">🗂 ${tr('wifi.capsman_title')}（${wl.capsmanConfigs.length}${tr('unit.count')}）</div>`;
+    html+=`<div style="margin-top:20px;font-size:12px;font-weight:600;color:var(--yellow);margin-bottom:8px">🗂 ${tr('wifi.capsman_title')}${_fwParen(wl.capsmanConfigs.length+tr('unit.count'))}</div>`;
     html+=`<table><thead><tr><th>${tr('wifi.config_name')}</th><th>SSID</th><th>${tr('col.wifi_band')}</th><th>${tr('col.wifi_auth')}</th><th>${tr('col.wifi_key')}</th></tr></thead><tbody>`;
     filterByVdom(wl.capsmanConfigs).forEach(c=>{
       html+=`<tr>
@@ -1417,7 +1417,7 @@ th{background:var(--surface2)}.mono,code{font-family:Consolas,monospace;font-siz
 const AC_STATUS_COLOR={new:'var(--red)',worse:'var(--red)',noeval:'var(--text-dim)',less:'var(--orange)',gone:'var(--orange)'};
 function buildAuditCompareHtml(cmp){
   const hb=cmp.health.before, ha=cmp.health.after;
-  const hs=h=>h?`${esc(String(h.score))}（${esc(String(h.grade))}）`:'-';
+  const hs=h=>h?`${esc(String(h.score))}${esc(_fwParen(String(h.grade)))}`:'-';
   let h=`<div style="margin:14px 0;padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface2)">
     <div style="font-weight:700;font-size:13px;margin-bottom:6px">🛡 ${tr('ac.title')}</div>
     <div style="font-size:11px;color:var(--text-dim);margin-bottom:8px">${tr('ac.note')}</div>
@@ -1438,7 +1438,7 @@ const CI_STATUS_COLOR={new:'var(--red)',worse:'var(--red)',less:'var(--green)',g
 const CI_RISK_KEY={high:'audit.risk_high',medium:'audit.risk_mid',low:'audit.risk_low'};
 function buildChangeImpactHtml(cmp){
   const hb=cmp.health.before, ha=cmp.health.after;
-  const hs=h=>h?`${esc(String(h.score))}（${esc(String(h.grade))}）`:'-';
+  const hs=h=>h?`${esc(String(h.score))}${esc(_fwParen(String(h.grade)))}`:'-';
   let h=`<div id="diff-impact" style="margin:0 0 14px;padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface2)">
     <div style="font-weight:700;font-size:13px;margin-bottom:6px">🛡 ${esc(tr('ci.title'))}</div>
     <div style="font-size:11px;color:var(--text-dim);margin-bottom:8px">${esc(tr('ci.note'))}</div>

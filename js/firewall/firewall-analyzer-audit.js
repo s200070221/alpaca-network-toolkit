@@ -12,6 +12,8 @@
 
   const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   const pill=(t,c)=>`<span class="pill ${c}">${esc(t)}</span>`;
+  // 括號依介面語言（UX59）：中日文用全形，其餘用半形；稽核說明、報表與分頁標題共用
+  function _fwParen(v) { return htmlLangFor(_lang) === 'en' ? ` (${v})` : `（${v}）`; }
 
   // ── Audit Analysis ────────────────────────────────────────────
   // 共用比對邏輯：analyzeRuleShadowing()／buildShadowMap() 皆需要判斷「earlier 規則
@@ -1258,7 +1260,7 @@
       const RT_MGMT = new Set(['rt-web', 'admin-ssh', 'admin-telnet', 'mt-www', 'mt-api', 'mt-ftp']);
       const mg = analyzeExposedServices(parsed).items.filter(x => x.ext === true && !x.cves.length && RT_MGMT.has(x.svc));
       f('rt-mgmt-wan', tr('audit.check_rt_mgmt_wan'), mg.length, 'medium',
-        mg.length ? mg.map(x => `${tr('expose.svc_' + x.svc)}${x.name ? '（' + x.name + '）' : ''}@${x.iface}`).slice(0, 8).join(', ') : tr('audit.normal'),
+        mg.length ? mg.map(x => `${tr('expose.svc_' + x.svc)}${x.name ? _fwParen(x.name) : ''}@${x.iface}`).slice(0, 8).join(', ') : tr('audit.normal'),
         ['CISA BOD 23-02', 'NIST 800-53 SC-7'], mg.map(x => ({ kind: 'iface', name: x.iface })));
     }
     // 6b3. 行動網路（XN238，firewall-analyzer-wwan.js wwanAudit／wwanDiagnose）：只在有行動網路介面時評估
@@ -1268,7 +1270,7 @@
       f('wwan-pin', tr('audit.check_wwan_pin'), wwA.pin.length, 'low',
         wwA.pin.length ? wwA.pin.join(', ') + tr('audit.rec_wwan_pin') : tr('audit.normal'), ['NIST 800-53 IA-3'], ifItems(wwA.pin));
       f('wwan-backup', tr('audit.check_wwan_backup'), wwA.backup.length, 'medium',
-        wwA.backup.length ? wwA.backup.map(b => `${b.iface}（${tr('audit.wwan_r_' + b.reason)}）`).join(', ') + tr('audit.rec_wwan_backup') : tr('audit.normal'),
+        wwA.backup.length ? wwA.backup.map(b => `${b.label || b.iface}${_fwParen(tr('audit.wwan_r_' + b.reason))}`).join(', ') + tr('audit.rec_wwan_backup') : tr('audit.normal'),
         ['NIST 800-53 CP-8', 'ISO27001 A.8.14'], ifItems(wwA.backup.map(b => b.iface)));
       f('wwan-policy', tr('audit.check_wwan_policy'), wwA.policy.length, 'medium',
         wwA.policy.length ? wwA.policy.join(', ') + tr('audit.rec_wwan_policy') : tr('audit.normal'), ['NIST 800-53 CP-8'], ifItems(wwA.policy));
@@ -1397,7 +1399,7 @@
       const restricted = m => !!(m.inIntf || m.inIntfList || m.dstAddr || m.dstAddrList || m.dstAddrType || m.srcAddr || m.srcAddrList);
       const broad = mtDst.filter(n => !restricted(n.mt));
       f('rt-dstnat-broad', tr('audit.check_rt_dstnat_broad'), broad.length, 'medium',
-        broad.length ? broad.map(n => `${n.name}（${n.mt.dstPort || 'any'} → ${n.mt.toAddr || '-'}）`).slice(0, 8).join(', ') : tr('audit.normal'),
+        broad.length ? broad.map(n => `${n.name}${_fwParen(`${n.mt.dstPort || 'any'} → ${n.mt.toAddr || '-'}`)}`).slice(0, 8).join(', ') : tr('audit.normal'),
         ['MikroTik NAT'], broad.map(n => ({ kind: 'nat', name: n.name })));
       const snat = mtNat.filter(n => n.mt.chain === 'srcnat' && /^(?:masquerade|src-nat|netmap|same)$/.test(n.mt.action));
       const miss = [];
@@ -1465,7 +1467,7 @@
         const empty = v => !v || /^(-|any|0\.0\.0\.0\/0)$/i.test(String(v).trim());
         const broad = dn.filter(n => empty(n.extIntf) && empty(n.extIp) && empty(n.matchSrc));
         f('rt-dstnat-broad', tr('audit.check_rt_dstnat_broad'), broad.length, 'medium',
-          broad.length ? broad.map(n => `${n.name}（${n.extPort || 'any'} → ${n.mapIp || '-'}）`).slice(0, 8).join(', ') : tr('audit.normal'), ['NIST 800-41'], broad.map(n => ({ kind: 'nat', name: n.name })));
+          broad.length ? broad.map(n => `${n.name}${_fwParen(`${n.extPort || 'any'} → ${n.mapIp || '-'}`)}`).slice(0, 8).join(', ') : tr('audit.normal'), ['NIST 800-41'], broad.map(n => ({ kind: 'nat', name: n.name })));
       }
     }
     if (mr) {
@@ -1859,7 +1861,7 @@
     if (!unusedAddrs.length) {
       h += '<div style="font-size:12px;color:var(--green);padding:4px 0 8px">' + esc(tr('audit.unused_addr_none')) + '</div>';
     } else {
-      h += `<div style="font-size:11px;color:var(--text-dim);margin-bottom:6px">${esc(tr('audit.unused_addr_header'))}（${unusedAddrs.length}）</div><div style="overflow-x:auto;margin-bottom:14px"><table class="data-tbl"><thead><tr><th>${tr('audit.col_name')}</th><th>${tr('audit.col_category')}</th><th>${tr('audit.col_type')}</th><th>${tr('audit.col_subnet')}</th></tr></thead><tbody>`;
+      h += `<div style="font-size:11px;color:var(--text-dim);margin-bottom:6px">${esc(tr('audit.unused_addr_header') + _fwParen(unusedAddrs.length))}</div><div style="overflow-x:auto;margin-bottom:14px"><table class="data-tbl"><thead><tr><th>${tr('audit.col_name')}</th><th>${tr('audit.col_category')}</th><th>${tr('audit.col_type')}</th><th>${tr('audit.col_subnet')}</th></tr></thead><tbody>`;
       unusedAddrs.forEach(a => {
         h += `<tr><td class="mono" style="color:var(--accent)">${esc(a.name)}${_inGroupNote(a)}</td><td>${pill(a.category||'address','p-info')}</td><td style="color:var(--text-dim)">${esc(a.type||'-')}</td><td class="mono" style="color:var(--text-dim)">${esc(a.subnet||a.fqdn||'-')}</td></tr>`;
       });
@@ -1868,7 +1870,7 @@
     if (!unusedSvcs.length) {
       h += '<div style="font-size:12px;color:var(--green);padding:4px 0">' + esc(tr('audit.unused_svc_none')) + '</div>';
     } else {
-      h += `<div style="font-size:11px;color:var(--text-dim);margin-bottom:6px">${esc(tr('audit.unused_svc_header'))}（${unusedSvcs.length}）</div><div style="overflow-x:auto"><table class="data-tbl"><thead><tr><th>${tr('audit.col_name')}</th><th>${tr('audit.col_category')}</th><th>${tr('audit.col_proto')}</th><th>${tr('audit.col_port')}</th></tr></thead><tbody>`;
+      h += `<div style="font-size:11px;color:var(--text-dim);margin-bottom:6px">${esc(tr('audit.unused_svc_header') + _fwParen(unusedSvcs.length))}</div><div style="overflow-x:auto"><table class="data-tbl"><thead><tr><th>${tr('audit.col_name')}</th><th>${tr('audit.col_category')}</th><th>${tr('audit.col_proto')}</th><th>${tr('audit.col_port')}</th></tr></thead><tbody>`;
       unusedSvcs.forEach(s => {
         h += `<tr><td class="mono" style="color:var(--accent)">${esc(s.name)}${_inGroupNote(s)}</td><td>${pill(s.category||'service','p-info')}</td><td style="color:var(--text-dim)">${esc(s.proto||'-')}</td><td class="mono" style="color:var(--text-dim)">${esc(s.tcpPorts||s.udpPorts||'-')}</td></tr>`;
       });

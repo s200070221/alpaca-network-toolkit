@@ -733,8 +733,12 @@ function anonFortiGate(text, opts) {
     // secondary-/tertiary- 前綴（2026-10-01）：config user radius 的 secondary-secret／tertiary-secret 與
     // config user tacacs+ 的 secondary-key／tertiary-key 是備援伺服器的共用金鑰，原本未遮蔽
     // passphrase：wireless-controller vap 的 WiFi 密碼（2026-10-01 原本未遮蔽）
-    const keyR = line.replace(/^(\s*set\s+(?:(?:secondary-|tertiary-)?(?:key|secret)|api-key|auth-password|priv-password|sim-pin|auth-pwd|priv-pwd|passphrase)\s+"?)[^"\n]+("?)$/, '$1REDACTED_KEY$2');
+    const keyR = line.replace(/^(\s*set\s+(?:(?:secondary-|tertiary-)?(?:key|secret)|api-key|auth-password|priv-password|sim-pin|sim[12]-pin-code|pin-code|auth-pwd|priv-pwd|passphrase)\s+"?)[^"\n]+("?)$/, '$1REDACTED_KEY$2');
     if (keyR !== line) { stats.key++; line = keyR; }
+    // 行動網路（UX59）：lte-modem 的 extra-init 可夾帶 AT+CPIN=<PIN>；APN 比照 MikroTik 歸在主機名稱選項下（企業專用 APN 常含公司名稱）
+    const cpinR = line.replace(/(\+CPIN="?)[^"\s;]+/i, '$1REDACTED_KEY');
+    if (cpinR !== line) { stats.key++; line = cpinR; }
+    if (opts.hostname) line = line.replace(/^(\s*set\s+apn\s+)("[^"]*"|\S+)/, (m, p, v) => { const q = v.startsWith('"') ? '"' : ''; return p + q + anonHostname(v.replace(/"/g, ''), 'apn', opts) + q; });
     // OSPF MD5 認證金鑰（2026-08-24 新增）：舊版 config router ospf > config ospf-interface >
     // set md5-key <id> <key>；FortiOS 7.0+ 改用 config router key-chain > config key >
     // set key-string <key>（BGP neighbor password 已被上方通用 set password 規則涵蓋，非缺口）
@@ -1175,6 +1179,11 @@ function anonPfSense(text, opts) {
     if (opts.user && inUser) {
       line = line.replace(/(<name>)([^<]+)(<\/name>)/, (m, o, n, c) => o + anonUser(n) + c);
     }
+    // 行動網路數據機（UX59，<ppps><ppp>）：SIM PIN、撥號帳號、APN（APN 比照 MikroTik 歸在主機名稱選項下）
+    const simpinR = line.replace(/(<simpin>)([^<]+)(<\/simpin>)/, '$1REDACTED_KEY$3');
+    if (simpinR !== line) { stats.key++; line = simpinR; }
+    if (opts.user) line = line.replace(/(<username>)([^<]+)(<\/username>)/, (m, o, n, c) => o + anonUser(n) + c);
+    if (opts.hostname) line = line.replace(/(<apn>)([^<]+)(<\/apn>)/, (m, o, n, c) => o + anonHostname(n, 'apn', opts) + c);
 
     // 替換完畢後才關閉 context flag（處理單行含 open+close tag 的情況）
     // 群組成員（<group><member>帳號</member>）：成員可能出現在帳號定義之前，直接以帳號對照替換；
@@ -1326,6 +1335,9 @@ function anonMikroTik(text, opts) {
     if (pskR !== line) { stats.key++; line = pskR; }
     // SSID：舊版 /interface wireless 的 ssid=、v7 /interface wifi 的 configuration.ssid=（比照 FortiGate VAP 歸在主機名稱選項下）
     if (opts.hostname) line = line.replace(/((?<![\w-])(?:configuration\.)?ssid=)("([^"]*)"|([^\s"]+))/g, (m, p, all, q, b) => p + (q !== undefined ? '"' + anonSSID(q) + '"' : anonSSID(b)));
+    // /interface lte 的 SIM PIN（UX59）
+    const pinR = line.replace(/(?<![\w.-])pin=("[^"]*"|\S+)/, 'pin=REDACTED_KEY');
+    if (pinR !== line) { stats.key++; line = pinR; }
     const secR = line.replace(/\bsecret=(\S+)/, 'secret=REDACTED_KEY');
     if (secR !== line) { stats.key++; line = secR; }
     // OSPF/BGP MD5 認證金鑰（2026-08-24 新增，官方文件 authentication-key／tcp-md5-key 皆標記
@@ -1375,6 +1387,7 @@ function anonMikroTik(text, opts) {
 function anonZyxel(text, opts) {
   const lines = text.split('\n');
   const out = [];
+  let inCell = false;
   for (let line of lines) {
     if (opts.hostname) {
       line = line.replace(/^(hostname\s+)(\S+)/, (m, p, n) => p + anonHostname(n, 'fw', opts));
@@ -1396,6 +1409,13 @@ function anonZyxel(text, opts) {
     // VPN PSK（2026-08-31 新增）：`isakmp policy NAME` 子模式內裸 `keystring VALUE`
     const pskR = line.replace(/^(\s*keystring\s+)\S+$/, '$1REDACTED_PSK');
     if (pskR !== line) { stats.key++; line = pskR; }
+    // 行動網路（UX59）：interface cellularN 子模式的 pin、apn（與 firewall parser-zyxel 的解析範圍相同）
+    if (/^interface\s+\S/.test(line)) inCell = /^interface\s+cellular\d+\s*$/.test(line.trim());
+    if (inCell) {
+      const pinR = line.replace(/^(\s*pin\s+)\S+/, '$1REDACTED_KEY');
+      if (pinR !== line) { stats.key++; line = pinR; }
+      if (opts.hostname) line = line.replace(/^(\s*apn\s+)("[^"]*"|\S+)/, (m, p, v) => { const q = v.startsWith('"') ? '"' : ''; return p + q + anonHostname(v.replace(/"/g, ''), 'apn', opts) + q; });
+    }
     if (opts.ip) line = replaceIPsInLine(line, opts);
     if (opts.mac) line = replaceMACsInLine(line, opts);
     out.push(line);
@@ -1528,6 +1548,8 @@ function anonVyOS(text, opts) {
   });
   return text.split('\n').map(line => {
     if (opts.hostname) line = swap(line, 'host-name', v => anonHostname(v, 'fw', opts));
+    // interfaces wwan 的 APN（UX59，比照 MikroTik 歸在主機名稱選項下）
+    if (opts.hostname) line = swap(line, 'apn', v => anonHostname(v, 'apn', opts));
     line = red(line, 'encrypted-password', 'REDACTED_HASH', 'password');
     line = red(line, 'plaintext-password', 'REDACTED_PASSWORD', 'password');
     line = red(line, 'password', 'REDACTED_PASSWORD', 'password');
@@ -1598,6 +1620,10 @@ function anonOpenWrt(text, opts) {
     // wifi-iface 的 SSID（比照 FortiGate VAP，歸在主機名稱選項下；2026-10-01 原本未處理）
     if (opts.hostname) line = line.replace(/^(\s*option\s+ssid\s+)(['"]?)([^'"\n]+)(\2)\s*$/, (m, p, q, v, q2) => p + q + anonSSID(v) + q2);
     line = line.replace(/^(\s*option\s+password\s+)(['"]?)([^'"\n]*)(\2)\s*$/, (m, p, q, v, q2) => p + q + 'REDACTED_PASSWORD' + q2);
+    // 行動網路介面（UX59）：pincode、帳號、APN
+    line = line.replace(/^(\s*option\s+pincode\s+)(['"]?)([^'"\n]+)(\2)\s*$/, (m, p, q, v, q2) => { stats.key++; return p + q + 'REDACTED_KEY' + q2; });
+    if (opts.user) line = line.replace(/^(\s*option\s+username\s+)(['"]?)([^'"\n]+)(\2)\s*$/, (m, p, q, v, q2) => p + q + anonUser(v) + q2);
+    if (opts.hostname) line = line.replace(/^(\s*option\s+apn\s+)(['"]?)([^'"\n]+)(\2)\s*$/, (m, p, q, v, q2) => p + q + anonHostname(v, 'apn', opts) + q2);
     if (opts.ip) line = replaceIPsInLine(line, opts);
     if (opts.mac) line = replaceMACsInLine(line, opts);
     out.push(line);
@@ -1718,6 +1744,8 @@ const CISCO_STYLE_SECRET_RULES = [
   // crypto keyring／IKEv2 keyring 的預先共用金鑰
   { re: /^(\s+pre-shared-key\s+(?:(?:local|remote)\s+|address\s+\S+(?:\s+\S+)?\s+key\s+|hostname\s+\S+\s+key\s+)?(?:\d\s+)?)(\S+)/, tag: 'REDACTED_PSK', stat: 'key' },
   { re: /^(\s+ppp\s+chap\s+password\s+(?:\d\s+)?)(\S+)/, tag: 'REDACTED_PASSWORD', stat: 'password' },
+  // controller Cellular 的 `profile id N apn X authentication chap username U password 0 P`（UX59）
+  { re: /^(\s*profile\s+id\s+\d+\b.*?\bpassword\s+(?:\d\s+)?)(\S+)/, tag: 'REDACTED_PASSWORD', stat: 'password' },
   { re: /^(\s+ppp\s+pap\s+sent-username\s+\S+\s+password\s+(?:\d\s+)?)(\S+)/, tag: 'REDACTED_PASSWORD', stat: 'password' },  // 以下原本只寫在 anonCiscoIOS()，Arista／Ruijie／Planet／NX-OS 各自的函式缺漏，改為共用
   // sha512：Arista `enable password sha512 $6$…`
   { re: /^(enable\s+(?:secret|password)\s+(?:level\s+\d+\s+)?(?:\d\s+|sha512\s+)?)(\S+)/, tag: 'REDACTED_HASH', stat: 'password' },
@@ -1749,6 +1777,9 @@ function anonCiscoStyleSecrets(line, opts) {
   if (opts.user) line = line.replace(/^(snmp-server\s+user\s+)(\S+)/, (m, p, n) => p + anonUser(n));
   // PPP PAP 傳送的帳號名稱
   if (opts.user) line = line.replace(/^(\s+ppp\s+pap\s+sent-username\s+)(\S+)/, (m, p, n) => p + anonUser(n));
+  // controller Cellular profile 的帳號與 APN（UX59）
+  if (opts.user) line = line.replace(/^(\s*profile\s+id\s+\d+\b.*?\busername\s+)(\S+)/, (m, p, n) => p + anonUser(n));
+  if (opts.hostname) line = line.replace(/^(\s*profile\s+id\s+\d+\s+apn\s+)(\S+)/, (m, p, v) => p + anonHostname(v, 'apn', opts));
   return line;
 }
 function anonCiscoIOS(text, opts) {
@@ -3257,6 +3288,8 @@ const SERIAL_LABEL_RES = [
   new RegExp('(\\bSN\\s*:\\s*)' + SERIAL_VAL, 'g'),
   new RegExp('(\\bS\\/N\\s*[:=]?\\s*)' + SERIAL_VAL, 'g'),
   new RegExp('(^\\s*set\\s+sn\\s+")' + SERIAL_VAL, 'g'),
+  // SIM 卡 ICCID（UX59，FortiGate dataplan／lte-modem data-plan）
+  new RegExp('(^\\s*set\\s+iccid\\s+"?)' + SERIAL_VAL, 'g'),
   new RegExp('(^\\s*serial-id\\s+)' + SERIAL_VAL, 'g'),
   new RegExp('(<SerialNumber>)' + SERIAL_VAL, 'g'),
   new RegExp('(\\bProcessor\\s+(?:board\\s+)?ID\\s*:?\\s*)' + SERIAL_VAL, 'g'),
@@ -3478,7 +3511,7 @@ const LEAK_CAT_ORDER = ['adminCred', 'vpnPsk', 'aaaKey', 'snmpCommunity', 'snmpV
 const LEAK_CAT_RULES = [
   ['privateKey', /private[- ]?key|<prv>|certificate local|ssh local-(key|ca)/],
   ['aaaKey', /radius|tacacs|tacplus|shared[-_]secret|server-private|bindpw|\bldap\b|bind-?pw/],
-  ['otherSecret', /wwan|lte-modem|\blte\b|sim-pin|\bapn\b/],
+  ['otherSecret', /wwan|lte-modem|\blte\b|sim-pin|\bapn\b|cellular|simpin|pincode|\bpin=?\b|\+cpin|\bppps?\b/],
   ['wifi', /\bwpa|set-key|passphrase|\bwlan\b|wi-?fi|wireless|\bssid\b/],
   ['vpnPsk', /pre-?shared|pre-share|psksecret|isakmp|\bipsec\b|\bike(v[12])?\b|<shared_key>|\bpsk\b|phase1|\bvpn\b|openvpn/],
   ['snmpCommunity', /communit/],

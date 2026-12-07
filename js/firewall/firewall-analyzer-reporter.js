@@ -865,7 +865,7 @@ ${(()=>{ /* Palo Alto／Juniper SRX 數量上限（XN150）：只有超過或接
 ${optStats.some(x => !x[1]) ? `<p style="font-size:12px;color:#64748b;margin:-6px 0 18px">${esc(tr('rpt.stat_none').replace('{list}', optStats.filter(x => !x[1]).map(x => x[0]).join(tr('rpt.list_sep'))))}</p>` : ''}
 
 <div class="section" id="sec-audit">
-  <div class="section-title">🏥 ${tr('rpt.sec_audit')}（${health.grade} / ${health.score}）</div>
+  <div class="section-title">🏥 ${tr('rpt.sec_audit')}${_fwParen(`${health.grade} / ${health.score}`)}</div>
   ${health.issues.length ? `<div class="overflow"><table>
     <thead><tr><th>${tr('audit.col_check')}</th><th>${tr('audit.col_result')}</th></tr></thead>
     <tbody>${healthIssueRows}</tbody>

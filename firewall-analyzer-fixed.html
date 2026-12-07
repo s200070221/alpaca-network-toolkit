@@ -362,6 +362,8 @@ body[data-theme="light"] .p-orange{background:rgba(251,146,60,.2);color:#9a3412;
   /* Sum cards: 2-column fallback */
   .sum-wrap{grid-template-columns:repeat(auto-fit,minmax(80px,1fr));padding:10px 12px}
   .sum-card{padding:8px 10px}
+  /* 手機寬度卡片標題換行而不截斷（UX59：「WWAN DIAGNOS…」） */
+  .sum-card .sl{white-space:normal}
   /* Filter actions row */
   .filter-action{flex-wrap:wrap;gap:6px;padding:8px 12px}
   /* vdom-bar */

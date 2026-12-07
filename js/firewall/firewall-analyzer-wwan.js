@@ -168,7 +168,12 @@
         const lms = ((parsed.wwan && parsed.wwan.linkMonitors) || []).filter(l => l.status !== 'disable' && l.updateRoute !== 'disable');
         viaPri.forEach(r => { if (!lms.some(l => lc(l.srcintf) === lc(r.device))) res.backup.push({ iface: r.device, reason: 'notrack' }); });
       } else if (/cisco ios/.test(vendor)) {
-        viaPri.forEach(r => { if (!r.track) res.backup.push({ iface: r.device !== '-' ? r.device : r.gateway, reason: 'notrack' }); });
+        // 只寫下一跳、沒有出口介面的路由以「目的 → 下一跳」標示（UX59：原本把閘道位址當成介面名稱）；iface 仍放閘道供證據行比對
+        viaPri.forEach(r => {
+          if (r.track) return;
+          const dev = r.device && r.device !== '-' ? r.device : '';
+          res.backup.push({ iface: dev || r.gateway, label: dev || `${String(r.dst || '').trim()} → ${r.gateway}`, reason: 'notrack' });
+        });
       }
     }
 
