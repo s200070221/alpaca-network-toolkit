@@ -62,6 +62,36 @@ function _hsUnstableLines(u) {
   L.push('', tr('hs.unstable_note').replace('{other}', u.other).replace('{nohost}', u.nohost).replace('{time}', u.ts ? new Date(u.ts).toLocaleString(tkLocale()) : '—'));
   return L;
 }
+// 拓樸設計摘要（XN249）：設計頁分析後寫入 `_netAnalyzer_designSummary`，只有設備名稱、埠、VLAN 編號與數量；
+// 工作區還原可能寫入任何內容，逐欄驗證、不合格的項目略過
+const HS_DESIGN_KEY = '_netAnalyzer_designSummary', HS_SPOF_KINDS = ['device', 'member', 'link'];
+function _readDesignSummary() {
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(HS_DESIGN_KEY) || 'null'); } catch (e) { o = null; }
+  if (!o || typeof o !== 'object') return null;
+  const str = (v, n) => typeof v === 'string' && v.length > 0 && v.length <= (n || 64);
+  const int = v => (Number.isInteger(v) && v >= 0 ? v : 0), arr = v => (Array.isArray(v) ? v.slice(0, 10) : []);
+  const devices = int(o.devices);
+  if (!devices) return null;
+  const breaks = arr(o.breaks).filter(b => b && Number.isInteger(b.vlan) && b.vlan >= 1 && b.vlan <= 4094 && str(b.node) && str(b.port)).map(b => ({ vlan: b.vlan, node: b.node, port: b.port }));
+  const spof = arr(o.spof).filter(f => f && HS_SPOF_KINDS.includes(f.kind) && str(f.name, 200)).map(f => ({ kind: f.kind, name: f.name, n: int(f.n) }));
+  const stpAdvice = arr(o.stpAdvice).slice(0, 5).filter(a => a && str(a.root, 140) && str(a.suggest, 140)).map(a => ({ root: a.root, suggest: a.suggest }));
+  return { ts: Number.isFinite(o.ts) ? o.ts : 0, devices, links: int(o.links), nBreaks: Math.max(int(o.nBreaks), breaks.length), nSpof: Math.max(int(o.nSpof), spof.length),
+    breaks, spof, stpAdvice, stpMix: int(o.stpMix) };
+}
+const _hsDesignOver = g => tr('hs.design').replace('{d}', g.devices).replace('{l}', g.links).replace('{b}', g.nBreaks).replace('{s}', g.nSpof);
+function _hsDesignLines(g) {
+  if (!g) return [];
+  const L = ['', `## ${tr('hs.design_title')}`, '', '- ' + _hsDesignOver(g)];
+  if (g.breaks.length) L.push('- ' + tr('hs.design_break').replace('{list}', g.breaks.map(b => `VLAN ${b.vlan} @ ${b.node} ${b.port}`).join(tr('hs.sep'))));
+  if (g.spof.length) L.push('- ' + tr('hs.design_spof').replace('{list}', g.spof.map(f => `${f.name} (${f.n})`).join(tr('hs.sep'))));
+  if (g.stpAdvice.length) L.push('- ' + tr('hs.design_stp').replace('{list}', g.stpAdvice.map(a => `${a.root} → ${a.suggest}`).join(tr('hs.sep'))));
+  if (g.stpMix) L.push('- ' + tr('hs.design_mix'));
+  L.push('', tr('hs.design_note').replace('{time}', g.ts ? new Date(g.ts).toLocaleString(tkLocale()) : '—'));
+  return L.map(_hsMdLine);
+}
+// 名稱來自設計檔，寫進 Markdown 前去掉換行
+const _hsMdLine = x => String(x).replace(/\r?\n/g, ' ');
 const HS_GRADE_ORDER = ['F', 'D', 'C', 'B', 'A'];
 function _hsCell(v) { return String(v == null ? '' : v).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, ' '); }
 function _hsName(x) { return x.name || tr('hs.unnamed'); }
@@ -100,13 +130,14 @@ function _hsEggs(list) {
     if (up && !seen('_hsEggComeback_' + up.ts)) showEggToast(tr('egg.comeback').replace('{name}', _hsName(up)).replace('{old}', up.history[0].score).replace('{new}', up.score));
   } catch (e) { /* sessionStorage 不可用時略過 */ }
 }
-function buildHubHealthReport(list, now, unstable) {
+function buildHubHealthReport(list, now, unstable, design) {
   const devs = list.filter(x => x.tool !== 'log_analyzer');
   const logs = list.filter(x => x.tool === 'log_analyzer');
   const L = [`# ${tr('hs.report_title')}`, '', `- ${tr('hs.generated')}: ${(now || new Date()).toISOString()}`, ''];
   L.push(`## ${tr('hs.overview')}`, '');
   const uOver = unstable ? '- ' + tr('hs.unstable').replace('{n}', unstable.links.length).replace('{list}', unstable.links.slice(0, 5).map(l => `${_hsLinkText(l)} (${_hsLinkEv(l)})`).join(tr('hs.sep'))) : '';
-  if (!list.length) { L.push(unstable ? uOver : tr('hs.empty')); return L.concat(_hsUnstableLines(unstable), ['']).join('\n'); }
+  const dOver = design ? '- ' + _hsDesignOver(design) : '';
+  if (!list.length) { L.push(...[uOver, dOver].filter(Boolean)); if (!unstable && !design) L.push(tr('hs.empty')); return L.concat(_hsUnstableLines(unstable), _hsDesignLines(design), ['']).join('\n'); }
   L.push('- ' + tr('hs.count').replace('{sw}', devs.filter(x => x.tool === 'switch_analyzer').length).replace('{fw}', devs.filter(x => x.tool === 'firewall_analyzer').length).replace('{log}', logs.length));
   if (devs.length) {
     const dist = HS_GRADE_ORDER.slice().reverse().map(g => `${g} ${devs.filter(x => x.grade === g).length}`).join(tr('hs.sep'));
@@ -132,6 +163,7 @@ function buildHubHealthReport(list, now, unstable) {
   list.forEach(x => (x.top || []).forEach(t => { const k = String(t.label); (freq[k] = freq[k] || []).push(_hsName(x)); }));
   const common = Object.keys(freq).filter(k => freq[k].length > 1).sort((a, b) => freq[b].length - freq[a].length);
   if (uOver) L.push(uOver);
+  if (dOver) L.push(dOver);
   if (common.length) L.push('- ' + tr('hs.common').replace('{list}', common.slice(0, 5).map(k => `${k} (${freq[k].length})`).join(tr('hs.sep'))));
   L.push('', `## ${tr('hs.detail')}`, '',
     `| ${tr('hs.col_tool')} | ${tr('hs.col_name')} | ${tr('hs.col_time')} | ${tr('hs.col_grade')} | ${tr('hs.col_trend')} | ${tr('hs.col_history')} | ${tr('hs.col_risk')} | ${tr('hs.col_top')} | ${tr('hs.col_note')} |`,
@@ -147,13 +179,14 @@ function buildHubHealthReport(list, now, unstable) {
     L.push(`| ${_hsCell(tr('activity.tool_' + x.tool))} | ${_hsCell(_hsName(x) + (x.vendor ? ' (' + x.vendor + ')' : ''))} | ${_hsCell(x.ts ? new Date(x.ts).toLocaleString(tkLocale()) : '')} | ${grade} | ${_hsCell(_hsTrend(x) || '—')} | ${_hsCell(_hsSeries(x).length > 1 ? _hsSeries(x).join(' → ') : '—')} | ${x.crit || 0} / ${x.warn || 0} | ${_hsCell(top)} | ${_hsCell(note)} |`);
   });
   L.push(..._hsUnstableLines(unstable));
+  L.push(..._hsDesignLines(design));
   L.push('', `> ${tr('hs.source_note')}`, '');
   return L.join('\n');
 }
 // 入口頁卡片徽章文字（UX58）：摘要筆數與不穩定接線條數，兩者皆無時回空字串
 function _hsBadgeText() {
-  const n = _readToolSummaries().length, u = _readUnstableLinks();
-  return [n ? tr('hs.badge_sum').replace('{n}', n) : '', u ? tr('hs.badge_unstable').replace('{n}', u.links.length) : ''].filter(Boolean).join(' · ');
+  const n = _readToolSummaries().length, u = _readUnstableLinks(), g = _readDesignSummary();
+  return [n ? tr('hs.badge_sum').replace('{n}', n) : '', u ? tr('hs.badge_unstable').replace('{n}', u.links.length) : '', g ? tr('hs.badge_design').replace('{d}', g.devices) : ''].filter(Boolean).join(' · ');
 }
 function renderHealthSummary() {
   const t = document.getElementById('health-summary-title');
@@ -163,9 +196,9 @@ function renderHealthSummary() {
   if (cl) cl.textContent = tr('hub.activity_clear');
   const box = document.getElementById('health-summary-list');
   if (!box) return;
-  const list = _readToolSummaries(), u = _readUnstableLinks();
-  if (dl) dl.style.display = list.length || u ? '' : 'none';
-  if (cl) cl.style.display = list.length || u ? '' : 'none';
+  const list = _readToolSummaries(), u = _readUnstableLinks(), g = _readDesignSummary();
+  if (dl) dl.style.display = list.length || u || g ? '' : 'none';
+  if (cl) cl.style.display = list.length || u || g ? '' : 'none';
   box.innerHTML = '';
   // 不穩定接線（XN231）放第一列，名稱來自設定檔與 log，用 textContent
   if (u) {
@@ -174,7 +207,14 @@ function renderHealthSummary() {
     row.textContent = '⚡ ' + tr('hs.unstable').replace('{n}', u.links.length).replace('{list}', u.links.slice(0, 3).map(l => `${_hsLinkText(l)} (${_hsLinkEv(l)})`).join(tr('hs.sep')) + (u.links.length > 3 ? '…' : ''));
     box.appendChild(row);
   }
-  if (!list.length && !u) {
+  // 拓樸設計摘要（XN249），名稱來自設計檔，用 textContent
+  if (g) {
+    const row = document.createElement('div');
+    row.className = 'recent-anon-item'; row.setAttribute('data-hs-design', String(g.devices));
+    row.textContent = '🧩 ' + _hsDesignOver(g) + (g.stpMix ? ' | ' + tr('hs.design_mix_short') : '');
+    box.appendChild(row);
+  }
+  if (!list.length && !u && !g) {
     const e = document.createElement('div'); e.className = 'recent-anon-empty'; e.textContent = tr('hs.empty'); box.appendChild(e); return;
   }
   // 名稱與項目來自設定檔／log 內容，一律用 textContent 建構（比照 renderActivityTimeline 的 XSS 防護慣例）
@@ -195,7 +235,7 @@ function renderHealthSummary() {
   _hsEggs(list);
 }
 function downloadHubHealthReport() {
-  const blob = new Blob([buildHubHealthReport(_readToolSummaries(), null, _readUnstableLinks())], { type: 'text/markdown;charset=utf-8' });
+  const blob = new Blob([buildHubHealthReport(_readToolSummaries(), null, _readUnstableLinks(), _readDesignSummary())], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = 'network_health_report_' + Date.now() + '.md';
@@ -203,7 +243,7 @@ function downloadHubHealthReport() {
 }
 function clearHealthSummary() {
   if (!confirm(tr('hs.clear_confirm'))) return;
-  try { localStorage.removeItem('_netAnalyzer_summaries'); localStorage.removeItem(HS_UNSTABLE_KEY); } catch (e) {}
+  try { localStorage.removeItem('_netAnalyzer_summaries'); localStorage.removeItem(HS_UNSTABLE_KEY); localStorage.removeItem(HS_DESIGN_KEY); } catch (e) {}
   renderHealthSummary();
   if (typeof renderCards === 'function') renderCards();   // 卡片徽章（UX58）
 }

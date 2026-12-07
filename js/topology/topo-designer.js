@@ -287,6 +287,25 @@
     ls.forEach(l => { l.lag = g.id; });
     return { ok: true, lag: g };
   }
+  // 合成聚合失敗的原因（UX62）：addLag 回 lag_links 時說明是哪幾條線、另一端是哪些設備與可行做法
+  // 回傳 {code, p}：in_lag（已在其他聚合）、scatter（沒有共同的一端）、far（另一端多台；hint pair＝可先建跨機聚合 pair，stack＝改接同一組堆疊）
+  const LAG_WHY = ['in_lag', 'scatter', 'far'], LAG_WHY_HINTS = ['pair', 'stack'];
+  // p.list／p.links 以「、」串接；p.names 為陣列，畫面依介面語言重新串接
+  function lagWhy(d, idxs) {
+    const ls = [...new Set((idxs || []).map(Number))].map(i => d.links[i]).filter(Boolean);
+    const host = id => (devById(d, id) || {}).hostname || '', uName = u => { const p = (d.pairs || []).find(x => x.id === u); return p ? host(p.a) + '＋' + host(p.b) : host(u); };
+    const inLag = ls.filter(l => l.lag);
+    if (inLag.length) { const names = inLag.map(l => host(l.a.dev) + ' ' + l.a.port + ' ↔ ' + host(l.b.dev) + ' ' + l.b.port); return { code: 'in_lag', p: { links: names.join('、'), names } }; }
+    if (!ls.length) return null;
+    const ends = l => [unitOf(d, l.a.dev), unitOf(d, l.b.dev)];
+    const near = ends(ls[0]).find(u => ls.every(l => ends(l).includes(u)));
+    if (near == null) return { code: 'scatter', p: {} };
+    const far = [...new Set(ls.map(l => { const e = ends(l); return e[0] === near ? e[1] : e[0]; }))];
+    if (far.length < 2) return null;
+    const devs = far.map(u => devById(d, u)).filter(Boolean);
+    const pairOk = far.length === 2 && devs.length === 2 && devs[0].vendor === devs[1].vendor && PAIR_VENDORS.includes(devs[0].vendor);
+    return { code: 'far', p: { near: uName(near), list: far.map(uName).join('、'), names: far.map(uName), n: far.length, vendor: pairOk ? vendorName(devs[0].vendor) : '' }, hint: pairOk ? 'pair' : 'stack' };
+  }
   function removeLag(d, id) {
     if (!lagById(d, id)) return { ok: false, code: 'lag_links' };
     d.lags = d.lags.filter(g => g.id !== id);
@@ -666,7 +685,7 @@
       if (groups.size < 2) return;
       // 斷在哪：一端放行、另一端沒放行的線
       const breaks = g.edges.filter(e => edgeCarries(e, v) === false && (carries(e.a.cfg, v) || carries(e.b.cfg, v)))
-        .map(e => { const bad = carries(e.a.cfg, v) ? e.b : e.a; return { edge: e.id, node: nameOf(bad.node), port: bad.port }; });
+        .map(e => { const bad = carries(e.a.cfg, v) ? e.b : e.a; return { edge: e.id, node: nameOf(bad.node), nodeId: bad.node, end: bad === e.a ? 'a' : 'b', port: bad.port }; });
       splits.push({ vlan: +v, groups: [...groups.values()].map(x => x.sort()), breaks });
     });
     return { components: phys.n, loops, roots, undef, splits };
@@ -782,6 +801,130 @@
       out.push({ root, suggest: r.node, devs });
     });
     return out;
+  }
+
+  // ── 跨廠牌 STP 預設模式（XN248）：只列有官方文件依據的廠牌，其餘視為未查證；on：預設是否啟用（null＝文件未明確寫）
+  // mode：rpvst／pvst 屬每個 VLAN 一棵樹，mstp／rstp／stp 屬標準生成樹；兩類混用時只靠 CST／CIST 互通
+  const STP_DEFAULTS = {
+    cisco: { mode: 'rpvst', on: true, src: 'https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9300/software/release/17-12/configuration_guide/lyr2/b_1712_lyr2_9300_cg/configuring_spanning_tree_protocol.html' },
+    cisco_nxos: { mode: 'rpvst', on: true, src: 'https://developer.cisco.com/docs/cisco-nexus-3000-and-9000-series-nx-api-rest-sdk-user-guide-and-api-reference/latest/configuring-stp' },
+    'dell-os10': { mode: 'rpvst', on: true, src: 'https://www.dell.com/support/kbdoc/en-us/000317735/smartfabric-os10-spanning-tree-protocol-mit-vlt' },
+    arista: { mode: 'mstp', on: true, src: 'https://www.arista.com/en/um-eos/eos-spanning-tree-protocol' },
+    juniper: { mode: 'rstp', on: true, src: 'https://www.juniper.net/documentation/us/en/software/junos/stp-l2/topics/topic-map/spanning-tree-configuring-rstp.html' },
+    aruba: { mode: 'mstp', on: null, src: 'https://arubanetworking.hpe.com/techdocs/AOS-CX/10.13/PDF/cli_6200.pdf' },
+  };
+  const STP_MODES = ['rpvst', 'pvst', 'mstp', 'rstp', 'stp'];
+  const stpFamily = m => (m === 'rpvst' || m === 'pvst' ? 'pvst' : 'std');
+  // 每個實體連通塊（有接線的設備）：PVST 類與標準類混用、或有預設關閉的設備時提醒；有提醒或多廠牌時一併列出未查證的設備
+  // 回傳 [{groups:[{mode, names, src}], off:[names], unknown:[names], mixed}]
+  function stpModeMix(d) {
+    const g = l2Graph(d, { physical: true }), comps = compsOf(g), linked = new Set(d.links.flatMap(l => [l.a.dev, l.b.dev])), out = [];
+    for (let c = 0; c < comps.n; c++) {
+      const devs = d.devices.filter(x => linked.has(x.id) && comps.comp.get(x.id) === c);
+      if (devs.length < 2) continue;
+      const byMode = new Map(), off = [], unknown = [];
+      devs.forEach(x => {
+        const s = STP_DEFAULTS[x.vendor];
+        if (!s) { unknown.push(x.hostname); return; }
+        if (!byMode.has(s.mode)) byMode.set(s.mode, []);
+        byMode.get(s.mode).push(x.hostname);
+        if (s.on === false) off.push(x.hostname);
+      });
+      const mixed = new Set([...byMode.keys()].map(stpFamily)).size > 1, vendors = new Set(devs.map(x => x.vendor)).size;
+      if (!mixed && !off.length && !(vendors > 1 && unknown.length)) continue;
+      const src = m => (Object.values(STP_DEFAULTS).find(s => s.mode === m) || {}).src || '';
+      out.push({ groups: STP_MODES.filter(m => byMode.has(m)).map(m => ({ mode: m, names: byMode.get(m), src: src(m) })), off, unknown, mixed });
+    }
+    return out;
+  }
+
+  // ── VLAN 中斷補放行（XN246）：edge 為 l2Graph(d) 的邊編號、end 為沒放行的一端；該邊每條實體線（聚合的全部成員）
+  // 在這個單位那一端的 trunk 允許清單加入 vlan。access 端不改（改 access VLAN 會改變用途），回 access
+  function vlanFixPlan(d, edge, end, vlan) {
+    const g = l2Graph(d), e = g.edges[edge], v = +vlan;
+    if (!e || (end !== 'a' && end !== 'b') || !hasVlan(d, v)) return { ok: false, code: 'link' };
+    const unit = e[end].node, out = [];
+    for (const i of e.refs) {
+      const l = d.links[i], k = unitOf(d, l.a.dev) === unit ? 'a' : 'b', cfg = l[k].cfg;
+      if (!cfg || cfg.mode !== 'trunk') return { ok: false, code: 'access' };
+      const p = parseVlanList(cfg.vlans);
+      if (p.all || p.ids.includes(v)) continue;
+      out.push({ i, end: k, dev: l[k].dev, port: l[k].port, before: cfg.vlans, after: vlanText(p.ids.concat(v)) });
+    }
+    return out.length ? { ok: true, vlan: v, changes: out } : { ok: false, code: 'link' };
+  }
+  function applyVlanFix(d, plan) {
+    if (!plan || !plan.ok) return { ok: false, code: 'link' };
+    for (const c of plan.changes) {
+      const cur = d.links[c.i] && d.links[c.i][c.end].cfg;
+      const r = setEndCfg(d, c.i, c.end, { mode: 'trunk', vlans: c.after, nativeVlan: cur ? cur.nativeVlan : '' });
+      if (!r.ok) return r;
+    }
+    return { ok: true, n: plan.changes.length };
+  }
+
+  // ── 單點故障建議第二條上行（XN247）：只處理單一條線的單點故障。對端在 pair 時改接 pair 另一台（雙歸），否則接同一對設備；
+  // 兩端各取第一個未用、速率與原線該端相同的埠（堆疊優先另一個成員），設定複製原線；原線在聚合時加入同一組，否則建議新建（兩端最小可用編號）
+  function secondUplinkPlan(d, i) {
+    const l = d.links[i];
+    if (!l) return { ok: false, code: 'link' };
+    const pa = pairOfDev(d, l.a.dev), pb = pairOfDev(d, l.b.dev);
+    if (pa && pa === pb) return { ok: false, code: 'link' };
+    const other = (p, dev) => (p.a === dev ? p.b : p.a);
+    const A = !pb && pa ? other(pa, l.a.dev) : l.a.dev, B = pb ? other(pb, l.b.dev) : l.b.dev;
+    const pick = (dev, ref) => {
+      const rx = devById(d, ref.dev), x = devById(d, dev);
+      if (!rx || !x) return null;
+      const r = portObjsOf(rx).find(p => p.name === ref.port) || {}, used = usedPorts(d, dev);
+      const same = portObjsOf(x).filter(p => !p.mgmt && !used.has(lc(p.name)) && p.speed === r.speed);
+      const alt = dev === ref.dev && r.member != null ? same.find(p => p.member !== r.member) : null;
+      return (alt || same[0] || {}).name || null;
+    };
+    const portA = pick(A, l.a), portB = pick(B, l.b);
+    if (!portA || !portB) return { ok: false, code: 'no_port', dev: !portA ? A : B };
+    const free = unit => { const u = usedLagNums(d, unit); let n = 1; while (u.has(n)) n++; return n; };
+    const copy = c => (c ? Object.assign({}, c) : null);
+    return { ok: true, a: { dev: A, port: portA, cfg: copy(l.a.cfg) }, b: { dev: B, port: portB, cfg: copy(l.b.cfg) },
+      lag: l.lag ? { join: l.lag } : { aNum: free(unitOf(d, l.a.dev)), bNum: free(unitOf(d, l.b.dev)) } };
+  }
+  // 把一條線加入既有聚合：兩端單位須與聚合成員相同（同一 pair 內的聚合以實體設備比對）
+  function joinLag(d, idx, id) {
+    const g = lagById(d, id), l = d.links[idx], m = lagMembers(d, id)[0];
+    if (!g || !l || l.lag || !m) return { ok: false, code: 'lag_links' };
+    const intra = unitOf(d, m.a.dev) === unitOf(d, m.b.dev), U = dev => (intra ? dev : unitOf(d, dev));
+    const want = [U(m.a.dev), U(m.b.dev)].sort().join('|'), got = [U(l.a.dev), U(l.b.dev)].sort().join('|');
+    if (want !== got) return { ok: false, code: 'lag_links' };
+    l.lag = id;
+    return { ok: true, lag: g };
+  }
+  // 套用：新增線、兩端設定複製原線、加入或新建聚合（withLag 為 false 時不建）；任何一步失敗就移除剛加的線
+  function applySecondUplink(d, i, plan, withLag) {
+    if (!plan || !plan.ok || !d.links[i]) return { ok: false, code: 'link' };
+    const r = addLink(d, { dev: plan.a.dev, port: plan.a.port }, { dev: plan.b.dev, port: plan.b.port }, null);
+    if (!r.ok) return r;
+    const n = d.links.length - 1;
+    d.links[n].a.cfg = plan.a.cfg ? Object.assign({}, plan.a.cfg) : null;
+    d.links[n].b.cfg = plan.b.cfg ? Object.assign({}, plan.b.cfg) : null;
+    let g = { ok: true };
+    if (plan.lag.join) g = joinLag(d, n, plan.lag.join);
+    else if (withLag) g = addLag(d, [i, n], { aNum: plan.lag.aNum, bNum: plan.lag.bNum, mode: 'active' });
+    if (!g.ok) { removeLink(d, n); return g; }
+    return { ok: true, link: n, lag: g.lag || null };
+  }
+
+  // ── 入口頁健檢摘要（XN249）：只有設備名稱、埠、VLAN 編號與數量，不含設定內容；設計空白回 null ──
+  const SUM_MAX = 10;
+  function designSummary(d) {
+    if (!d.devices.length) return null;
+    const name = id => (devById(d, id) || {}).hostname || '';
+    const an = l2Analyze(l2Graph(d), d.vlans.map(v => v.id)), st = designStp(d), nm = id => (st.g.nodes.find(n => n.id === id) || {}).name || '';
+    const brk = an.splits.flatMap(x => x.breaks.map(b => ({ vlan: x.vlan, node: b.node, port: b.port }))), fails = designFailures(d);
+    const linkName = l => name(l.a.dev) + ' ' + l.a.port + ' ↔ ' + name(l.b.dev) + ' ' + l.b.port;
+    return { ts: Date.now(), devices: d.devices.length, links: d.links.length, nBreaks: brk.length, nSpof: fails.length,
+      breaks: brk.slice(0, SUM_MAX),
+      spof: fails.slice(0, SUM_MAX).map(f => ({ kind: f.kind, name: f.kind === 'link' ? linkName(d.links[f.cable]) : name(f.node) + (f.kind === 'member' ? ' #' + f.member : ''), n: f.cut.length })),
+      stpAdvice: stpAdvice(d).slice(0, 5).map(a => ({ root: nm(a.root), suggest: nm(a.suggest) })),
+      stpMix: stpModeMix(d).filter(m => m.mixed).length };
   }
 
   // ── 單點故障（XN213）：只依接線判斷（不含電源、控制平面等因素） ──
@@ -1299,10 +1442,10 @@
   const api = {
     cleanEvents, linkEvents, EV_KINDS, designEol, unstableOf,
     addPair, removePair, setPeer, pairIssues, PAIR_VENDORS, PAIR_ISSUE_TYPES, unitOf,
-    readDesignRaw, changeDevice, canStack, devPortObjs, normMemberModels, isMixedStack, STACK_VENDORS, MAX_MEMBERS, parallelOffsets, l2Graph, carries, edgeCarries, l2Analyze, l2Path, L2P_REASONS, failureImpact, designFailures, FAIL_KINDS, setStpPri, stpTree, designStp, stpAdvice, demoDesign, demoDesignMulti, stpCost, speedBps, STP_PRI_DEFAULT, autoLayout, makeHistory, designToSvg, designToDrawio, designToMermaid,
+    readDesignRaw, changeDevice, canStack, devPortObjs, normMemberModels, isMixedStack, STACK_VENDORS, MAX_MEMBERS, parallelOffsets, l2Graph, carries, edgeCarries, l2Analyze, l2Path, L2P_REASONS, failureImpact, designFailures, FAIL_KINDS, setStpPri, stpTree, designStp, stpAdvice, STP_DEFAULTS, STP_MODES, stpModeMix, designSummary, vlanFixPlan, applyVlanFix, secondUplinkPlan, joinLag, applySecondUplink, demoDesign, demoDesignMulti, stpCost, speedBps, STP_PRI_DEFAULT, autoLayout, makeHistory, designToSvg, designToDrawio, designToMermaid,
     VENDORS, VENDOR_IDS, vendorName, shortPort, modelChoices, findModel, portsOf, newDesign, addDevice, removeDevice, moveDevice, addLink, removeLink,
     usedPorts, buildDesign, parseDesign, canvasSvg, canvasH, DESIGN_ERR_CODES, ERR_CODES, MAX_DEVICES, MAX_LINKS, MAX_VLANS, CANVAS_W, CANVAS_H, MAX_H, BOX_W, BOX_H,
-    addLag, removeLag, LAG_MODES, LAG_NUM_MAX,
+    addLag, lagWhy, LAG_WHY, LAG_WHY_HINTS, removeLag, LAG_MODES, LAG_NUM_MAX,
     parseVlanList, vlanText, addVlan, removeVlan, normCfg, setEndCfg, linkIssues, linkState, LINK_ISSUE_TYPES, ISSUE_LEVEL, generatorModel, diffWorkOrder,
     cableBom, uplinkStats, portPlan, shutFreeSummary, PP_USES, designDiff, DIFF_TYPES, DIFF_STATUS,
   };
@@ -1467,12 +1610,22 @@
   let portEvs = [];
   const evText = e => (EV_KINDS.includes(e.kind) ? tr('td.ev_kind_' + e.kind) : e.kind) + (e.count ? ' ×' + e.count : '');
   const evTip = evs => T('td.ev_tip', { list: evs.map(e => e.host + ' ' + e.port + ' ' + evText(e)).join(tr('td.list_sep')) });
+  let l2Fix = null, spofAdd = null, sumLast = '';
   let hist = null, l2Res = null, l2Vlan = '', draftWait = false, spofSel = null, spofList = [], l2Tab = 'vlan', lagFold = new Set(), l2Adv = false;
   const snapshot = () => JSON.stringify(buildDesign(D));
   const draftOn = () => !!$('td-draft-on') && $('td-draft-on').checked;
   function saveDraft() { if (!draftOn() || draftWait) return; try { localStorage.setItem(DRAFT_KEY, snapshot()); } catch (e) { /* 空間不足或停用時略過 */ } }
+  const colon = () => (lang === 'en' ? ': ' : '：');
+  // 入口頁健檢摘要（XN249）：內容沒變時不重寫；設計空白時移除
+  const SUM_KEY = '_netAnalyzer_designSummary';
+  function saveSummary() {
+    const v = designSummary(D), body = v ? JSON.stringify(Object.assign({}, v, { ts: 0 })) : '';
+    if (body === sumLast) return;
+    sumLast = body;
+    try { if (v) localStorage.setItem(SUM_KEY, JSON.stringify(v)); else localStorage.removeItem(SUM_KEY); } catch (e) { /* 略過 */ }
+  }
   function changed() {
-    l2Res = null; spofSel = null;
+    l2Res = null; spofSel = null; l2Fix = null; spofAdd = null;
     if (hist) hist.push(snapshot());
     saveDraft();
     render();
@@ -1497,9 +1650,18 @@
     const pv = $('td-l2p-vlan'), pk = pv.value;
     pv.innerHTML = D.vlans.map(v => `<option value="${v.id}"${String(v.id) === pk ? ' selected' : ''}>${v.id}${v.name ? ' ' + esc(v.name) : ''}</option>`).join('');
     const g = l2Graph(D), r = l2Analyze(g, D.vlans.map(v => v.id)), out = [];
+    // 補放行（XN246）：trunk 端給按鈕，按下展開預覽與套用；access 端只提示
+    const fixHtml = (b, v) => {
+      const k = b.edge + ',' + b.end + ',' + v, p = vlanFixPlan(D, b.edge, b.end, v);
+      if (!p.ok) return p.code === 'access' ? ` <span class="hint" data-td-l2-fix-access>${esc(tr('td.l2_fix_access'))}</span>` : '';
+      const pv = l2Fix !== k ? '' : `<div data-td-l2-fix-preview style="margin:4px 0;padding:6px 8px;border:1px solid var(--border);border-radius:6px;color:var(--text)">${esc(tr('td.l2_fix_preview'))}`
+        + p.changes.map(c => `<div class="mono" style="font-size:12px">${esc(nameOfId(c.dev) + ' ' + c.port + colon() + c.before + ' → ' + c.after)}</div>`).join('')
+        + `<div class="row" style="margin-top:4px"><button class="btn btn-sm" type="button" data-td-l2-fix-apply="${k}">${esc(tr('td.l2_fix_apply'))}</button><button class="btn btn-sm" type="button" data-td-fix-cancel>${esc(tr('td.fix_cancel'))}</button></div></div>`;
+      return ` <button class="btn btn-sm" type="button" data-td-l2-fix="${k}" aria-expanded="${l2Fix === k}">${esc(T('td.l2_fix', { vlan: v }))}</button>${pv}`;
+    };
     const linkTxt = id => { const e = g.edges[id]; return nameOfId(e.a.node) + ' ' + e.a.port + ' ↔ ' + nameOfId(e.b.node) + ' ' + e.b.port; };
     r.splits.forEach(x => out.push(`<div data-td-l2="split" style="color:var(--red)">${esc(T('td.l2_split', { vlan: x.vlan, groups: x.groups.map(gr => gr.join('、')).join(' ｜ ') }))}`
-      + x.breaks.map(b => `<div style="margin-left:14px">${esc(T('td.l2_break', { node: b.node, port: b.port, link: linkTxt(b.edge) }))}</div>`).join('') + '</div>'));
+      + x.breaks.map(b => `<div style="margin-left:14px">${esc(T('td.l2_break', { node: b.node, port: b.port, link: linkTxt(b.edge) }))}${fixHtml(b, x.vlan)}</div>`).join('') + '</div>'));
     r.loops.forEach(x => out.push(`<div data-td-l2="loop" style="color:var(--yellow)">${esc(T('td.l2_loop', { nodes: x.nodes.join('、'), n: x.edges.length }))}</div>`));
     r.roots.forEach(x => out.push(`<div data-td-l2="root">${esc(T('td.l2_root', { name: x.name, n: x.nodes }))}</div>`));
     if (r.undef.length) out.push(`<div data-td-l2="undef" style="color:var(--dim)">${esc(T('td.l2_undef', { n: r.undef.length }))}</div>`);
@@ -1517,8 +1679,14 @@
       const ids = n.devs || [n.id], rp = stp.rootPort.get(n.id), cur = n.devs ? (devPri(n.devs[0]) === devPri(n.devs[1]) ? devPri(n.devs[0]) : '') : devPri(n.id);
       return `<tr data-td-stp-node="${esc(n.id)}"><td>${esc(n.name)}${stp.roots.includes(n.id) ? ' <b data-td-stp-root>★</b>' : ''}</td><td><select data-td-stp-pri="${esc(ids.join(','))}">${priOpts(cur)}</select></td><td>${stp.dist.get(n.id)}</td><td class="mono" style="font-size:12px">${rp ? rpTxt(rp) : '-'}</td></tr>`;
     });
+    // 跨廠牌 STP 預設模式（XN248）：連結來自固定的官方文件表
+    const mix = stpModeMix(D).map(m => `<div data-td-stp="mix" style="color:var(--yellow);margin-bottom:4px">`
+      + (m.mixed ? `<div>${esc(tr('td.stp_mix'))}</div>` : '')
+      + (m.groups.length ? `<div>${esc(tr('td.stp_mix_modes'))}${m.groups.map(gr => `<a href="${esc(gr.src)}" target="_blank" rel="noopener noreferrer">${esc(tr('td.stp_mode_' + gr.mode))}</a>${colon()}${esc(gr.names.join(tr('td.list_sep')))}`).join(lang === 'en' ? '; ' : '；')}</div>` : '')
+      + (m.off.length ? `<div>${esc(T('td.stp_mix_off', { list: m.off.join(tr('td.list_sep')) }))}</div>` : '')
+      + (m.unknown.length ? `<div data-td-stp-unknown style="color:var(--dim)">${esc(T('td.stp_mix_unknown', { list: m.unknown.join(tr('td.list_sep')) }))}</div>` : '') + '</div>').join('');
     const so2 = $('td-stp-out');
-    if (so2) so2.innerHTML = !D.links.length ? `<div class="hint">${esc(tr('td.no_links'))}</div>` : advice + stp.roots.map(r => `<div data-td-stp="root">${esc(T('td.stp_root', { name: stpNode(r).name, pri: stp.pri.get(r) }))}</div>`).join('')
+    if (so2) so2.innerHTML = !D.links.length ? `<div class="hint">${esc(tr('td.no_links'))}</div>` : mix + advice + stp.roots.map(r => `<div data-td-stp="root">${esc(T('td.stp_root', { name: stpNode(r).name, pri: stp.pri.get(r) }))}</div>`).join('')
       + (stp.blocked.length ? stp.blocked.map(b => `<div data-td-stp="blocked" style="color:var(--yellow)">${esc(T('td.stp_blocked', { link: linkOf(stp.g.edges[b.edge]), node: stpNode(b.node).name, port: b.port }))}</div>`).join('') : `<div data-td-stp="none" style="color:var(--green)">${esc(tr('td.stp_none_blocked'))}</div>`)
       + `<div style="overflow-x:auto"><table><thead><tr><th>${esc(tr('td.stp_col_bridge'))}</th><th>${esc(tr('td.stp_col_pri'))}</th><th>${esc(tr('td.stp_col_cost'))}</th><th>${esc(tr('td.stp_col_rootport'))}</th></tr></thead><tbody>${stpRows.join('')}</tbody></table></div>`;
     // 單點故障（XN213）
@@ -1529,12 +1697,24 @@
     spofList.forEach(f => { f.ev = evL.size > 0 && unstable(f); });
     spofList = spofList.filter(f => f.ev).concat(spofList.filter(f => !f.ev));
     if (spofSel != null && !spofList[spofSel]) spofSel = null;
+    // 建議第二條上行（XN247）預覽：新線兩端、設定同原線、聚合（加入既有或勾選新建）
+    const addHtml = (f, i) => {
+      const p = secondUplinkPlan(D, f.cable), box = 'flex-basis:100%;margin:4px 0;padding:6px 8px;border:1px solid var(--border);border-radius:6px;color:var(--text)';
+      if (!p.ok) return `<div data-td-spof-add-preview style="${box}">${esc(p.code === 'no_port' ? T('td.spof_add_no_port', { host: nameOfId(p.dev) }) : tr('td.err_link'))}</div>`;
+      const lg = p.lag.join ? lagById(D, p.lag.join) : null;
+      return `<div data-td-spof-add-preview style="${box}"><div class="mono" style="font-size:12px">${esc(T('td.spof_add_preview', { a: nameOfId(p.a.dev) + ' ' + p.a.port, b: nameOfId(p.b.dev) + ' ' + p.b.port }))}</div>`
+        + (lg ? `<div>${esc(T('td.spof_add_join', { name: lagName(lg) }))}</div>`
+          : `<label style="display:block"><input type="checkbox" data-td-spof-lag checked> ${esc(T('td.spof_add_lag', { name: 'Po' + p.lag.aNum + (p.lag.aNum === p.lag.bNum ? '' : '/' + p.lag.bNum) }))}</label>`)
+        + `<div class="row" style="margin-top:4px"><button class="btn btn-sm" type="button" data-td-spof-add-apply="${i}">${esc(tr('td.spof_add_apply'))}</button><button class="btn btn-sm" type="button" data-td-fix-cancel>${esc(tr('td.fix_cancel'))}</button></div></div>`;
+    };
     const so = $('td-spof-out');
     if (so) so.innerHTML = !D.links.length ? `<div class="hint">${esc(tr('td.no_links'))}</div>` : spofList.length ? spofList.map((f, i) => {
       const name = nameOfId(f.node), cutTxt = f.cut.map(nameOfId).join('、');
       const l = f.kind === 'link' ? D.links[f.cable] : null, link = l ? nameOfId(l.a.dev) + ' ' + l.a.port + ' ↔ ' + nameOfId(l.b.dev) + ' ' + l.b.port : '';
       return `<div data-td-spof-item="${f.kind}" style="display:flex;gap:6px;align-items:baseline;flex-wrap:wrap">${f.ev ? `<b data-td-spof-ev style="color:#f59e0b">${esc(tr('td.ev_badge'))}</b>` : ''}<span style="color:${f.cut.length > 1 ? 'var(--red)' : 'var(--yellow)'}">${esc(T('td.spof_' + f.kind, { name, member: f.member || '', link, cut: cutTxt, n: f.cut.length }))}</span>`
-        + `<button class="btn btn-sm" data-td-spof="${i}">${esc(tr(spofSel === i ? 'td.spof_hide' : 'td.spof_show'))}</button></div>`;
+        + `<button class="btn btn-sm" data-td-spof="${i}">${esc(tr(spofSel === i ? 'td.spof_hide' : 'td.spof_show'))}</button>`
+        + (f.kind === 'link' ? `<button class="btn btn-sm" type="button" data-td-spof-add="${i}" aria-expanded="${spofAdd === i}">${esc(tr('td.spof_add'))}</button>` : '')
+        + (f.kind === 'link' && spofAdd === i ? addHtml(f, i) : '') + '</div>';
     }).join('') : `<div data-td-spof-item="none" style="color:var(--green)">${esc(tr('td.spof_none'))}</div>`;
     // 埠事件摘要（XN230）
     const eb = $('td-ev-bar');
@@ -1542,6 +1722,7 @@
       eb.hidden = !portEvs.length;
       eb.innerHTML = portEvs.length ? `<span data-td-ev-sum>${esc(T('td.ev_sum', { n: portEvs.length, links: evL.size, spof: spofList.filter(f => f.kind === 'link' && f.ev).length }))}</span> <button class="btn btn-sm" data-td-ev-clear>${esc(tr('td.ev_clear'))}</button>` : '';
     }
+    saveSummary();
     // 分頁（UX40）：標籤帶數量，只顯示目前分頁
     const cnt = { vlan: r.splits.length + r.loops.length, stp: stp.blocked.length, spof: spofList.length, path: null };
     // 進階分析（STP／單點故障／路徑）預設收起（RV15）；收起時把進階分頁的數量加在按鈕上，避免藏住問題
@@ -2035,8 +2216,14 @@
     });
     $('td-lag-add').addEventListener('click', () => {
       if (!lagPick.size) { say(tr('td.lag_pick_none'), true); return; }
-      const r = addLag(D, [...lagPick].sort((x, y) => x - y), { aNum: $('td-lag-a').value, bNum: $('td-lag-b').value, mode: $('td-lag-mode').value });
-      if (!r.ok) { say(tr('td.err_' + r.code), true); return; }
+      const idxs = [...lagPick].sort((x, y) => x - y), r = addLag(D, idxs, { aNum: $('td-lag-a').value, bNum: $('td-lag-b').value, mode: $('td-lag-mode').value });
+      if (!r.ok) {
+        // 線的組合不對時說明原因與做法（UX62）
+        const w = r.code === 'lag_links' ? lagWhy(D, idxs) : null;
+        if (w && w.p.names) { const j = w.p.names.join(tr('td.list_sep')); if (w.code === 'in_lag') w.p.links = j; else w.p.list = j; }
+        say(w ? T('td.lag_why_' + w.code, w.p) + (w.hint ? ' ' + T('td.lag_why_hint_' + w.hint, w.p) : '') : tr('td.err_' + r.code), true);
+        return;
+      }
       lagPick = new Set(); $('td-lag-a').value = ''; $('td-lag-b').value = '';
       changed();
       say(T('td.lag_added', { name: lagName(r.lag), n: lagMembers(D, r.lag.id).length }));
@@ -2060,6 +2247,24 @@
       if (t.closest('#td-adv-toggle')) { l2Adv = !l2Adv; if (!l2Adv) l2Tab = 'vlan'; render(); return; }
       const tb = t.closest('[data-td-tab]');
       if (tb) { l2Tab = tb.getAttribute('data-td-tab'); render(); return; }
+      const lf2 = t.closest('[data-td-l2-fix]');
+      if (lf2) { const k = lf2.getAttribute('data-td-l2-fix'); l2Fix = l2Fix === k ? null : k; spofAdd = null; render(); return; }
+      const la = t.closest('[data-td-l2-fix-apply]');
+      if (la) {
+        const [edge, end, v] = la.getAttribute('data-td-l2-fix-apply').split(','), r = applyVlanFix(D, vlanFixPlan(D, +edge, end, +v));
+        if (!r.ok) { say(tr(r.code === 'access' ? 'td.l2_fix_access' : 'td.err_' + r.code), true); return; }
+        changed(); say(T('td.l2_fix_done', { vlan: v, n: r.n })); return;
+      }
+      if (t.closest('[data-td-fix-cancel]')) { l2Fix = null; spofAdd = null; render(); return; }
+      const sa = t.closest('[data-td-spof-add]');
+      if (sa) { const i = +sa.getAttribute('data-td-spof-add'); spofAdd = spofAdd === i ? null : i; l2Fix = null; render(); return; }
+      const sp = t.closest('[data-td-spof-add-apply]');
+      if (sp) {
+        const f = spofList[+sp.getAttribute('data-td-spof-add-apply')], cb = document.querySelector('[data-td-spof-lag]');
+        const p = f && secondUplinkPlan(D, f.cable), r = p && p.ok ? applySecondUplink(D, f.cable, p, !cb || cb.checked) : { ok: false, code: (p && p.code) || 'link' };
+        if (!r.ok) { say(r.code === 'no_port' ? T('td.spof_add_no_port', { host: nameOfId(p.dev) }) : tr('td.err_' + r.code), true); return; }
+        changed(); say(T('td.spof_add_done', { a: nameOfId(p.a.dev) + ' ' + p.a.port, b: nameOfId(p.b.dev) + ' ' + p.b.port })); return;
+      }
       const fx = t.closest('[data-td-stp-fix]');
       if (fx) { if (fx.getAttribute('data-td-stp-fix').split(',').every(id => setStpPri(D, id, 4096).ok)) changed(); return; }
       const lf = t.closest('[data-td-lag-fold]');
