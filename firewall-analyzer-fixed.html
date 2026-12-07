@@ -187,7 +187,7 @@ input[type=file]{display:none}
 /* 多表格分頁（行動網路、SD-WAN、DNS 等）的子表格（UX60）：原本沒有內距與表頭樣式，欄位擠在一起 */
 #tbl-wrap table:not(.data-tbl){border-collapse:collapse;font-size:12px}
 .wwan-jump{color:var(--accent);text-decoration:underline dotted;cursor:pointer}
-.wwan-fix{margin-top:4px}.wwan-fix summary{cursor:pointer;color:var(--accent)}.wwan-fix pre{margin:4px 0;padding:6px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;font-size:11px;color:var(--text);white-space:pre;overflow-x:auto;max-width:min(640px,calc(100vw - 120px))}#tbl-wrap tr.wwan-fix-row>td{padding-top:0}
+.wwan-fix{margin-top:4px}.wwan-fix summary{cursor:pointer;color:var(--accent)}.wwan-fix pre{margin:4px 0;padding:6px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;font-size:11px;color:var(--text);white-space:pre;overflow-x:auto;max-width:min(640px,calc(100vw - 120px))}#tbl-wrap tr.wwan-fix-row>td{padding-top:0}.wwan-fix-row[hidden]{display:none}.wwan-fix-bar{margin:0 0 6px}.wwan-fix-tg{margin-top:4px;padding:0;border:0;background:none;color:var(--accent);font-size:11px;cursor:pointer}
 @keyframes wwanFlash{from{background:rgba(0,200,240,.28)}to{background:transparent}}
 #tbl-wrap tr.wwan-flash>td{animation:wwanFlash 1.6s ease-out}
 #tbl-wrap table:not(.data-tbl)>thead>tr>th{padding:6px 10px;text-align:left;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--text-dim);border-bottom:1px solid var(--border);white-space:nowrap;background:var(--surface2)}
@@ -614,6 +614,7 @@ body[data-theme="light"] .p-orange{background:rgba(251,146,60,.2);color:#9a3412;
   <!-- 無法解析設定檔回報提示（2026-09-29 新增）：renderReportBar() 依 fwReportTrigger() 顯示 -->
   <div id="report-bar" style="display:none;margin:8px 16px 0;padding:8px 12px;border-left:3px solid var(--yellow);background:var(--surface2);border-radius:4px;font-size:12px"></div>
   <div id="fwq-bar" role="status" style="display:none;margin:8px 16px 0;padding:8px 12px;border-left:3px solid var(--accent);background:var(--surface2);border-radius:4px;font-size:12px"></div>
+  <div id="fwww-bar" role="status" style="display:none;margin:8px 16px 0;padding:8px 12px;border-left:3px solid var(--accent);background:var(--surface2);border-radius:4px;font-size:12px"></div>
   <div id="next-bar" role="status" style="display:none;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 16px 0;padding:8px 12px;border:1px solid var(--border);background:var(--surface2);border-radius:6px;font-size:12px"></div>
   <div id="fw-print-header"></div>
 

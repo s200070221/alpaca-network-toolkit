@@ -1046,7 +1046,8 @@ function fwWwanBtn(is) {
   if (!is || (is.category !== 'wwanSimFlip' && is.category !== 'wwanUnstable')) return '';
   const host = (is.relatedHosts || [])[0] || '';
   if (!FW_WWAN_HOST_RE.test(host)) return '';
-  return `<button class="fwq-btn swq-btn" data-fw-wwan="${esc(host)}" title="${esc(tr('fwww.btn_tip'))}" aria-label="${esc(tr('fwww.btn_tip'))}">📶</button> `;
+  // 帶文字的按鈕（UX61）：只有圖示時容易漏看，自成一行放在樣本前面
+  return `<button type="button" class="fwww-btn" data-fw-wwan="${esc(host)}" title="${esc(tr('fwww.btn_tip'))}">📶 ${esc(tr('fwww.btn'))}</button>`;
 }
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', e => {
   const b = e.target && e.target.closest && e.target.closest('[data-fw-wwan]');

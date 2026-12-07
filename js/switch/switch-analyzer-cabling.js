@@ -57,7 +57,8 @@
 
   // 設定檔後面附上 show lldp／cdp neighbors detail 輸出時（Oxidized、RANCID 或手動收集常見），從同一份文字讀出鄰居。
   // 只在看到鄰居輸出專屬的欄位標題時才解析，避免把設定檔內容當成鄰居資料
-  const LLDP_MARK = /^\s*(Device ID:|Local Intf:|Chassis id:|LLDP neighbor-information of port|Remote Identifier:|NeighborIndex:|LLDP Information from Neighbor:|Neighbor's chassis id:|Local Interface\s*:|Local information:)/im;
+  // Arista（「  - Port ID type:」）與 Aruba CX（「SystemName      :」）的鄰居輸出原本認不出來，接線卡片讀不到鄰居（UX61 補上）
+  const LLDP_MARK = /^\s*(Device ID:|Local Intf:|Chassis id:|LLDP neighbor-information of port|Remote Identifier:|NeighborIndex:|LLDP Information from Neighbor:|Neighbor's chassis id:|Local Interface\s*:|Local information:|-\s+Port ID type:|SystemName\s+:)/im;
   function lldpFromText(text, vendor) {
     if (typeof LLDPParser === 'undefined' || !LLDP_MARK.test(String(text || ''))) return [];
     try { return (LLDPParser.parse(String(text), vendor) || []).filter(n => n && n.localPort && n.neighbor); } catch (e) { return []; }
@@ -829,11 +830,65 @@
     'CORE-SW Gi1/0/3 <-> FG-EDGE internal1',
     'FG-EDGE wan1 <-> ISP-ROUTER ge-0/0/0'].join('\n');
   const DEMO = { configs: [{ file: 'demo_CORE-SW.cfg', text: DEMO_CORE }, { file: 'demo_ACC-SW1.cfg', text: DEMO_ACC1 }, { file: 'demo_ACC-SW2.cfg', text: DEMO_ACC2 }], firewall: DEMO_FW, links: DEMO_LINKS };
+  // 多廠牌接線範例（UX61，?demo=cabling-multi 與資產清冊「多廠牌接線範例」）：Arista 核心、H3C Comware 與 Aruba CX 存取各附自己格式的
+  // 鄰居輸出（格式依各解析器與 test_config 的 lldp_*_test.txt），Juniper EX 沒有鄰居輸出、以自訂串線接到 ACC-CX；
+  // ACC-CX 往核心的 trunk 刻意少放行 VLAN 30（兩端設定不一致）；防火牆沿用 DEMO_FW
+  const DEMO_M_CORE = [
+    '! Command: show running-config', '! device: CORE-A (DCS-7050SX3-48YC8, EOS-4.31.2F)', '! Sample config - RFC 5737 documentation IPs only, not a real device',
+    'hostname CORE-A', '!', 'vlan 10', '   name USERS', 'vlan 20', '   name VOICE', 'vlan 30', '   name SERVERS', 'vlan 40', '   name MGMT', '!',
+    'interface Ethernet1', '   description to ACC-H3C', '   switchport mode trunk', '   switchport trunk allowed vlan 10,20,30,40', '!',
+    'interface Ethernet2', '   description to ACC-CX', '   switchport mode trunk', '   switchport trunk allowed vlan 10,20,30,40', '!',
+    'interface Ethernet48', '   description FG-EDGE internal1', '   switchport access vlan 40', '!',
+    'interface Vlan40', '   ip address 192.0.2.1/24', '!', 'end',
+    'CORE-A#show lldp neighbors detail',
+    'Interface Ethernet1 detected 1 LLDP neighbors:', '',
+    '  Neighbor 0200.5e00.0101/Ten-GigabitEthernet1/0/25, age 12 seconds', '  Discovered 1 day, 2:03:04 ago; Last changed 1 day, 2:03:04 ago',
+    '  - Chassis ID type: MAC address (4)', '    Chassis ID     : 0200.5e00.0101', '  - Port ID type: Interface name (5)', '    Port ID     : "Ten-GigabitEthernet1/0/25"',
+    '  - System Name: "ACC-H3C"', '  - System Description: "H3C Comware Platform Software"', '  - Management Address Subtype: IPv4 (1)', '    Management Address        : 192.0.2.21', '',
+    'Interface Ethernet2 detected 1 LLDP neighbors:', '',
+    '  Neighbor 0200.5e00.0201/1/1/25, age 9 seconds', '  Discovered 1 day, 2:03:04 ago; Last changed 1 day, 2:03:04 ago',
+    '  - Chassis ID type: MAC address (4)', '    Chassis ID     : 0200.5e00.0201', '  - Port ID type: Interface name (5)', '    Port ID     : "1/1/25"',
+    '  - System Name: "ACC-CX"', '  - System Description: "Aruba 6300M ArubaOS-CX"', '  - Management Address Subtype: IPv4 (1)', '    Management Address        : 192.0.2.22', '',
+    'Interface Ethernet48 detected 1 LLDP neighbors:', '',
+    '  Neighbor 0200.5e00.0021/internal1, age 20 seconds', '  Discovered 1 day, 2:03:04 ago; Last changed 1 day, 2:03:04 ago',
+    '  - Chassis ID type: MAC address (4)', '    Chassis ID     : 0200.5e00.0021', '  - Port ID type: Interface name (5)', '    Port ID     : "internal1"',
+    '  - System Name: "FG-EDGE"', '  - System Description: "FortiGate-60F"', '  - Management Address Subtype: IPv4 (1)', '    Management Address        : 192.0.2.254', ''].join('\n');
+  const DEMO_M_H3C = [
+    '# Sample config - RFC 5737 documentation IPs only, not a real device',
+    ' sysname ACC-H3C', '#', 'vlan 10', '#', 'vlan 20', '#', 'vlan 30', '#', 'vlan 40', '#',
+    'interface GigabitEthernet1/0/1', ' description PC-301', ' port access vlan 10', '#',
+    'interface Ten-GigabitEthernet1/0/25', ' description uplink CORE-A', ' port link-type trunk', ' port trunk permit vlan 10 20 30 40', '#', 'return',
+    '<ACC-H3C>display lldp neighbor-information',
+    'LLDP neighbor-information of port 25 [Ten-GigabitEthernet1/0/25]:', '  Neighbor index   : 1', '  Chassis ID type  : MAC address', '  Chassis ID       : 0200-5e00-0001',
+    '  Port ID type     : Interface name', '  Port ID          : Ethernet1', '  Port description : to ACC-H3C', '  System name      : CORE-A',
+    '  System description: Arista Networks EOS', '  Management address type  : IPv4', '  Management address       : 192.0.2.1', ''].join('\n');
+  const DEMO_M_CX = [
+    '! Sample config - RFC 5737 documentation IPs only, not a real device',
+    'hostname ACC-CX', '!', 'vlan 10,20,30,40', '!',
+    'interface 1/1/1', '    description AP-2F', '    no shutdown', '    vlan access 10', '!',
+    'interface 1/1/25', '    description uplink CORE-A', '    no shutdown', '    vlan trunk allowed 10,20,40', '!',
+    'interface 1/1/27', '    description to ACC-JUN', '    no shutdown', '    vlan trunk allowed 10,20,30', '!',
+    'ACC-CX# show lldp neighbor-info detail',
+    'LLDP Neighbor Information', '-------------------------',
+    'Port            : 1/1/25', 'Neighbor Index  : 1', 'ChassisID type  : mac-address', 'ChassisID       : 02:00:5e:00:00:01',
+    'Port ID type    : interface-name', 'Port ID         : Ethernet2', 'TTL             : 120 seconds', 'SystemName      : CORE-A',
+    'System Description: Arista Networks EOS', '  IPv4 address  : 192.0.2.1', ''].join('\n');
+  const DEMO_M_JUN = [
+    '# Sample config - RFC 5737 documentation IPs only, not a real device',
+    'system {', '    host-name ACC-JUN;', '}',
+    'interfaces {', '    ge-0/0/0 {', '        description PRINTER-3F;', '        unit 0 {', '            family ethernet-switching {', '                interface-mode access;',
+    '                vlan {', '                    members 20;', '                }', '            }', '        }', '    }',
+    '    xe-0/1/0 {', '        description uplink ACC-CX;', '        unit 0 {', '            family ethernet-switching {', '                interface-mode trunk;',
+    '                vlan {', '                    members [ 10 20 30 ];', '                }', '            }', '        }', '    }', '}',
+    'vlans {', '    USERS {', '        vlan-id 10;', '    }', '    VOICE {', '        vlan-id 20;', '    }', '    SERVERS {', '        vlan-id 30;', '    }', '}'].join('\n');
+  const DEMO_MULTI_LINKS = ['ACC-CX 1/1/27 <-> ACC-JUN xe-0/1/0', 'FG-EDGE wan1 <-> ISP-ROUTER ge-0/0/0'].join('\n');
+  const DEMO_MULTI = { configs: [{ file: 'demo_CORE-A_arista.cfg', text: DEMO_M_CORE }, { file: 'demo_ACC-H3C_comware.cfg', text: DEMO_M_H3C }, { file: 'demo_ACC-CX_aoscx.cfg', text: DEMO_M_CX }, { file: 'demo_ACC-JUN_junos.conf', text: DEMO_M_JUN }],
+    firewall: DEMO_FW, links: DEMO_MULTI_LINKS };
   // 範例的防火牆與自訂串線帶進卡片狀態（交換器設定由 app 的 invAddTexts() 加入清冊）
-  function loadDemoExtras() {
+  function loadDemoExtras(kind) {
     const r = parsePanelExport(JSON.stringify(DEMO_FW));
     if (r.ok) { const at = _imported.findIndex(x => hostKey(x.imported.hostname) === hostKey(r.dev.hostname)); if (at >= 0) _imported[at] = { imported: r.dev }; else _imported.push({ imported: r.dev }); }
-    _linksText = '# ' + String(T('ptopo.demo_comment')).replace(/[\r\n]+/g, ' ') + '\n' + DEMO_LINKS;
+    _linksText = '# ' + String(T(kind === 'multi' ? 'ptopo.demo_comment_multi' : 'ptopo.demo_comment')).replace(/[\r\n]+/g, ' ') + '\n' + (kind === 'multi' ? DEMO_MULTI_LINKS : DEMO_LINKS);
     _importMsg = '';
   }
 
@@ -957,7 +1012,7 @@
   }
   // 清冊還沒有設備時，資產清冊頁顯示已帶入的事件數
   const portEventsNote = () => _events.length ? `<div data-ptopo-ev-pending style="font-size:12px;color:var(--orange,#f59e0b);margin-bottom:8px">⚡ ${esc2(T('ptopo.ev_pending', { n: _events.length }))}</div>` : '';
-  const api = { matchPortEvents, setPortEvents, designEvents, unstableLinks, UNSTABLE_MAX, portEvents, portEventsNote, EV_WHERE, vlanSplits, cablingToDesign, compareDesign, portCfg, SKIP_REASONS, CMP_KINDS, replaceDevice, lldpOf, cablingToDrawio, cablingToMermaid, projectData, parseProject, applyProject, reset, PROJ_ERR_CODES, linkIssues, DEMO, loadDemoExtras, parsePanelExport, IMPORT_ERR_CODES, lldpFromText, parseManualNeighbors, manualNeighbors, neighborOnly, portKey, hostKey, parseCustomLinks, buildCabling, cablingSvg, cablingHtml, cablingDownloadSvg, LINK_KINDS, REASONS, LINK_ERR_CODES: ['syntax', 'host', 'port', 'extmax'], setLinksText: t => { _linksText = String(t || ''); } };
+  const api = { matchPortEvents, setPortEvents, designEvents, unstableLinks, UNSTABLE_MAX, portEvents, portEventsNote, EV_WHERE, vlanSplits, cablingToDesign, compareDesign, portCfg, SKIP_REASONS, CMP_KINDS, replaceDevice, lldpOf, cablingToDrawio, cablingToMermaid, projectData, parseProject, applyProject, reset, PROJ_ERR_CODES, linkIssues, DEMO, DEMO_MULTI, loadDemoExtras, parsePanelExport, IMPORT_ERR_CODES, lldpFromText, parseManualNeighbors, manualNeighbors, neighborOnly, portKey, hostKey, parseCustomLinks, buildCabling, cablingSvg, cablingHtml, cablingDownloadSvg, LINK_KINDS, REASONS, LINK_ERR_CODES: ['syntax', 'host', 'port', 'extmax'], setLinksText: t => { _linksText = String(t || ''); } };
   if (typeof window !== 'undefined') window.SwCabling = api;
   return api;
 })();

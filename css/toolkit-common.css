@@ -64,6 +64,7 @@
 /* UX29：手機寬度加大點擊目標（至少 32px）；8 頁相同，只影響 ≤720px */
 @media (max-width:720px){
   .lang-btn,.theme-btn,#theme-btn,.tools-nav-btn,#tools-nav-btn,.sb-toggle,.howto-copy,.rm-btn,.note-btn,.btn-sm,#t-back,#t-intel-builder,#send-to-tool-select,#filter-preset-select,#sec-nav-sel{min-height:32px;min-width:32px}
+  .fwww-btn{min-height:32px}
   .actor-link,.fwq-btn,.rel-btn,#t-intel-builder,.tag-more,#ws-export-btn,#ws-import-btn{display:inline-block;padding:6px 4px;min-height:32px;box-sizing:border-box}
   #gl-search{min-height:32px}
   .fwq-btn{min-width:32px;text-align:center}
@@ -77,6 +78,11 @@
   #topbar #tb-title{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #topbar #tb-actions{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;margin-left:0}
   #topbar #tb-actions>*{flex:none}
+  /* UX61：結果上方的健康度提示列（防火牆／交換器分析的 #next-bar；log 的 .next-bar 另有換行規則）在手機寬度不換行：
+     文字可縮、按鈕一列橫向捲動，避免整列佔掉四分之一個畫面；inline style 有 flex-wrap，所以加 !important */
+  #next-bar:not(.next-bar){flex-wrap:nowrap!important;overflow-x:auto;padding:6px 10px!important;margin:6px 10px 0!important}
+  #next-bar:not(.next-bar)>span{flex:0 1 auto;min-width:130px}
+  #next-bar:not(.next-bar)>.btn,#next-bar:not(.next-bar)>button,#next-bar:not(.next-bar)>details{flex:none;white-space:nowrap}
 }
 /* 共用快捷鍵說明框（XN217，toolkit-common.js tkShortcuts） */
 #tk-keys{position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}

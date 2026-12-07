@@ -301,19 +301,27 @@ window.buildWwanDiagHtml=buildWwanDiagHtml;
 function wwanSnippetHtml(x, ww){
   const sn=typeof wwanFixSnippet==='function'?wwanFixSnippet(x, ww):'';
   if(!sn) return '';
-  return `<details class="wwan-fix"><summary>${esc(tr('wwan.fix_snippet'))}</summary><pre>${esc('# '+tr('wwan.fix_draft_note')+'\n'+sn)}</pre><button type="button" class="btn btn-ghost btn-sm" data-wwan-copy>${esc(tr('wwan.fix_copy'))}</button></details>`;
+  return `<div class="wwan-fix"><pre>${esc('# '+tr('wwan.fix_draft_note')+'\n'+sn)}</pre><button type="button" class="btn btn-ghost btn-sm" data-wwan-copy>${esc(tr('wwan.fix_copy'))}</button></div>`;
 }
+// 複製全部草稿（UX61）：各片段開頭的草稿註記只留第一個
+function wwanJoinDrafts(texts){
+  return (texts||[]).map((t,i)=>i?String(t).replace(/^#[^\n]*\n/,''):String(t)).join('\n\n');
+}
+window.wwanJoinDrafts=wwanJoinDrafts;
 function buildWwanDiagHtml(dx, names, ww){
   const head=`<div style="margin-top:4px;font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px">🩺 ${tr('wwan.dx_title')}</div>`;
   if(!dx.length) return head+`<div style="font-size:12px;color:var(--green);margin-bottom:12px">✓ ${tr('wwan.dx_none')}</div>`;
   const sevPill=s=>s==='high'?pill(tr('wwan.sev_high'),'p-deny'):s==='medium'?pill(tr('wwan.sev_medium'),'p-warn'):pill(tr('wwan.sev_low'),'p-dim');
-  let h=head+`<div style="overflow-x:auto"><table data-wwan-dx><thead><tr><th>${tr('wwan.dx_col_sev')}</th><th>${tr('wwan.dx_col_item')}</th><th>${tr('wwan.dx_col_obj')}</th><th>${tr('wwan.dx_col_fix')}</th></tr></thead><tbody>`;
-  dx.forEach(x=>{
-    const k=wwanDxKey(x.id);
-    h+=`<tr><td>${sevPill(x.sev)}</td><td>${esc(tr('wwan.dx_'+k))}</td><td class="mono" style="font-size:11px">${wwanObjHtml(x.obj, names)}</td><td style="font-size:11px;color:var(--text-dim)">${esc(tr('wwan.fix_'+k))}</td></tr>`;
+  const sns=dx.map(x=>wwanSnippetHtml(x, ww));
+  // 草稿收在診斷列下一列，預設收起；有草稿時表格上方放「全部展開」「複製全部草稿」（UX61）
+  const bar=sns.some(Boolean)?`<div class="wwan-fix-bar"><button type="button" class="btn btn-ghost btn-sm" data-wwan-fix-all>${esc(tr('wwan.fix_all_open'))}</button> <button type="button" class="btn btn-ghost btn-sm" data-wwan-copy-all>${esc(tr('wwan.fix_copy_all'))}</button></div>`:'';
+  let h=head+bar+`<div style="overflow-x:auto"><table data-wwan-dx><thead><tr><th>${tr('wwan.dx_col_sev')}</th><th>${tr('wwan.dx_col_item')}</th><th>${tr('wwan.dx_col_obj')}</th><th>${tr('wwan.dx_col_fix')}</th></tr></thead><tbody>`;
+  dx.forEach((x,i)=>{
+    const k=wwanDxKey(x.id), sn=sns[i];
+    const tg=sn?`<div><button type="button" class="wwan-fix-tg" data-wwan-fix-toggle aria-expanded="false">▸ ${esc(tr('wwan.fix_snippet'))}</button></div>`:'';
+    h+=`<tr><td>${sevPill(x.sev)}</td><td>${esc(tr('wwan.dx_'+k))}</td><td class="mono" style="font-size:11px">${wwanObjHtml(x.obj, names)}</td><td style="font-size:11px;color:var(--text-dim)">${esc(tr('wwan.fix_'+k))}${tg}</td></tr>`;
     // 修正指令草稿放在下一列跨全部欄位，避免撐寬表格（手機寬度，B3）
-    const sn=wwanSnippetHtml(x, ww);
-    if(sn) h+=`<tr class="wwan-fix-row"><td colspan="4">${sn}</td></tr>`;
+    if(sn) h+=`<tr class="wwan-fix-row" hidden><td colspan="4">${sn}</td></tr>`;
   });
   return h+'</tbody></table></div>';
 }

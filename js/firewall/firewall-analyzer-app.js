@@ -1049,6 +1049,7 @@ function onParsed(){
     showSection(_onlyWlcUpload()&&WIFI_DATA?'wifi':'summary');
     _applyPendingFwQuery();
     if(_fwWwanEvents&&!_fwPendingQuery)showSection('wwan');
+    if(window._fwRenderFwwwBar)window._fwRenderFwwwBar();
     renderNextBar();
   }
 
@@ -1182,10 +1183,23 @@ function onParsed(){
     const fallback=()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();done();};
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,fallback);else fallback();
   });
+  // 修正草稿展開／收起與複製全部（UX61）
+  const _wwanFixSet=(tg,open)=>{const row=tg.closest('tr').nextElementSibling;if(!row||!row.classList.contains('wwan-fix-row'))return;row.hidden=!open;tg.setAttribute('aria-expanded',String(open));tg.textContent=(open?'▾ ':'▸ ')+tr('wwan.fix_snippet');};
+  $('tbl-wrap').addEventListener('click',e=>{
+    const t=e.target.closest&&e.target.closest('[data-wwan-fix-toggle],[data-wwan-fix-all],[data-wwan-copy-all]'); if(!t)return;
+    if(t.hasAttribute('data-wwan-fix-toggle')){_wwanFixSet(t,t.getAttribute('aria-expanded')!=='true');return;}
+    const tgs=[...document.querySelectorAll('#tbl-wrap [data-wwan-fix-toggle]')];
+    if(t.hasAttribute('data-wwan-fix-all')){const open=tgs.some(g=>g.getAttribute('aria-expanded')!=='true');tgs.forEach(g=>_wwanFixSet(g,open));t.textContent=tr(open?'wwan.fix_all_close':'wwan.fix_all_open');return;}
+    const txt=wwanJoinDrafts([...document.querySelectorAll('#tbl-wrap .wwan-fix pre')].map(p=>p.textContent));
+    const done=()=>{t.textContent=tr('wwan.fix_copied');setTimeout(()=>{t.textContent=tr('wwan.fix_copy_all');},1500);};
+    const fallback=()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');}catch(_){}ta.remove();done();};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,fallback);else fallback();
+  });
   $('tbl-wrap').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const t=e.target.closest&&e.target.closest('[data-wwan-jump]');if(t){e.preventDefault();_wwanJump(t.dataset.wwanJump);}});
   window._triggerLangRefresh=function(){
     if(CURRENT_SECTION && PARSED) showSection(CURRENT_SECTION);
     renderReportBar();
+    if(window._fwRenderFwwwBar)window._fwRenderFwwwBar();
     // perms view 也重繪（若已開啟）
     if(PARSED && document.getElementById('view-perms') && document.getElementById('view-perms').style.display!=='none') renderPermissions();
     // 新舊設定比對結果為靜態 innerHTML，非 data-i18n 屬性可自動翻譯，語言切換時需手動重繪
@@ -3951,6 +3965,7 @@ function onParsed(){
     $('tb-actions').style.display='none';$('tb-title').textContent=tr('title');$('tb-meta').textContent='';delete $('tb-meta').dataset.ts;
     ACTIVE_VDOM='__all__'; const bar=$('vdom-bar'); if(bar)bar.style.display='none';
     updBtn();showView('upload');
+    if(window._fwRenderFwwwBar)window._fwRenderFwwwBar();
   }
   window.resetAll=resetAll;
 
@@ -4021,8 +4036,22 @@ function onParsed(){
   window._fwSetWwanEvents = function(obj) {
     const v = wwanEventsSanitize(obj); if (!v) return;
     _fwWwanEvents = v;
+    renderFwwwBar();
     if (PARSED) { const n = $('nav-wwan'); if (n) n.style.display = ''; showSection('wwan'); }
   };
+  // 收到 log 事件但還沒載入設定時的提示列（UX61）：載入設定後事件改顯示在行動網路頁，提示列收起
+  function renderFwwwBar() {
+    const b = $('fwww-bar'); if (!b) return;
+    if (!_fwWwanEvents || PARSED) { b.style.display = 'none'; b.innerHTML = ''; return; }
+    b.style.display = 'block';
+    b.innerHTML = esc(tr('wwan.ev_pending').replace('{host}', _fwWwanEvents.host).replace('{n}', _fwWwanEvents.items.length).replace('{page}', tr('nav.wwan')))
+      + ` <button type="button" class="btn btn-ghost btn-sm" data-fwww-cancel>${esc(tr('fwq.cancel'))}</button>`;
+  }
+  window._fwRenderFwwwBar = renderFwwwBar;
+  $('fwww-bar').addEventListener('click', e => {
+    if (!(e.target.closest && e.target.closest('[data-fwww-cancel]'))) return;
+    _fwWwanEvents = null; renderFwwwBar();
+  });
   $('tbl-wrap').addEventListener('click', e => {
     if (!(e.target.closest && e.target.closest('[data-wwan-ev-clear]'))) return;
     _fwWwanEvents = null;

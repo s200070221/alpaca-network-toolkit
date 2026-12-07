@@ -16,6 +16,7 @@ function renderInventoryCard(){
     <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px">🔗 ${esc(tr('inv.lldp_place'))}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
       <label style="${btn}">${esc(tr('inv.add_btn'))}<input type="file" id="inv-files" multiple accept=".txt,.cfg,.conf,.log,.rsc,.json" onchange="invAddFiles(this)"></label>
+      <button style="${btn2}" onclick="invLoadCablingDemo('multi')" title="${esc(tr('inv.demo_cabling_multi_tip'))}">${esc(tr('inv.demo_cabling_multi'))}</button>
       <button style="${btn2}" onclick="invLoadCablingDemo()" title="${esc(tr('inv.demo_cabling_tip'))}">${esc(tr('inv.demo_cabling'))}</button>
       ${invRows.length?`<button style="${btn2}" onclick="invExportCSV()">${esc(tr('inv.csv_btn'))}</button><button style="${btn2}" onclick="invRows=[];invTexts=[];invFails=[];invParsed=[];invNbOnly=[];invReplaced=[];goldResult=null;if(window.SwCabling)SwCabling.reset();navGo('inventory')">${esc(tr('inv.clear_btn'))}</button>`:''}
     </div>`;
@@ -415,10 +416,11 @@ function invAddTexts(names,texts){
   navGo('inventory');
 }
 // 接線拓樸範例（XN192）：三台合成交換器（附 LLDP 輸出）＋一台防火牆前面板＋自訂串線；已載入過同名範例檔時不重複加入
-function invLoadCablingDemo(){
+// kind＝'multi'：多廠牌接線範例（UX61）；其餘為單一廠牌範例
+function invLoadCablingDemo(kind){
   if(!window.SwCabling)return;
-  const D=window.SwCabling.DEMO,cfgs=D.configs.filter(c=>!invRows.some(r=>r.file===c.file));
-  window.SwCabling.loadDemoExtras();
+  const D=kind==='multi'?window.SwCabling.DEMO_MULTI:window.SwCabling.DEMO,cfgs=D.configs.filter(c=>!invRows.some(r=>r.file===c.file));
+  window.SwCabling.loadDemoExtras(kind);
   if(cfgs.length)invAddTexts(cfgs.map(c=>c.file),cfgs.map(c=>c.text));else navGo('inventory');
   setTimeout(()=>{const c=document.getElementById('ptopo-card');if(c&&c.scrollIntoView)c.scrollIntoView({block:'start'});},0);
 }
@@ -776,7 +778,10 @@ tkGlossary();   // 共用 toolkit-common.js
 // DOMContentLoaded 而非 load：load 會等外部字型樣式表，連不到 Google Fonts 時範例要等到逾時才出現
 document.addEventListener('DOMContentLoaded', function () { if (/[?&]demo=1(?:&|$)/.test(location.search)) setTimeout(function () { loadSampleConfig(); }, 0); });
 // ?demo=cabling：開頁即到資產清冊載入接線拓樸範例（XN192）
-document.addEventListener('DOMContentLoaded', function () { if (/[?&]demo=cabling(?:&|$)/.test(location.search)) setTimeout(function () { invLoadCablingDemo(); }, 0); });
+document.addEventListener('DOMContentLoaded', function () {
+  if (/[?&]demo=cabling(?:&|$)/.test(location.search)) setTimeout(function () { invLoadCablingDemo(); }, 0);
+  if (/[?&]demo=cabling-multi(?:&|$)/.test(location.search)) setTimeout(function () { invLoadCablingDemo('multi'); }, 0);
+});
 // ?view=inventory：開頁即到資產清冊（入口頁「多台接線拓樸」卡片，UX39）
 document.addEventListener('DOMContentLoaded', function () { if (/[?&]view=inventory(?:&|$)/.test(location.search) && !/[?&]demo=/.test(location.search)) setTimeout(function () { navGo('inventory'); }, 0); });
 

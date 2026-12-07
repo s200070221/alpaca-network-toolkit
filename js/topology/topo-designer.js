@@ -912,6 +912,31 @@
     return autoLayout(d);
   }
 
+  // 多廠牌範例（UX61）：Arista 核心 pair（MLAG）、Cisco 堆疊／H3C IRF／Aruba CX 存取以跨機聚合雙歸、Dell OS10 伺服器交換器；
+  // 刻意留兩個讓分析抓得到的狀況：ACC-CX 往核心的聚合沒放行 VLAN 30（Juniper 那台的 VLAN 30 在接線上中斷），
+  // ACC-JUN 只單線接在 ACC-CX 下（單點故障）。型號都取自型號資料，埠名由各型號展開
+  function demoDesignMulti() {
+    const d = newDesign(), all4 = { mode: 'trunk', vlans: '10,20,30,40' };
+    [[10, 'USERS'], [20, 'VOICE'], [30, 'SERVERS'], [40, 'MGMT']].forEach(([id, name]) => addVlan(d, { id, name }));
+    const dev = o => addDevice(d, o).dev, link = (a, pa, b, pb, cfg) => { addLink(d, { dev: a.id, port: pa }, { dev: b.id, port: pb }, cfg || all4); return d.links.length - 1; };
+    const c1 = dev({ hostname: 'CORE-1', vendor: 'arista', model: '7050sx3-48yc8' }), c2 = dev({ hostname: 'CORE-2', vendor: 'arista', model: '7050sx3-48yc8' });
+    setStpPri(d, c1.id, 4096); setStpPri(d, c2.id, 4096);
+    addPair(d, c1.id, c2.id, { domain: '1' });
+    const peer = ['Ethernet55/1', 'Ethernet56/1'].map(p => { const i = link(c1, p, c2, p, { mode: 'trunk', vlans: 'all' }); setPeer(d, i, true); return i; });
+    addLag(d, peer, { aNum: 1000, bNum: 1000 });
+    const dual = (a, pa, pb, coreIf, bNum, cfg) => addLag(d, [link(a, pa, c1, coreIf, cfg), link(a, pb, c2, coreIf, cfg)], { aNum: 1, bNum });
+    dual(dev({ hostname: 'ACC-C9K', vendor: 'cisco', model: 'c9300-24', members: 2 }), 'TenGigabitEthernet1/1/1', 'TenGigabitEthernet2/1/1', 'Ethernet1', 11);
+    dual(dev({ hostname: 'ACC-H3C', vendor: 'h3c', model: 'hpe5130-24', members: 2 }), 'Ten-GigabitEthernet1/0/25', 'Ten-GigabitEthernet2/0/25', 'Ethernet2', 12);
+    const cx = dev({ hostname: 'ACC-CX', vendor: 'aruba', model: 'aruba6300m-24' });
+    dual(cx, '1/1/25', '1/1/26', 'Ethernet3', 13);
+    // ACC-CX 端少放行 VLAN 30（兩條成員同樣設定，聚合本身一致）
+    d.links.forEach((l, i) => { if (l.a.dev === cx.id && l.b.dev !== cx.id) setEndCfg(d, i, 'a', { mode: 'trunk', vlans: '10,20,40' }); });
+    dual(dev({ hostname: 'SRV-DELL', vendor: 'dell-os10', model: 's5248f-on' }), 'ethernet1/1/49', 'ethernet1/1/50', 'Ethernet4', 20, { mode: 'trunk', vlans: '30,40' });
+    const jun = dev({ hostname: 'ACC-JUN', vendor: 'juniper', model: 'ex2300-24' });
+    link(jun, 'xe-0/1/0', cx, '1/1/27', { mode: 'trunk', vlans: '10,20,30' });
+    return autoLayout(d);
+  }
+
   // ── 復原／重做（XN209）：快照為設計檔 JSON 字串，最多 max 份 ──
   function makeHistory(max) {
     const lim = max || 50;
@@ -1274,7 +1299,7 @@
   const api = {
     cleanEvents, linkEvents, EV_KINDS, designEol, unstableOf,
     addPair, removePair, setPeer, pairIssues, PAIR_VENDORS, PAIR_ISSUE_TYPES, unitOf,
-    readDesignRaw, changeDevice, canStack, devPortObjs, normMemberModels, isMixedStack, STACK_VENDORS, MAX_MEMBERS, parallelOffsets, l2Graph, carries, edgeCarries, l2Analyze, l2Path, L2P_REASONS, failureImpact, designFailures, FAIL_KINDS, setStpPri, stpTree, designStp, stpAdvice, demoDesign, stpCost, speedBps, STP_PRI_DEFAULT, autoLayout, makeHistory, designToSvg, designToDrawio, designToMermaid,
+    readDesignRaw, changeDevice, canStack, devPortObjs, normMemberModels, isMixedStack, STACK_VENDORS, MAX_MEMBERS, parallelOffsets, l2Graph, carries, edgeCarries, l2Analyze, l2Path, L2P_REASONS, failureImpact, designFailures, FAIL_KINDS, setStpPri, stpTree, designStp, stpAdvice, demoDesign, demoDesignMulti, stpCost, speedBps, STP_PRI_DEFAULT, autoLayout, makeHistory, designToSvg, designToDrawio, designToMermaid,
     VENDORS, VENDOR_IDS, vendorName, shortPort, modelChoices, findModel, portsOf, newDesign, addDevice, removeDevice, moveDevice, addLink, removeLink,
     usedPorts, buildDesign, parseDesign, canvasSvg, canvasH, DESIGN_ERR_CODES, ERR_CODES, MAX_DEVICES, MAX_LINKS, MAX_VLANS, CANVAS_W, CANVAS_H, MAX_H, BOX_W, BOX_H,
     addLag, removeLag, LAG_MODES, LAG_NUM_MAX,
@@ -1567,8 +1592,8 @@
   }
   function render() {
     $('td-canvas').innerHTML = D.devices.length ? canvasSvg(D, sel, T, viewOpts())
-      : `<div class="hint">${esc(tr('td.empty_canvas'))}</div><div class="row" style="margin-top:6px"><button class="btn" type="button" data-td-empty="add">${esc(tr('td.empty_add'))}</button><button class="btn" type="button" data-td-empty="demo">${esc(tr('td.demo'))}</button></div>`;
-    $('td-demo').hidden = !D.devices.length;   // 空畫布時提示裡已有「載入範例設計」
+      : `<div class="hint">${esc(tr('td.empty_canvas'))}</div><div class="row" style="margin-top:6px"><button class="btn" type="button" data-td-empty="add">${esc(tr('td.empty_add'))}</button><button class="btn" type="button" data-td-empty="demo-multi">${esc(tr('td.demo_multi'))}</button><button class="btn" type="button" data-td-empty="demo">${esc(tr('td.demo'))}</button></div>`;
+    $('td-demo').hidden = $('td-demo-multi').hidden = !D.devices.length;   // 空畫布時提示裡已有「載入範例設計」
     fillEnd('a'); fillEnd('b');
     fillCfgForm('l');
     if (editing && !D.links[editing.i]) editing = null;
@@ -1717,11 +1742,13 @@
   }
 
   // 範例設計（UX40）：目前設計非空時先確認；可復原
-  function loadDemo() {
+  // kind＝'multi' 載入多廠牌範例（UX61），其餘為單一廠牌範例
+  function loadDemo(kind) {
     if (D.devices.length && !confirm(tr('td.demo_confirm'))) return;
-    D = demoDesign(); sel = null; pickNext = 'a'; editing = null; devEdit = null; lagPick = new Set(); lagFold = new Set(); portEvs = [];
+    const multi = kind === 'multi';
+    D = multi ? demoDesignMulti() : demoDesign(); sel = null; pickNext = 'a'; editing = null; devEdit = null; lagPick = new Set(); lagFold = new Set(); portEvs = [];
     changed();
-    say(T('td.demo_loaded', { d: D.devices.length, l: D.links.length }));
+    say(T(multi ? 'td.demo_loaded_multi' : 'td.demo_loaded', { d: D.devices.length, l: D.links.length }));
   }
   function download(name, text, type) {
     const url = URL.createObjectURL(new Blob([text], { type: type || 'application/json' }));
@@ -1877,6 +1904,7 @@
     if (draft) { $('td-draft-on').checked = true; draftWait = true; $('td-draft-bar').hidden = false; }
     render();
     if (/[?&]demo=1(&|$)/.test(location.search) && !draft) loadDemo();
+    if (/[?&]demo=multi(&|$)/.test(location.search) && !draft) loadDemo('multi');
     // 交換器分析多台清冊「在設計頁開啟」（XN221）：一次性 key，讀到即移除；草稿列仍保留讓使用者選擇
     const ho = typeof tkHandoffScan === 'function' ? tkHandoffScan()[DESIGN_KEY] : null;
     if (ho) {
@@ -1914,7 +1942,8 @@
     $('td-layout').addEventListener('click', () => { if (!D.devices.length) return; autoLayout(D); changed(); say(tr('td.layout_done')); });
     $('td-l2-vlan').addEventListener('change', e => { l2Vlan = e.target.value; render(); });
     $('td-stp-on').addEventListener('change', () => { l2Res = null; render(); });
-    $('td-demo').addEventListener('click', loadDemo);
+    $('td-demo').addEventListener('click', () => loadDemo());
+    $('td-demo-multi').addEventListener('click', () => loadDemo('multi'));
     $('td-l2p-run').addEventListener('click', () => {
       const v = $('td-l2p-vlan').value;
       if (!v) { say(tr('td.l2p_novlan'), true); return; }
@@ -1929,6 +1958,7 @@
       const b = e.target.closest && e.target.closest('[data-td-empty]');
       if (!b) return;
       if (b.dataset.tdEmpty === 'demo') $('td-demo').click();
+      if (b.dataset.tdEmpty === 'demo-multi') $('td-demo-multi').click();
       else { $('td-host').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('td-host').focus({ preventScroll: true }); }
     });
     const switchLang = l => { if (!l || !LANG_ORDER.includes(l)) return; lang = l; saveLang(lang); fillStatic(); refreshAddMembers(); if (devEdit) refreshEditMembers(); render(); };
