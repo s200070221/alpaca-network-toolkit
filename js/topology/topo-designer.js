@@ -25,7 +25,7 @@
   const VLAN_NAME_RE = /^[^\x00-\x1f\x7f]{0,32}$/;
   // 錯誤代碼（td.err_*）；設計檔讀入只會出現 DESIGN_ERR_CODES
   const DESIGN_ERR_CODES = ['json', 'format', 'device', 'link', 'max', 'vlan', 'lag', 'pair'];
-  const ERR_CODES = DESIGN_ERR_CODES.concat(['stack_unsupported', 'stack_n', 'pair_dev', 'pair_self', 'pair_vendor', 'pair_dup', 'pair_domain', 'pair_lag', 'peer_link', 'host', 'dup', 'vendor', 'model', 'self', 'port', 'used', 'vlan_id', 'vlan_dup', 'vlan_name', 'vlan_used', 'vlan_missing', 'vlan_syntax', 'native', 'lag_links', 'lag_num', 'lag_num_dup', 'lag_mode', 'stp_pri', 'stack_model']);
+  const ERR_CODES = DESIGN_ERR_CODES.concat(['stack_unsupported', 'stack_n', 'pair_dev', 'pair_self', 'pair_vendor', 'pair_dup', 'pair_domain', 'pair_lag', 'peer_link', 'host', 'dup', 'vendor', 'model', 'self', 'port', 'used', 'vlan_id', 'vlan_dup', 'vlan_name', 'vlan_used', 'vlan_missing', 'vlan_syntax', 'native', 'lag_links', 'lag_num', 'lag_num_dup', 'lag_mode', 'stp_pri', 'stack_model', 'no_port', 'wiz_count', 'vlan_range']);
   // 連線兩端不一致的類型（td.li_*）與等級：high＝VLAN 混接或中斷、medium＝只有部分 VLAN 通、info＝無法比對
   // 聚合（XN204）：lag_cfg＝同一聚合成員設定不一致（成員無法加入聚合）、parallel＝同一對設備有多條獨立連線（STP 會擋掉多出來的）
   const LINK_ISSUE_TYPES = ['undef', 'mode', 'access_vlan', 'native', 'allowed', 'native_not_allowed', 'lag_cfg', 'parallel'];
@@ -659,6 +659,8 @@
   }
   // 從某設備出發的跳數
   function hopsFrom(adj, s) { const dist = new Map([[s, 0]]), q = [s]; while (q.length) { const u = q.shift(); adj.get(u).forEach(x => { if (!dist.has(x.to)) { dist.set(x.to, dist.get(u) + 1); q.push(x.to); } }); } return dist; }
+  // 依名稱看出的角色：0＝core／spine、1＝agg／dist、2＝其他（只用來排根橋候選的同分順序）
+  const roleRank = name => (/core|spine/i.test(name) ? 0 : /agg|dist/i.test(name) ? 1 : 2);
   // 分析：VLAN 分塊（splits）、環（loops）、根橋建議（roots，每個有連線的連通塊取中心）、未設定而排除的邊（undef）
   function l2Analyze(g, vlans) {
     const nameOf = id => (g.nodes.find(n => n.id === id) || {}).name || String(id);
@@ -669,9 +671,9 @@
       if (ids.length < 2) continue;
       const onCycle = g.edges.filter(e => phys.comp.get(e.a.node) === c && !bridges.has(e.id));
       if (onCycle.length) loops.push({ nodes: [...new Set(onCycle.flatMap(e => [e.a.node, e.b.node]))].map(nameOf), edges: onCycle.map(e => e.id) });
-      // 中心：離最遠設備跳數最小，同分取連線數多、再依名稱
-      const best = ids.map(id => ({ id, ecc: Math.max(...hopsFrom(adj, id).values()), deg: adj.get(id).length, name: nameOf(id) }))
-        .sort((x, y) => x.ecc - y.ecc || y.deg - x.deg || (x.name < y.name ? -1 : 1))[0];
+      // 中心：離最遠設備跳數最小，同分依名稱看出的角色（core／spine 優先，其次 agg／dist，UX69）、連線數多、再依名稱
+      const best = ids.map(id => ({ id, ecc: Math.max(...hopsFrom(adj, id).values()), role: roleRank(nameOf(id)), deg: adj.get(id).length, name: nameOf(id) }))
+        .sort((x, y) => x.ecc - y.ecc || x.role - y.role || y.deg - x.deg || (x.name < y.name ? -1 : 1))[0];
       roots.push({ node: best.id, name: best.name, nodes: ids.length });
     }
     const undef = g.edges.filter(e => !e.a.cfg || !e.b.cfg).map(e => e.id);
@@ -1037,6 +1039,133 @@
     return d;
   }
 
+  // ── 使用體驗輔助（UX63–UX67）──
+  // 三步驟引導：① 有 VLAN ② 至少兩台設備 ③ 至少一條線
+  const designSteps = d => [d.vlans.length > 0, d.devices.length >= 2, d.links.length > 0];
+  // 下一個主機名稱（UX64）：尾端數字遞增到沒有重複（保留位數），沒有數字時加 -2；組出的名稱不合規則回空字串
+  function nextHostname(d, name) {
+    const s = String(name || '').trim();
+    if (!s) return '';
+    const m = s.match(/^(.*?)(\d+)$/), base = m ? m[1] : s + '-', width = m ? m[2].length : 1, taken = new Set(d.devices.map(x => lc(x.hostname)));
+    for (let n = m ? +m[2] + 1 : 2, k = 0; k < 1000; n++, k++) {
+      const c = base + String(n).padStart(width, '0');
+      if (!taken.has(lc(c))) return HOST_RE.test(c) ? c : '';
+    }
+    return '';
+  }
+  // 設備上未接線、非管理的埠物件
+  const freePortObjs = (d, dev) => { const u = usedPorts(d, dev.id); return portObjsOf(dev).filter(p => !p.mgmt && !u.has(lc(p.name))); };
+  // 兩台設備建議的連線埠（UX66）：目標速率＝兩端各自最快空埠速率中較低者；每端取「不低於目標的最低速率」的第一個空埠
+  // （兩端有共同的最快速率時就是它；例如 10G 對 25G／100G 取 10G 對 25G）。回傳 {a,b}；某一端沒有空埠時回 {none:'a'|'b'}
+  function suggestPorts(d, aId, bId) {
+    const A = devById(d, aId), B = devById(d, bId);
+    if (!A || !B || A === B) return null;
+    const fa = freePortObjs(d, A), fb = freePortObjs(d, B);
+    if (!fa.length || !fb.length) return { none: !fa.length ? 'a' : 'b' };
+    const bps = p => speedBps(p.speed) || 0, top = l => Math.max(...l.map(bps)), want = Math.min(top(fa), top(fb));
+    const pick = l => { const ok = l.filter(p => bps(p) >= want), lo = Math.min(...ok.map(bps)); return ok.find(p => bps(p) === lo).name; };
+    return { a: pick(fa), b: pick(fb) };
+  }
+  // 平行線合成聚合（UX67）：與第 i 條線同一對單位、未加入聚合、不是 peer link 的線；兩端取最小可用群組編號
+  // 回傳 {ok, idxs, aNum, bNum}（a／b 依 idxs[0] 那條線，與 addLag 相同）；不到兩條回 lag_links
+  function quickLagPlan(d, i) {
+    const l = d.links[i];
+    if (!l || l.lag || l.peer) return { ok: false, code: 'lag_links' };
+    const intra = unitOf(d, l.a.dev) === unitOf(d, l.b.dev), U = dev => (intra ? dev : unitOf(d, dev));
+    const key = x => [U(x.a.dev), U(x.b.dev)].sort().join('|'), k = key(l);
+    const idxs = d.links.map((x, j) => (!x.lag && !x.peer && key(x) === k ? j : -1)).filter(j => j >= 0);
+    if (idxs.length < 2) return { ok: false, code: 'lag_links' };
+    const free = u => { const used = usedLagNums(d, u); let n = 1; while (used.has(n)) n++; return n; }, f = d.links[idxs[0]];
+    return { ok: true, idxs, aNum: free(U(f.a.dev)), bNum: free(U(f.b.dev)) };
+  }
+
+  // ── 精靈式快速建立（XN250）：核心 1～2 台＋存取 n 台，存取以 1～2 條上行接核心 ──
+  // 兩台核心且廠牌支援跨機聚合（PAIR_VENDORS）時組 pair（兩條 peer link 合成聚合），存取雙上行合成跨機聚合；
+  // 其他廠牌兩台核心以聚合互連，STP 優先權 4096／8192；一台核心時雙上行合成一般聚合。所有 trunk 放行全部 VLAN
+  const WIZ_MAX_ACC = 24, WIZ_MAX_VLANS = 64;
+  // VLAN 清單「10 USERS, 20 VOICE, 30-32」：以逗號或換行分隔，每項編號（或範圍）加選填名稱；名稱空白時為 VLAN<編號>
+  function wizardVlans(spec) {
+    const out = [], seen = new Set();
+    for (const tok of String(spec || '').split(/[,\n，、]+/).map(x => x.trim()).filter(Boolean)) {
+      const m = tok.match(/^(\d{1,4})(?:\s*-\s*(\d{1,4}))?(?:\s+(.+))?$/);
+      if (!m) return { ok: false, code: 'vlan_syntax', tok };
+      const a = +m[1], b = m[2] ? +m[2] : a;
+      if (a < 1 || b > 4094 || a > b) return { ok: false, code: 'vlan_id', tok };
+      if (b - a >= WIZ_MAX_VLANS) return { ok: false, code: 'vlan_range', tok };
+      for (let id = a; id <= b; id++) {
+        if (seen.has(id)) return { ok: false, code: 'vlan_dup', tok };
+        const name = m[3] && a === b ? m[3].trim() : 'VLAN' + id;
+        if (!VLAN_NAME_RE.test(name)) return { ok: false, code: 'vlan_name', tok };
+        seen.add(id); out.push({ id, name });
+      }
+    }
+    if (!out.length) return { ok: false, code: 'vlan_missing' };
+    if (out.length > WIZ_MAX_VLANS) return { ok: false, code: 'max' };
+    return { ok: true, list: out.sort((x, y) => x.id - y.id) };
+  }
+  // 精靈預設型號（XN254）：核心取最快速率埠最多的型號；存取取至少 24 個埠、且有比接取埠更快上行埠的第一個型號（沒有時取第一個）
+  function wizDefaultModels(vendor) {
+    const info = modelChoices(vendor).map(m => {
+      const ps = devPortObjs(vendor, m.value).filter(p => !p.mgmt), sp = ps.map(p => speedBps(p.speed) || 0);
+      const top = sp.length ? Math.max(...sp) : 0, low = sp.length ? Math.min(...sp) : 0;
+      return { v: m.value, n: ps.length, top, nTop: sp.filter(x => x === top).length, low, nUp: sp.filter(x => x > low).length };
+    }).filter(x => x.n >= 3);
+    if (!info.length) return { core: '', acc: '' };
+    // 優先用內建精選型號（nb: 開頭是 NetBox 型號庫匯入的大量型號）
+    const cur = info.filter(x => !/^nb:/.test(x.v));
+    if (cur.length) info.splice(0, info.length, ...cur);
+    const core = info.slice().sort((a, b) => b.top - a.top || b.nTop - a.nTop)[0];
+    const acc = info.find(x => x.n >= 24 && x.nUp >= 2) || info[0];
+    return { core: core.v, acc: acc.v };
+  }
+  // o：{vendor, cores:1|2, coreModel, access:1..24, accModel, uplinks:1|2, vlans}；回傳 {ok, design} 或 {ok:false, code, host?, tok?, maxAcc?}
+  // 埠不夠（no_port）時另回 maxAcc：同樣設定最多可接幾台存取（0＝一台也接不了，須換型號或減少上行）
+  function wizardDesign(o) {
+    o = o || {};
+    const r = wizardBuild(o);
+    if (r.ok || r.code !== 'no_port') return r;
+    let n = +o.access - 1;
+    while (n >= 1 && !wizardBuild(Object.assign({}, o, { access: n })).ok) n--;
+    return Object.assign(r, { maxAcc: Math.max(0, n) });
+  }
+  function wizardBuild(o) {
+    o = o || {};
+    const d = newDesign(), vendor = String(o.vendor || ''), nC = +o.cores, nA = +o.access, up = +o.uplinks;
+    if (!VENDOR_IDS.includes(vendor)) return { ok: false, code: 'vendor' };
+    if (![1, 2].includes(nC) || !Number.isInteger(nA) || nA < 1 || nA > WIZ_MAX_ACC || ![1, 2].includes(up)) return { ok: false, code: 'wiz_count' };
+    const vl = wizardVlans(o.vlans);
+    if (!vl.ok) return vl;
+    vl.list.forEach(v => addVlan(d, v));
+    const tk = { mode: 'trunk', vlans: vlanText(vl.list.map(v => v.id)) }, fail = r => Object.assign({ ok: false }, r);
+    const dev = (hostname, model) => addDevice(d, { hostname, vendor, model });
+    // 依建議埠連一條線；某一端沒有空埠時回 no_port 與該台名稱
+    const link = (x, y, cfg) => {
+      const s = suggestPorts(d, x.id, y.id);
+      if (s.none) return { ok: false, code: 'no_port', host: (s.none === 'a' ? x : y).hostname };
+      const r = addLink(d, { dev: x.id, port: s.a }, { dev: y.id, port: s.b }, cfg || tk);
+      return r.ok ? { ok: true, i: d.links.length - 1 } : r;
+    };
+    const cores = [];
+    for (let k = 1; k <= nC; k++) { const r = dev('CORE-' + k, o.coreModel); if (!r.ok) return fail({ code: r.code, host: 'CORE-' + k }); cores.push(r.dev); }
+    const pair = nC === 2 && PAIR_VENDORS.includes(vendor);
+    if (nC === 2) {
+      if (pair) addPair(d, cores[0].id, cores[1].id, { domain: '1' });
+      const ls = [];
+      for (let k = 0; k < 2; k++) { const r = link(cores[0], cores[1], { mode: 'trunk', vlans: 'all' }); if (!r.ok) return fail(r); ls.push(r.i); if (pair) setPeer(d, r.i, true); }
+      addLag(d, ls, { aNum: 100, bNum: 100 });
+      setStpPri(d, cores[0].id, 4096); setStpPri(d, cores[1].id, pair ? 4096 : 8192);
+    } else setStpPri(d, cores[0].id, 4096);
+    for (let k = 1; k <= nA; k++) {
+      const r = dev('ACC-' + k, o.accModel);
+      if (!r.ok) return fail({ code: r.code, host: 'ACC-' + k });
+      const a = r.dev, targets = up === 2 ? (nC === 2 ? cores : [cores[0], cores[0]]) : [cores[(k - 1) % nC]], ls = [];
+      for (const c of targets) { const x = link(a, c); if (!x.ok) return fail(x); ls.push(x.i); }
+      // 雙上行：一台核心或核心為 pair 時合成聚合；兩台獨立核心交給 STP
+      if (ls.length === 2 && (nC === 1 || pair)) addLag(d, ls, { aNum: 1, bNum: 10 + k });
+    }
+    return { ok: true, design: autoLayout(d) };
+  }
+
   // ── 範例設計（UX40）：兩台 NX-OS 核心組 vPC（Eth1/47–48 為 peer link 聚合 Po100），三台兩成員 Catalyst 9300 堆疊以跨機聚合雙上行 ──
   function demoDesign() {
     const d = newDesign(), tk = { mode: 'trunk', vlans: '10,20,30' };
@@ -1194,7 +1323,7 @@
   }
   function canvasSvg(d, sel, T, view) {
     const H = canvasH(d);
-    return `<svg data-td-svg viewBox="0 0 ${CANVAS_W} ${H}" width="100%" style="display:block;max-width:${CANVAS_W}px;min-width:720px;aspect-ratio:${CANVAS_W}/${H};touch-action:none;user-select:none;color:var(--text)" role="img">`
+    return `<svg data-td-svg viewBox="0 0 ${CANVAS_W} ${H}" width="100%" style="display:block;max-width:${CANVAS_W}px;aspect-ratio:${CANVAS_W}/${H};touch-action:none;user-select:none;color:var(--text)" role="img">`
       + `<rect width="${CANVAS_W}" height="${H}" fill="var(--bg)" stroke="var(--border)"/>`
       + `<g data-td-links>${linksSvg(d, view)}</g>${d.devices.map(x => deviceSvg(d, x, sel, T, view)).join('')}</svg>`;
   }
@@ -1445,6 +1574,7 @@
     readDesignRaw, changeDevice, canStack, devPortObjs, normMemberModels, isMixedStack, STACK_VENDORS, MAX_MEMBERS, parallelOffsets, l2Graph, carries, edgeCarries, l2Analyze, l2Path, L2P_REASONS, failureImpact, designFailures, FAIL_KINDS, setStpPri, stpTree, designStp, stpAdvice, STP_DEFAULTS, STP_MODES, stpModeMix, designSummary, vlanFixPlan, applyVlanFix, secondUplinkPlan, joinLag, applySecondUplink, demoDesign, demoDesignMulti, stpCost, speedBps, STP_PRI_DEFAULT, autoLayout, makeHistory, designToSvg, designToDrawio, designToMermaid,
     VENDORS, VENDOR_IDS, vendorName, shortPort, modelChoices, findModel, portsOf, newDesign, addDevice, removeDevice, moveDevice, addLink, removeLink,
     usedPorts, buildDesign, parseDesign, canvasSvg, canvasH, DESIGN_ERR_CODES, ERR_CODES, MAX_DEVICES, MAX_LINKS, MAX_VLANS, CANVAS_W, CANVAS_H, MAX_H, BOX_W, BOX_H,
+    designSteps, nextHostname, suggestPorts, quickLagPlan, wizardVlans, wizardDesign, wizDefaultModels, WIZ_MAX_ACC, roleRank,
     addLag, lagWhy, LAG_WHY, LAG_WHY_HINTS, removeLag, LAG_MODES, LAG_NUM_MAX,
     parseVlanList, vlanText, addVlan, removeVlan, normCfg, setEndCfg, linkIssues, linkState, LINK_ISSUE_TYPES, ISSUE_LEVEL, generatorModel, diffWorkOrder,
     cableBom, uplinkStats, portPlan, shutFreeSummary, PP_USES, designDiff, DIFF_TYPES, DIFF_STATUS,
@@ -1476,7 +1606,7 @@
   const esc = xesc;
   const $ = id => document.getElementById(id);
   let D = newDesign(), sel = null, pickNext = 'a', msg = '', msgBad = false;
-  const say = (text, bad) => { msg = text; msgBad = !!bad; const el = $('td-msg'); if (el) { el.textContent = msg; el.className = bad ? 'msg bad' : 'msg'; } };
+  const say = (text, bad) => { msg = text; msgBad = !!bad; const act = $('td-msg-act'); if (act) { act.hidden = true; act.innerHTML = ''; } const el = $('td-msg'); if (el) { el.textContent = msg; el.className = bad ? 'msg bad' : 'msg'; } };
 
   function fillStatic() {
     document.documentElement.lang = lang === 'zhTW' ? 'zh-Hant' : lang === 'ja' ? 'ja' : 'en';
@@ -1501,9 +1631,16 @@
     fillDevEditModels();
     if (window.renderToolkitVersion) window.renderToolkitVersion(lang);
   }
-  function fillModels() {
-    const ms = $('td-model'), keep = ms.value, list = modelChoices($('td-vendor').value);
+  // 型號選單（UX64）：依搜尋字過濾（名稱或 value 含該字，不分大小寫），目前選取的一律保留；過濾後只剩一個時直接選取
+  function fillModelSel(ms, vendor, q) {
+    const keep = ms.value, f = lc(q).trim(), list = modelChoices(vendor).filter(m => !f || m.value === keep || lc(m.label).includes(f) || lc(m.value).includes(f));
     ms.innerHTML = `<option value="">${esc(tr('td.pick'))}</option>` + list.map(m => `<option value="${esc(m.value)}"${m.value === keep ? ' selected' : ''}>${esc(m.label)}${m.custom ? ' (' + esc(tr('td.custom')) + ')' : ''}</option>`).join('');
+    if (f && list.length === 1) ms.value = list[0].value;
+    return list.length;
+  }
+  function fillModels() {
+    const list = modelChoices($('td-vendor').value);
+    fillModelSel($('td-model'), $('td-vendor').value, $('td-model-q').value);
     const hint = $('td-model-hint');
     if (hint) { hint.hidden = list.length > 0; hint.textContent = tr('td.no_models'); }
   }
@@ -1611,6 +1748,8 @@
   const evText = e => (EV_KINDS.includes(e.kind) ? tr('td.ev_kind_' + e.kind) : e.kind) + (e.count ? ' ×' + e.count : '');
   const evTip = evs => T('td.ev_tip', { list: evs.map(e => e.host + ' ' + e.port + ' ' + evText(e)).join(tr('td.list_sep')) });
   let l2Fix = null, spofAdd = null, sumLast = '';
+  // userDragged：使用者拖過設備後不再自動排版（UX68）；zoomed：窄螢幕放大檢視（UX70）；wizStep：精靈目前步驟（XN250）
+  let userDragged = false, zoomed = false, wizStep = 0;
   let hist = null, l2Res = null, l2Vlan = '', draftWait = false, spofSel = null, spofList = [], l2Tab = 'vlan', lagFold = new Set(), l2Adv = false;
   const snapshot = () => JSON.stringify(buildDesign(D));
   const draftOn = () => !!$('td-draft-on') && $('td-draft-on').checked;
@@ -1662,7 +1801,8 @@
     const linkTxt = id => { const e = g.edges[id]; return nameOfId(e.a.node) + ' ' + e.a.port + ' ↔ ' + nameOfId(e.b.node) + ' ' + e.b.port; };
     r.splits.forEach(x => out.push(`<div data-td-l2="split" style="color:var(--red)">${esc(T('td.l2_split', { vlan: x.vlan, groups: x.groups.map(gr => gr.join('、')).join(' ｜ ') }))}`
       + x.breaks.map(b => `<div style="margin-left:14px">${esc(T('td.l2_break', { node: b.node, port: b.port, link: linkTxt(b.edge) }))}${fixHtml(b, x.vlan)}</div>`).join('') + '</div>'));
-    r.loops.forEach(x => out.push(`<div data-td-l2="loop" style="color:var(--yellow)">${esc(T('td.l2_loop', { nodes: x.nodes.join('、'), n: x.edges.length }))}</div>`));
+    // 只有兩台之間的迴圈（平行線）：直接提供合成聚合（UX67）
+    r.loops.forEach(x => out.push(`<div data-td-l2="loop" style="color:var(--yellow)">${esc(T('td.l2_loop', { nodes: x.nodes.join(tr('td.list_sep')), n: x.edges.length }))}${x.nodes.length === 2 ? qlagBtn(x.edges.map(id => g.edges[id].refs[0]).find(i => quickLagPlan(D, i).ok) ?? -1) : ''}</div>`));
     r.roots.forEach(x => out.push(`<div data-td-l2="root">${esc(T('td.l2_root', { name: x.name, n: x.nodes }))}</div>`));
     if (r.undef.length) out.push(`<div data-td-l2="undef" style="color:var(--dim)">${esc(T('td.l2_undef', { n: r.undef.length }))}</div>`);
     if (!r.splits.length && !r.loops.length && D.links.length) out.unshift(`<div data-td-l2="ok" style="color:var(--green)">${esc(tr('td.l2_ok'))}</div>`);
@@ -1773,8 +1913,12 @@
   }
   function render() {
     $('td-canvas').innerHTML = D.devices.length ? canvasSvg(D, sel, T, viewOpts())
-      : `<div class="hint">${esc(tr('td.empty_canvas'))}</div><div class="row" style="margin-top:6px"><button class="btn" type="button" data-td-empty="add">${esc(tr('td.empty_add'))}</button><button class="btn" type="button" data-td-empty="demo-multi">${esc(tr('td.demo_multi'))}</button><button class="btn" type="button" data-td-empty="demo">${esc(tr('td.demo'))}</button></div>`;
+      : `<div class="hint">${esc(tr('td.empty_canvas'))}</div><div class="row" style="margin-top:6px"><button class="btn primary" type="button" data-td-empty="wiz">${esc(tr('td.wiz_open'))}</button><button class="btn" type="button" data-td-empty="add">${esc(tr('td.empty_add'))}</button><button class="btn" type="button" data-td-empty="demo-multi">${esc(tr('td.demo_multi'))}</button><button class="btn" type="button" data-td-empty="demo">${esc(tr('td.demo'))}</button></div>`;
     $('td-demo').hidden = $('td-demo-multi').hidden = !D.devices.length;   // 空畫布時提示裡已有「載入範例設計」
+    // 三步驟引導（UX63）：都完成後隱藏；點選捲到對應表單
+    const steps = designSteps(D), se = $('td-steps');
+    se.hidden = steps.every(Boolean);
+    se.innerHTML = steps.map((ok, k) => `<button type="button" class="td-step${ok ? ' done' : ''}" data-td-step="${k}" aria-pressed="${ok}">${ok ? '✓' : (k + 1) + '.'} ${esc(tr('td.step_' + (k + 1)))}</button>`).join('');
     fillEnd('a'); fillEnd('b');
     fillCfgForm('l');
     if (editing && !D.links[editing.i]) editing = null;
@@ -1813,7 +1957,7 @@
           const is = linkIssues(D, l);
           const evs = evMap.get(i);
           const st = (evs ? `<div data-td-ev-row style="color:#f59e0b" title="${esc(evTip(evs))}">${esc(tr('td.ev_badge') + ' ' + evs.map(evText).join(tr('td.list_sep')))}</div>` : '')
-            + (is.length ? is.map(x => `<div data-td-issue="${x.type}" style="color:${color[x.level]}">${esc(issueText(x))}</div>`).join('') : `<span style="color:var(--green)">${esc(tr('td.st_ok'))}</span>`);
+            + (is.length ? is.map(x => `<div data-td-issue="${x.type}" style="color:${color[x.level]}">${esc(issueText(x))}${x.type === 'parallel' ? qlagBtn(i) : ''}</div>`).join('') : `<span style="color:var(--green)">${esc(tr('td.st_ok'))}</span>`);
           const g = l.lag && lagById(D, l.lag);
           const pr = pairOfDev(D, l.a.dev), intra = pr && pairOfDev(D, l.b.dev) === pr;
           const peerBtn = intra ? ` <button class="btn btn-sm" data-td-peer="${i}" aria-pressed="${l.peer ? 'true' : 'false'}">${esc(tr(l.peer ? 'td.peer_on' : 'td.peer_off'))}</button>` : '';
@@ -1828,6 +1972,8 @@
     renderL2();
     if ($('td-undo')) { $('td-undo').disabled = !(hist && hist.canUndo()); $('td-redo').disabled = !(hist && hist.canRedo()); }
   }
+  // 平行線「合成聚合」按鈕（UX67）：同一對設備有兩條以上未聚合的線時才顯示
+  const qlagBtn = i => { const p = quickLagPlan(D, i); return p.ok ? ` <button class="btn btn-sm" type="button" data-td-qlag="${i}">${esc(T('td.qlag', { n: p.idxs.length }))}</button>` : ''; };
   // 連線清單依聚合分組（UX40）：同一聚合的成員連續排列，前面一列群組標題（名稱、兩端、條數、問題數），可收合
   function linkRowsGrouped(rowOf, color) {
     const done = new Set(), out = [];
@@ -1910,24 +2056,101 @@
     drag = null;
     // 拖到最下面時畫布要長高；其他情況方塊已在原位，不必重畫
     // 拖拉放開也算一次修改（復原快照、草稿）；畫布順便依新高度重畫
-    if (d.moved) { changed(); return; }
+    if (d.moved) { userDragged = true; changed(); return; }
     // 點選：依序填入 A 端、B 端
     $('td-' + pickNext + '-dev').value = d.dev.id;
     sel = d.dev.id;
     const end = pickNext;
     pickNext = pickNext === 'a' ? 'b' : 'a';
     render();
-    say(T(end === 'a' ? 'td.picked_a' : 'td.picked_b', { host: d.dev.hostname }));
+    const ap = end === 'b' ? autoPorts() : null;
+    say(ap ? T('td.picked_b_auto', Object.assign({ host: d.dev.hostname }, ap)) : T(end === 'a' ? 'td.picked_a' : 'td.picked_b', { host: d.dev.hostname }));
     // 兩端都選好時，連線表單不在視窗內（窄螢幕）就捲過去選埠（UX40）
     if (end === 'b') { const c = $('td-link-card'), r = c && c.getBoundingClientRect(); if (r && (r.top < 0 || r.bottom > innerHeight)) c.scrollIntoView({ block: 'nearest' }); }
   }
 
+  // 兩端設備都選好、埠都還沒選時帶入建議埠（UX66）；回傳帶入的 {a,b} 或 null
+  function autoPorts() {
+    const a = $('td-a-dev').value, b = $('td-b-dev').value;
+    if (!a || !b || a === b || $('td-a-port').value || $('td-b-port').value) return null;
+    const s = suggestPorts(D, a, b);
+    if (!s || s.none) return null;
+    $('td-a-port').value = s.a; $('td-b-port').value = s.b;
+    return s;
+  }
+  // 沒拖過設備時，新增設備或連線後自動排版（UX68）
+  const relayout = () => { if (!userDragged && D.devices.length) autoLayout(D); };
+  // ── 快速建立精靈（XN250）：五步（廠牌、核心、存取、上行、VLAN），最後一步顯示預覽，建立後取代目前設計（可復原）──
+  const WIZ_STEPS = 5;
+  const wizOpts = () => ({ vendor: $('td-wiz-vendor').value, cores: +$('td-wiz-cores').value, coreModel: $('td-wiz-core-model').value,
+    access: +$('td-wiz-access').value, accModel: $('td-wiz-acc-model').value, uplinks: +$('td-wiz-uplinks').value, vlans: $('td-wiz-vlans').value });
+  const wizErr = r => (r.host ? r.host + colon() : '') + (['vlan_syntax', 'vlan_id', 'vlan_range', 'vlan_dup', 'vlan_name'].includes(r.code) ? T('td.wiz_vlan_bad', { tok: r.tok || '' }) + ' ' : '') + tr('td.err_' + r.code)
+    + (r.code === 'no_port' ? ' ' + (r.maxAcc ? T('td.wiz_max_acc', { n: r.maxAcc }) : tr('td.wiz_no_port_model')) : '');
+  // 精靈內的訊息顯示在面板裡（XN252：#td-msg 在頁面下方，按下一步被擋時看不到）
+  const wizSay = (text, bad) => { const sum = $('td-wiz-sum'); sum.textContent = text || ''; sum.style.color = bad ? 'var(--red)' : 'var(--text)'; };
+  // 每一步能否往下：步驟 2／3 須選型號、存取台數 1～24
+  function wizStepErr(k) {
+    const o = wizOpts();
+    if (k === 2 && !o.coreModel) return tr('td.err_model');
+    if (k === 3 && !o.accModel) return tr('td.err_model');
+    if (k === 3 && !(Number.isInteger(o.access) && o.access >= 1 && o.access <= WIZ_MAX_ACC)) return tr('td.err_wiz_count');
+    return '';
+  }
+  function fillWizModels(useDefault) {
+    const v = $('td-wiz-vendor').value, cm = $('td-wiz-core-model'), am = $('td-wiz-acc-model');
+    fillModelSel(cm, v, $('td-wiz-core-q').value);
+    fillModelSel(am, v, $('td-wiz-acc-q').value);
+    if (useDefault) {
+      const def = wizDefaultModels(v);
+      if (!cm.value && def.core) cm.value = def.core;
+      if (!am.value && def.acc) am.value = def.acc;
+    }
+  }
+  function renderWizard() {
+    const box = $('td-wiz');
+    box.hidden = !wizStep;
+    if (!wizStep) return;
+    box.querySelectorAll('[data-td-wiz-step]').forEach(el => { el.hidden = +el.getAttribute('data-td-wiz-step') !== wizStep; });
+    $('td-wiz-dots').textContent = wizStep + ' / ' + WIZ_STEPS;
+    $('td-wiz-prev').disabled = wizStep === 1;
+    $('td-wiz-next').hidden = wizStep === WIZ_STEPS;
+    $('td-wiz-build').hidden = wizStep !== WIZ_STEPS;
+    const sum = $('td-wiz-sum');
+    if (wizStep !== WIZ_STEPS) { sum.textContent = ''; return; }
+    const r = wizardDesign(wizOpts());
+    sum.style.color = r.ok ? 'var(--text)' : 'var(--red)';
+    sum.textContent = r.ok ? T('td.wiz_sum', { d: r.design.devices.length, l: r.design.links.length, g: r.design.lags.length, p: r.design.pairs.length }) : wizErr(r);
+    $('td-wiz-build').disabled = !r.ok;
+  }
+  function openWizard() {
+    const vs = $('td-wiz-vendor'), cur = vs.value || $('td-vendor').value || 'cisco';
+    // 沒有內建型號的廠牌（如 SONiC）選了也無法建立，不列出
+    vs.innerHTML = VENDORS.filter(v => modelChoices(v[0]).length).map(v => `<option value="${esc(v[0])}"${v[0] === cur ? ' selected' : ''}>${esc(v[1])}</option>`).join('');
+    fillWizModels(true);
+    $('td-wiz-done').hidden = true;
+    wizStep = 1;
+    renderWizard();
+    $('td-wiz').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    vs.focus({ preventScroll: true });
+  }
+  function buildWizard() {
+    const r = wizardDesign(wizOpts());
+    if (!r.ok) { renderWizard(); return; }
+    if (D.devices.length && !confirm(tr('td.wiz_confirm'))) return;
+    D = r.design; userDragged = false; sel = null; pickNext = 'a'; editing = null; devEdit = null; lagPick = new Set(); lagFold = new Set(); portEvs = []; wizStep = 0;
+    renderWizard();
+    changed();
+    say(T('td.wiz_done', { d: D.devices.length, l: D.links.length }));
+    // 建立後的下一步（XN255）：結果與按鈕放在精靈原位置，不用往下找訊息列
+    $('td-wiz-done-msg').textContent = T('td.wiz_done', { d: D.devices.length, l: D.links.length }) + ' ' + tr('td.wiz_next_hint');
+    $('td-wiz-done').hidden = false;
+  }
   // 範例設計（UX40）：目前設計非空時先確認；可復原
   // kind＝'multi' 載入多廠牌範例（UX61），其餘為單一廠牌範例
   function loadDemo(kind) {
     if (D.devices.length && !confirm(tr('td.demo_confirm'))) return;
     const multi = kind === 'multi';
-    D = multi ? demoDesignMulti() : demoDesign(); sel = null; pickNext = 'a'; editing = null; devEdit = null; lagPick = new Set(); lagFold = new Set(); portEvs = [];
+    D = multi ? demoDesignMulti() : demoDesign(); userDragged = false; sel = null; pickNext = 'a'; editing = null; devEdit = null; lagPick = new Set(); lagFold = new Set(); portEvs = [];
     changed();
     say(T(multi ? 'td.demo_loaded_multi' : 'td.demo_loaded', { d: D.devices.length, l: D.links.length }));
   }
@@ -1940,7 +2163,7 @@
   function loadText(text) {
     const r = parseDesign(text);
     if (!r.ok) { say(tr('td.err_' + r.code), true); return r; }
-    D = r.design; sel = null; pickNext = 'a'; editing = null; devEdit = null; lagPick = new Set(); portEvs = [];   // 換設計時舊埠事件一併清掉
+    D = r.design; userDragged = false; sel = null; pickNext = 'a'; editing = null; devEdit = null; lagPick = new Set(); portEvs = [];   // 換設計時舊埠事件一併清掉
     changed();
     const parts = [T('td.loaded', { d: D.devices.length, l: D.links.length })];
     if (r.missing) parts.push(T('td.loaded_missing', { n: r.missing }));
@@ -2120,7 +2343,7 @@
       else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
     });
     if (typeof tkShortcuts === 'function') tkShortcuts({ extra: [['Ctrl / ⌘ + Z', 'undo'], ['Ctrl / ⌘ + Y', 'redo']] });  // ? 說明（XN217）
-    $('td-layout').addEventListener('click', () => { if (!D.devices.length) return; autoLayout(D); changed(); say(tr('td.layout_done')); });
+    $('td-layout').addEventListener('click', () => { if (!D.devices.length) return; userDragged = false; autoLayout(D); changed(); say(tr('td.layout_done')); });
     $('td-l2-vlan').addEventListener('change', e => { l2Vlan = e.target.value; render(); });
     $('td-stp-on').addEventListener('change', () => { l2Res = null; render(); });
     $('td-demo').addEventListener('click', () => loadDemo());
@@ -2139,14 +2362,16 @@
       const b = e.target.closest && e.target.closest('[data-td-empty]');
       if (!b) return;
       if (b.dataset.tdEmpty === 'demo') $('td-demo').click();
-      if (b.dataset.tdEmpty === 'demo-multi') $('td-demo-multi').click();
+      else if (b.dataset.tdEmpty === 'demo-multi') $('td-demo-multi').click();
+      else if (b.dataset.tdEmpty === 'wiz') openWizard();
       else { $('td-host').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('td-host').focus({ preventScroll: true }); }
     });
-    const switchLang = l => { if (!l || !LANG_ORDER.includes(l)) return; lang = l; saveLang(lang); fillStatic(); refreshAddMembers(); if (devEdit) refreshEditMembers(); render(); };
+    const switchLang = l => { if (!l || !LANG_ORDER.includes(l)) return; lang = l; saveLang(lang); fillStatic(); refreshAddMembers(); if (devEdit) refreshEditMembers(); if (wizStep) { fillWizModels(); renderWizard(); } render(); };
     $('td-lang-sel').addEventListener('change', e => switchLang(e.target.value));
     $('td-lang-btns').addEventListener('click', e => { const b = e.target.closest('[data-td-lang]'); if (b) switchLang(b.getAttribute('data-td-lang')); });
     $('tools-nav-btn').addEventListener('click', e => toggleToolsNav(e));
-    $('td-vendor').addEventListener('change', () => { fillModels(); fillCustom(); refreshAddMembers(); });
+    $('td-vendor').addEventListener('change', () => { $('td-model-q').value = ''; fillModels(); fillCustom(); refreshAddMembers(); });
+    $('td-model-q').addEventListener('input', () => { fillModels(); refreshAddMembers(); });
     // 存檔／刪除自訂型號後：重填型號選單（剛存的直接選取），已放在畫布上的設備重畫
     window.addEventListener('pnl-custom', e => {
       if (!e.detail || e.detail.scope !== 'td') return;
@@ -2156,12 +2381,14 @@
       fillDevEditModels();
       render();
     });
-    ['a', 'b'].forEach(end => $('td-' + end + '-dev').addEventListener('change', () => fillEnd(end)));
+    ['a', 'b'].forEach(end => $('td-' + end + '-dev').addEventListener('change', () => { fillEnd(end); const ap = autoPorts(); if (ap) say(T('td.ports_auto', ap)); }));
     ['l', 'e'].forEach(pfx => $('td-' + pfx + '-mode').addEventListener('change', () => fillCfgForm(pfx)));
     $('td-dev-add').addEventListener('click', () => {
       const r = addDevice(D, { hostname: $('td-host').value, vendor: $('td-vendor').value, model: $('td-model').value, members: $('td-members').value, memberModels: readMemberModels('td-member-models') });
       if (!r.ok) { say(tr('td.err_' + r.code), true); return; }
-      $('td-host').value = '';
+      // 名稱欄帶入下一個名稱（UX64），連續新增同類設備只要再按一次
+      $('td-host').value = nextHostname(D, r.dev.hostname);
+      relayout();
       changed();
       say(T('td.added_dev', { host: r.dev.hostname }));
     });
@@ -2172,13 +2399,25 @@
       changed();
       say(T('td.added_vlan', { id: r.vlan.id }));
     });
-    $('td-link-add').addEventListener('click', () => {
-      const r = addLink(D, { dev: $('td-a-dev').value, port: $('td-a-port').value }, { dev: $('td-b-dev').value, port: $('td-b-port').value }, readCfgForm('l'));
-      if (!r.ok) { say(tr('td.err_' + r.code), true); return; }
+    // 建立連線；mk 為先建立的 VLAN 編號（UX65「建立 VLAN 並連接」，與連線算同一次修改）
+    const addLinkUi = mk => {
+      (mk || []).forEach(id => addVlan(D, { id, name: 'VLAN' + id }));
+      const cfg = readCfgForm('l'), r = addLink(D, { dev: $('td-a-dev').value, port: $('td-a-port').value }, { dev: $('td-b-dev').value, port: $('td-b-port').value }, cfg);
+      if (!r.ok) {
+        if (mk && mk.length) changed();
+        say(tr('td.err_' + r.code), true);
+        // 用到清單裡沒有的 VLAN：提供一鍵建立
+        const miss = r.code === 'vlan_missing' && cfg ? [...new Set((cfg.mode === 'access' ? [vlanIdOf(cfg.vlans)] : parseVlanList(cfg.vlans).ids.concat(cfg.nativeVlan ? [vlanIdOf(cfg.nativeVlan)] : [])).filter(v => v != null && !hasVlan(D, v)))] : [];
+        if (miss.length && miss.length <= 64) { const act = $('td-msg-act'); act.innerHTML = `<button class="btn btn-sm primary" type="button" data-td-mk-vlans="${miss.join(',')}">${esc(T('td.mk_vlans', { list: vlanText(miss) }))}</button>`; act.hidden = false; }
+        return;
+      }
       const h = id => devById(D, id).hostname;
+      relayout();
       changed();
-      say(T('td.added_link', { a: h(r.link.a.dev), pa: r.link.a.port, b: h(r.link.b.dev), pb: r.link.b.port }));
-    });
+      say(T('td.added_link', { a: h(r.link.a.dev), pa: r.link.a.port, b: h(r.link.b.dev), pb: r.link.b.port }) + (mk && mk.length ? ' ' + T('td.mk_vlans_done', { list: vlanText(mk) }) : ''));
+    };
+    $('td-link-add').addEventListener('click', () => addLinkUi());
+    $('td-msg-act').addEventListener('click', e => { const b = e.target.closest('[data-td-mk-vlans]'); if (b) addLinkUi(b.getAttribute('data-td-mk-vlans').split(',').map(Number)); });
     $('td-e-save').addEventListener('click', () => {
       if (!editing) return;
       const r = setEndCfg(D, editing.i, editing.end, readCfgForm('e'));
@@ -2244,6 +2483,14 @@
       if (!t) return;
       const de = t.closest('[data-td-edit-dev]');
       if (de) { openDevEdit(de.getAttribute('data-td-edit-dev')); return; }
+      const stp = t.closest('[data-td-step]');
+      if (stp) { const el = $(['td-vlan-id', 'td-host', 'td-a-dev'][+stp.getAttribute('data-td-step')]); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); } return; }
+      const ql = t.closest('[data-td-qlag]');
+      if (ql) {
+        const p = quickLagPlan(D, +ql.getAttribute('data-td-qlag')), r = p.ok ? addLag(D, p.idxs, { aNum: p.aNum, bNum: p.bNum, mode: 'active' }) : p;
+        if (!r.ok) { say(tr('td.err_' + r.code), true); return; }
+        lagPick = new Set(); changed(); say(T('td.lag_added', { name: lagName(r.lag), n: lagMembers(D, r.lag.id).length })); return;
+      }
       if (t.closest('#td-adv-toggle')) { l2Adv = !l2Adv; if (!l2Adv) l2Tab = 'vlan'; render(); return; }
       const tb = t.closest('[data-td-tab]');
       if (tb) { l2Tab = tb.getAttribute('data-td-tab'); render(); return; }
@@ -2314,7 +2561,41 @@
       if (!f) return;
       f.text().then(loadText).finally(() => { e.target.value = ''; });
     });
-    $('td-clear').addEventListener('click', () => { D = newDesign(); sel = null; pickNext = 'a'; editing = null; devEdit = null; lagPick = new Set(); portEvs = []; changed(); say(tr('td.cleared')); });
+    $('td-clear').addEventListener('click', () => { D = newDesign(); userDragged = false; sel = null; pickNext = 'a'; editing = null; devEdit = null; lagPick = new Set(); portEvs = []; changed(); say(tr('td.cleared')); });
+    // 精靈（XN250）
+    $('td-wiz-open').addEventListener('click', openWizard);
+    $('td-wiz-close').addEventListener('click', () => { wizStep = 0; renderWizard(); });
+    $('td-wiz-prev').addEventListener('click', () => { if (wizStep > 1) { wizStep--; renderWizard(); } });
+    const wizNext = () => { const e = wizStepErr(wizStep); if (e) { wizSay(e, true); return; } wizStep++; renderWizard(); };
+    $('td-wiz-next').addEventListener('click', wizNext);
+    // Enter 下一步（最後一步建立）、Esc 關閉（XN252）
+    $('td-wiz').addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); wizStep = 0; renderWizard(); $('td-wiz-open').focus(); return; }
+      if (e.key !== 'Enter' || e.isComposing || !/^(INPUT|SELECT)$/.test(e.target.tagName)) return;
+      e.preventDefault();
+      if (wizStep < WIZ_STEPS) wizNext(); else if (!$('td-wiz-build').disabled) buildWizard();
+    });
+    // 建立後的下一步（XN255）
+    $('td-wiz-done').addEventListener('click', e => {
+      const b = e.target.closest('[data-td-wiz-done]');
+      if (!b) return;
+      const k = b.getAttribute('data-td-wiz-done');
+      if (k === 'send') sendAllToGenerator();
+      // 頂端選單在同一次點擊會被「點外面收起」關掉，下一輪再展開
+      else if (k === 'export') { const m = $('td-exp-menu'); m.scrollIntoView({ block: 'nearest' }); setTimeout(() => { if (!m.open) m.querySelector('summary').click(); }, 0); }
+      else $('td-wiz-done').hidden = true;
+    });
+    $('td-wiz-build').addEventListener('click', buildWizard);
+    $('td-wiz-vendor').addEventListener('change', () => { $('td-wiz-core-q').value = $('td-wiz-acc-q').value = ''; $('td-wiz-core-model').value = $('td-wiz-acc-model').value = ''; fillWizModels(true); renderWizard(); });
+    ['td-wiz-core-q', 'td-wiz-acc-q'].forEach(id => $(id).addEventListener('input', fillWizModels));
+    $('td-wiz-vlans').addEventListener('input', renderWizard);
+    // 窄螢幕放大檢視（UX70）
+    $('td-zoom').addEventListener('click', () => {
+      zoomed = !zoomed;
+      const b = $('td-zoom');
+      $('td-canvas').classList.toggle('td-zoomed', zoomed);
+      b.setAttribute('aria-pressed', String(zoomed)); b.setAttribute('data-td-i18n', zoomed ? 'td.zoom_fit' : 'td.zoom'); b.textContent = tr(zoomed ? 'td.zoom_fit' : 'td.zoom');
+    });
     const cv = $('td-canvas');
     cv.addEventListener('pointerdown', onDown);
     cv.addEventListener('pointermove', onMove);
@@ -2338,6 +2619,7 @@
   api.pair = (a, b, o) => { const r = addPair(D, a, b, o); if (r.ok) changed(); return r; };
   api.peer = (i, on) => { const r = setPeer(D, i, on); if (r.ok) changed(); return r; };
   api.undo = () => undo();
+  api.openWizard = () => openWizard();
   api.redo = () => redo();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

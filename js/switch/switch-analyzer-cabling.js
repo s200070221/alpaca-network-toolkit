@@ -575,16 +575,16 @@
     h += '</details>';
     h += `<label style="font-size:12px"><input type="checkbox" data-ptopo-compact${_compact ? ' checked' : ''}> ${esc2(T('swp.compact'))}</label>`;
     const drawn = cablingSvg(cb, { withFlag: true, compact: _compact, ev });
-    h += `<div style="overflow-x:auto" data-ptopo-svg>${drawn.svg}</div>`;
+    // 寬螢幕（≥900px）接線圖與接線表並排（UX71，.ptopo-grid 在頁面樣式），窄螢幕上下排
+    h += `<div class="ptopo-grid"><div><div style="overflow-x:auto" data-ptopo-svg>${drawn.svg}</div>`;
     if (drawn.overlay) h += `<div style="font-size:11px;color:var(--text-dim)" data-ptopo-ov>${esc2(T('swp.ov_note'))}</div>`;
     const nBad = cb.links.filter(l => l.issues && l.issues.length).length;
+    h += `<div style="font-size:11px;margin:6px 0">${ps.legend(LINK_KINDS.map(k => [LINK_COLORS[k], T('ptopo.src_' + k)]).concat([[LINK_COLORS.mismatch, T('ptopo.lg_mismatch')]]), esc2)}<span style="color:var(--text-dim)">${esc2(T('ptopo.lg_note'))}</span></div></div><div>`;
     if (nBad) h += `<div style="font-size:12px;color:var(--red,#ef4444);margin:4px 0" data-ptopo-mismatch="${nBad}">⚠ ${esc2(T('ptopo.mismatch_n', { n: nBad }))}</div>`;
-    h += `<div style="font-size:11px;margin:6px 0">${ps.legend(LINK_KINDS.map(k => [LINK_COLORS[k], T('ptopo.src_' + k)]).concat([[LINK_COLORS.mismatch, T('ptopo.lg_mismatch')]]), esc2)}<span style="color:var(--text-dim)">${esc2(T('ptopo.lg_note'))}</span></div>`;
     if (cb.links.length) h += `<details data-ptopo-sec="links" style="margin-top:6px" open><summary style="cursor:pointer;font-size:12px">${esc2(T('ptopo.links', { n: cb.links.length }))}</summary><div style="overflow-x:auto"><table class="data-tbl"><thead><tr><th>${esc2(T('ptopo.col_dev'))}</th><th>${esc2(T('ptopo.col_port'))}</th><th>${esc2(T('ptopo.col_dev'))}</th><th>${esc2(T('ptopo.col_port'))}</th><th>${esc2(T('ptopo.col_src'))}</th><th>${esc2(T('ptopo.col_issue'))}</th>${ev ? `<th>${esc2(T('ptopo.col_ev'))}</th>` : ''}</tr></thead><tbody>`
       + cb.links.map((l, li) => { const le = ev && ev.byLink.get(li); return `<tr${l.issues && l.issues.length ? ' data-ptopo-bad' : ''}${le ? ' data-ptopo-ev-row style="background:rgba(245,158,11,.12)"' : ''}><td>${esc2(endName(cb, l.a))}</td><td class="mono">${esc2(l.a.port)}</td><td>${esc2(endName(cb, l.b))}</td><td class="mono">${esc2(l.b.port)}</td><td>${esc2(T('ptopo.src_' + linkKind(l)) + (l.protocols.length ? ' (' + l.protocols.join('/') + ')' : ''))}</td><td style="color:var(--red,#ef4444)">${(l.issues || []).map(i => esc2(issueText(i))).join('<br>')}</td>${ev ? `<td style="color:var(--orange,#f59e0b)">${(le || []).map(e => esc2(e.hostname + ' ' + e.port + '：' + evText(e))).join('<br>')}</td>` : ''}</tr>`; }).join('') + '</tbody></table></div></details>';
     else h += `<div class="nodata" style="font-size:12px">${esc2(T('ptopo.no_links'))}</div>`;
-    // 二層分析、STP、單點故障只在拓樸設計頁做（RV15）
-    if (cb.links.length && TDS()) h += `<div data-ptopo-analyze-hint style="font-size:12px;color:var(--text-dim);margin-top:6px">${esc2(T('ptopo.analyze_hint'))} <button style="${btn};padding:2px 10px" data-ptopo-opendesign>${esc2(T('ptopo.open_designer'))}</button></div>`;
+    h += '</div></div>';
     if (cb.dupHosts.length) h += `<div style="font-size:11px;color:var(--orange,#f59e0b);margin-top:4px">${esc2(T('ptopo.dup_host', { list: cb.dupHosts.join('、') }))}</div>`;
     if (cb.conflicts.length) h += `<div style="font-size:11px;color:var(--orange,#f59e0b);margin-top:4px">${esc2(T('ptopo.conflict', { list: cb.conflicts.map(c => c.host + ' ' + c.port).join('、') }))}</div>`;
     if (cb.unmatched.length) h += `<details data-ptopo-sec="unmatched" style="margin-top:6px"><summary style="cursor:pointer;font-size:12px">${esc2(T('ptopo.unmatched', { n: cb.unmatched.length }))}</summary><div style="font-size:11px">`
@@ -601,9 +601,14 @@
     return h + '</div>';
   }
   // 拓樸設計區（XN205）：存成設計檔、讀入設計檔比對
+  // 三個動作收在同一個區塊，各附一行用途說明（UX71）；二層分析、STP、單點故障只在拓樸設計頁做（RV15）
   function designHtml(cb, btn) {
-    let h = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><button style="${btn}" data-ptopo-todesign title="${xesc(T('ptopo.to_design_tip'))}">${esc2(T('ptopo.to_design'))}</button>`
-      + `<label style="${btn}">${esc2(T('ptopo.cmp_load'))}<input type="file" accept=".json,application/json" data-ptopo-cmp-load></label> <span style="font-size:11px" data-ptopo-design-msg>${esc2(_designMsg)}</span></div>`;
+    const row = (b, k) => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0">${b}<span style="font-size:11px;color:var(--text-dim)">${esc2(T(k))}</span></div>`;
+    let h = `<div data-ptopo-design-box style="border:1px solid var(--border,#d0d7de);border-radius:6px;padding:6px 10px;margin-top:8px"><div style="font-size:13px;font-weight:600">${esc2(T('ptopo.design_box'))}</div>`
+      + (cb.links.length ? `<div data-ptopo-analyze-hint>${row(`<button style="${btn}" data-ptopo-opendesign>${esc2(T('ptopo.open_designer'))}</button>`, 'ptopo.d_open')}</div>` : '')
+      + row(`<button style="${btn}" data-ptopo-todesign title="${xesc(T('ptopo.to_design_tip'))}">${esc2(T('ptopo.to_design'))}</button>`, 'ptopo.d_save')
+      + row(`<label style="${btn}">${esc2(T('ptopo.cmp_load'))}<input type="file" accept=".json,application/json" data-ptopo-cmp-load></label>`, 'ptopo.d_cmp')
+      + `<span style="font-size:11px" data-ptopo-design-msg>${esc2(_designMsg)}</span></div>`;
     if (!_design) return h;
     const r = compareDesign(_design, cb), c = r.count, col = { wrong: 'var(--red,#ef4444)', missing: 'var(--red,#ef4444)', extra: 'var(--orange,#f59e0b)', unverifiable: 'var(--text-dim)', ok: 'var(--green,#22c55e)' };
     const lk = (x, side) => esc2(x[side].host) + ' <span class="mono">' + esc2(x[side].port) + '</span>';

@@ -53,6 +53,17 @@ th,td{border-bottom:1px solid var(--border);padding:5px 8px;text-align:left;vert
 th{color:var(--dim);font-weight:600;white-space:nowrap}
 .mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
 #td-canvas{overflow-x:auto}
+/* UX70：窄螢幕畫布縮到符合寬度，按「放大檢視」改回 900px 寬並橫向捲動 */
+#td-canvas.td-zoomed svg{min-width:900px}
+#td-zoom{display:none}
+@media (max-width:720px){#td-zoom{display:inline-block}}
+/* UX63：三步驟引導 */
+.td-steps{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.td-step{border:1px dashed var(--border);background:none;color:var(--text);border-radius:14px;padding:3px 10px;font:inherit;font-size:13px;cursor:pointer}
+.td-step.done{border-style:solid;color:var(--green)}
+/* XN250：快速建立精靈 */
+#td-wiz .td-wiz-dots{font-size:12px;color:var(--dim)}
+#td-wiz .td-wiz-sum{font-size:13px;margin:6px 0}
 footer{color:var(--dim);font-size:12px;text-align:center;padding:16px}
 a{color:var(--accent)}
 /* UX40：寬螢幕兩欄（畫布在左、操作面板在右且固定），窄螢幕單欄依 td-o* 順序 */
@@ -108,6 +119,39 @@ tr[data-td-lag-head] td{background:var(--chip);font-size:12px}
 <section class="card td-o1">
     <h2 data-td-i18n="td.sec_canvas"></h2>
     <div class="hint" data-td-i18n="td.canvas_hint"></div>
+    <div class="td-steps" id="td-steps" hidden></div>
+    <div class="end" id="td-wiz" hidden style="margin-bottom:8px">
+      <b data-td-i18n="td.wiz_title"></b> <span class="td-wiz-dots" id="td-wiz-dots"></span>
+      <div class="hint" data-td-i18n="td.wiz_hint"></div>
+      <div class="row" data-td-wiz-step="1"><label><span data-td-i18n="td.vendor"></span><select id="td-wiz-vendor"></select></label></div>
+      <div class="row" data-td-wiz-step="2" hidden>
+        <label><span data-td-i18n="td.wiz_cores"></span><select id="td-wiz-cores"><option value="1">1</option><option value="2" selected>2</option></select></label>
+        <label><span data-td-i18n="td.model_q"></span><input id="td-wiz-core-q" class="txt" autocomplete="off" spellcheck="false" data-td-i18n-ph="td.model_q_ph"></label>
+        <label style="flex:1 1 260px"><span data-td-i18n="td.model"></span><select id="td-wiz-core-model"></select></label>
+      </div>
+      <div class="row" data-td-wiz-step="3" hidden>
+        <label><span data-td-i18n="td.wiz_access"></span><input id="td-wiz-access" class="txt" type="number" min="1" max="24" value="4" style="width:80px"></label>
+        <label><span data-td-i18n="td.model_q"></span><input id="td-wiz-acc-q" class="txt" autocomplete="off" spellcheck="false" data-td-i18n-ph="td.model_q_ph"></label>
+        <label style="flex:1 1 260px"><span data-td-i18n="td.model"></span><select id="td-wiz-acc-model"></select></label>
+      </div>
+      <div class="row" data-td-wiz-step="4" hidden>
+        <label><span data-td-i18n="td.wiz_uplinks"></span><select id="td-wiz-uplinks"><option value="1" data-td-i18n="td.wiz_up1"></option><option value="2" selected data-td-i18n="td.wiz_up2"></option></select></label>
+      </div>
+      <div class="row" data-td-wiz-step="5" hidden>
+        <label style="flex:1 1 320px"><span data-td-i18n="td.wiz_vlans"></span><input id="td-wiz-vlans" class="txt" maxlength="400" autocomplete="off" spellcheck="false" value="10 USERS, 20 VOICE, 30 SERVERS"></label>
+      </div>
+      <div class="td-wiz-sum" id="td-wiz-sum"></div>
+      <div class="row">
+        <button class="btn" type="button" id="td-wiz-prev" data-td-i18n="td.wiz_prev"></button>
+        <button class="btn primary" type="button" id="td-wiz-next" data-td-i18n="td.wiz_next"></button>
+        <button class="btn primary" type="button" id="td-wiz-build" data-td-i18n="td.wiz_build" hidden></button>
+        <button class="btn" type="button" id="td-wiz-close" data-td-i18n="td.fix_cancel"></button>
+      </div>
+    </div>
+    <div class="end" id="td-wiz-done" hidden style="margin-bottom:8px">
+      <span id="td-wiz-done-msg" role="status"></span>
+      <div class="row" style="margin-top:6px"><button class="btn primary" type="button" data-td-wiz-done="send" data-td-i18n="td.send_all"></button><button class="btn" type="button" data-td-wiz-done="export" data-td-i18n="td.menu_export"></button><button class="btn" type="button" data-td-wiz-done="close" data-td-i18n="td.wiz_done_close"></button></div>
+    </div>
     <div id="td-canvas"></div>
     <div class="row">
       <details class="tb-menu" id="td-exp-menu"><summary class="btn" data-td-i18n="td.menu_export"></summary><div class="tb-menu-panel">
@@ -120,8 +164,10 @@ tr[data-td-lag-head] td{background:var(--chip);font-size:12px}
       <label class="btn" style="flex-direction:row;color:var(--text);font-size:14px"><span data-td-i18n="td.load"></span><input type="file" id="td-load" accept=".json,application/json" hidden></label>
       <label class="btn" style="flex-direction:row;color:var(--text);font-size:14px" data-td-i18n-title="td.diff_tip"><span data-td-i18n="td.diff_load"></span><input type="file" id="td-diff-load" accept=".json,application/json" hidden></label>
       <button class="btn" id="td-layout" data-td-i18n="td.layout"></button>
+      <button class="btn" id="td-zoom" type="button" aria-pressed="false" data-td-i18n="td.zoom"></button>
       <button class="btn" id="td-undo" data-td-i18n="td.undo"></button>
       <button class="btn" id="td-redo" data-td-i18n="td.redo"></button>
+      <button class="btn" id="td-wiz-open" type="button" data-td-i18n="td.wiz_open"></button>
       <button class="btn" id="td-demo-multi" data-td-i18n="td.demo_multi"></button>
       <button class="btn" id="td-demo" data-td-i18n="td.demo"></button>
       <button class="btn" id="td-clear" data-td-i18n="td.clear"></button>
@@ -201,7 +247,32 @@ tr[data-td-lag-head] td{background:var(--chip);font-size:12px}
   </section>
   </div>
   <aside class="td-col td-side">
-<section class="card td-o2" id="td-link-card">
+<section class="card td-o2" id="td-vlan-card">
+    <h2 data-td-i18n="td.sec_vlan"></h2>
+    <div class="hint" data-td-i18n="td.vlan_hint"></div>
+    <div class="row">
+      <label><span data-td-i18n="td.vlan_id"></span><input id="td-vlan-id" class="txt" inputmode="numeric" maxlength="4" style="width:90px" autocomplete="off"></label>
+      <label><span data-td-i18n="td.vlan_name"></span><input id="td-vlan-name" class="txt" maxlength="32" autocomplete="off" spellcheck="false"></label>
+      <button class="btn" id="td-vlan-add" data-td-i18n="td.vlan_add"></button>
+    </div>
+    <div class="tbl-wrap" id="td-vlan-list"></div>
+  </section>
+<section class="card td-o3" id="td-add-card">
+    <h2 data-td-i18n="td.sec_add"></h2>
+    <div class="row">
+      <label><span data-td-i18n="td.host"></span><input id="td-host" class="txt" maxlength="32" autocomplete="off" spellcheck="false"></label>
+      <label><span data-td-i18n="td.vendor"></span><select id="td-vendor"></select></label>
+      <label><span data-td-i18n="td.model_q"></span><input id="td-model-q" class="txt" autocomplete="off" spellcheck="false" data-td-i18n-ph="td.model_q_ph" style="width:140px"></label>
+      <label style="flex:1 1 260px"><span data-td-i18n="td.model"></span><select id="td-model"></select></label>
+      <label id="td-members-lbl" hidden><span data-td-i18n="td.members"></span><input id="td-members" class="txt" type="number" min="1" max="9" value="1" style="width:70px"></label>
+      <button class="btn primary" id="td-dev-add" data-td-i18n="td.add_dev"></button>
+    </div>
+    <div class="row" id="td-member-models" hidden></div>
+    <details class="hint" id="td-stack-hint" hidden><summary data-td-i18n="td.stack_hint_sum"></summary><span data-td-i18n="td.stack_hint"></span></details>
+    <div class="hint" id="td-model-hint" hidden></div>
+    <div id="td-custom"></div>
+  </section>
+<section class="card td-o4" id="td-link-card">
     <h2 data-td-i18n="td.sec_link"></h2>
     <div class="row">
       <div class="end"><b data-td-i18n="td.end_a"></b><div class="row">
@@ -231,30 +302,7 @@ tr[data-td-lag-head] td{background:var(--chip);font-size:12px}
       </div>
     </div>
     <div id="td-msg" class="msg" role="status"></div>
-  </section>
-<section class="card td-o3">
-    <h2 data-td-i18n="td.sec_add"></h2>
-    <div class="row">
-      <label><span data-td-i18n="td.host"></span><input id="td-host" class="txt" maxlength="32" autocomplete="off" spellcheck="false"></label>
-      <label><span data-td-i18n="td.vendor"></span><select id="td-vendor"></select></label>
-      <label style="flex:1 1 260px"><span data-td-i18n="td.model"></span><select id="td-model"></select></label>
-      <label id="td-members-lbl" hidden><span data-td-i18n="td.members"></span><input id="td-members" class="txt" type="number" min="1" max="9" value="1" style="width:70px"></label>
-      <button class="btn primary" id="td-dev-add" data-td-i18n="td.add_dev"></button>
-    </div>
-    <div class="row" id="td-member-models" hidden></div>
-    <div class="hint" id="td-stack-hint" data-td-i18n="td.stack_hint" hidden></div>
-    <div class="hint" id="td-model-hint" hidden></div>
-    <div id="td-custom"></div>
-  </section>
-<section class="card td-o4">
-    <h2 data-td-i18n="td.sec_vlan"></h2>
-    <div class="hint" data-td-i18n="td.vlan_hint"></div>
-    <div class="row">
-      <label><span data-td-i18n="td.vlan_id"></span><input id="td-vlan-id" class="txt" inputmode="numeric" maxlength="4" style="width:90px" autocomplete="off"></label>
-      <label><span data-td-i18n="td.vlan_name"></span><input id="td-vlan-name" class="txt" maxlength="32" autocomplete="off" spellcheck="false"></label>
-      <button class="btn" id="td-vlan-add" data-td-i18n="td.vlan_add"></button>
-    </div>
-    <div class="tbl-wrap" id="td-vlan-list"></div>
+    <div id="td-msg-act" hidden></div>
   </section>
   <section class="card td-o5">
     <details id="td-pair-sec">

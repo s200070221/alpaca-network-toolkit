@@ -47,6 +47,7 @@ function setLang(lang){
   if(vp)showValidationResults(validateForm(),vp.dataset.fromImport==='1');
   if(window.ifrRender)ifrRender();  // 介面改名提示列（XN216，convert-ui.js）
   if(typeof renderBulkView==='function')renderBulkView();  // 批量結果清單隨語言重繪
+  if(window.genWizard)genWizard.refresh();  // 精靈摘要與不支援說明（XN252）
 }
 
 // ── theme ──────────────────────────────────────────────────────────
@@ -253,13 +254,15 @@ function _cardUsable(id,key){
 }
 const OSPF_WILDCARD_VENDORS=['comware','cisco','arista','ruijie','netgear','planet'];
 function _unsupported(key){return (VENDOR_UNSUPPORTED[currentVendor()]||[]).includes(key);}
-function applyRolePreset(){
-  const role=document.getElementById('role-preset').value;
+// role／opt 由精靈（XN251，switch-generator-wizard.js）傳入；沒有參數時與原本相同，讀用途選單並套用範例值。
+// opt：{hostname, vlans:[{id,name}], mgmt:{vlan,ip}, gw, upCount}，由 genWizardPlan() 驗證過；回傳 true＝已套用
+function applyRolePreset(roleArg,opt){
+  const role=roleArg||document.getElementById('role-preset').value;
   const msg=document.getElementById('role-msg');
-  if(!role)return;
+  if(!role)return false;
   const ports=rowsOf('#iface-body tr').filter(r=>{const n=(r.querySelector('.i-name')?.value||'').trim();return n&&!/mgmt|management|^me\d|^fxp|^em\d|^meth|^eth0$/i.test(n);});
-  if(ports.length<3){msg.textContent=tr('qs.needModel');return;}
-  const up=ports.slice(-2),down=ports.slice(0,-2);
+  if(ports.length<3){msg.textContent=tr('qs.needModel');return false;}
+  const nUp=opt&&opt.upCount===1?1:2,up=ports.slice(-nUp),down=ports.slice(0,-nUp);
   const setIf=(r,mode,vlans,desc)=>{
     r.querySelector('.i-mode').value=mode;
     if(mode==='access')r.querySelector('.i-access-vlan').value=vlans;else r.querySelector('.i-trunk-vlans').value=vlans;
@@ -271,8 +274,29 @@ function applyRolePreset(){
   ['vlan-body','vrrp-body','area-body','route-body','lacp-body'].forEach(id=>{const b=document.getElementById(id);if(b)b.innerHTML='';});
   document.getElementById('ospf-pid').value='';document.getElementById('ospf-rid').value='';
   const hn=document.getElementById('hostname');
-  if(!hn.value.trim()||/^SW-(CORE|AGG|ACC)-01$/.test(hn.value.trim()))hn.value={access:'SW-ACC-01',agg:'SW-AGG-01',core:'SW-CORE-01'}[role];
-  if(role==='access'){
+  if(opt&&opt.hostname)hn.value=opt.hostname;
+  else if(!hn.value.trim()||/^SW-(CORE|AGG|ACC)-01$/.test(hn.value.trim()))hn.value={access:'SW-ACC-01',agg:'SW-AGG-01',core:'SW-CORE-01'}[role];
+  let aggNoVrrp=false;
+  if(opt){
+    // 精靈：使用者 VLAN＋管理 VLAN（帶管理位址）；接入埠放第一個使用者 VLAN，其餘 trunk 帶全部 VLAN；有閘道時加預設路由。
+    // 匯聚的閘道位址與 VRRP 依網段而定，精靈不猜，留給使用者在 VRRP 卡片填
+    const ids=opt.vlans.map(v=>v.id).concat([opt.mgmt.vlan]).sort((a,b)=>a-b).join(' ');
+    opt.vlans.forEach(v=>addVlanRow(String(v.id),v.name));
+    addVlanRow(String(opt.mgmt.vlan),'Mgmt',opt.mgmt.ip);
+    if(role==='access'){down.forEach(r=>setIf(r,'access',String(opt.vlans[0].id),'User'));up.forEach(r=>setIf(r,'trunk',ids,'Uplink'));}
+    else if(role==='agg'){down.forEach(r=>setIf(r,'trunk',ids,'Downlink'));up.forEach(r=>setIf(r,'trunk',ids,'Uplink'));aggNoVrrp=true;}
+    else{
+      ports.forEach(r=>setIf(r,'trunk',ids,'Core'));
+      // 核心：OSPF 宣告管理網段（只在「網段＋萬用遮罩」的廠牌自動填）
+      if(OSPF_WILDCARD_VENDORS.includes(currentVendor())&&_cardUsable('ospf-card','ospf')&&!_unsupported('ospf')){
+        const [ip,len]=opt.mgmt.ip.split('/'),n=ip.split('.').reduce((a,x)=>a*256+(+x),0),mask=len==='0'?0:(0xffffffff<<(32-len))>>>0;
+        const q=v=>[24,16,8,0].map(k=>(v>>>k)&255).join('.');
+        document.getElementById('ospf-pid').value='1';document.getElementById('ospf-rid').value=ip;
+        addAreaRow('0.0.0.0',q((n&mask)>>>0),q((~mask)>>>0),'normal');
+      }else ospfManual=true;
+    }
+    if(opt.gw&&_cardUsable('route-body')&&!_unsupported('routes'))addRouteRow('0.0.0.0/0',opt.gw);
+  }else if(role==='access'){
     addVlanRow('10','Data');addVlanRow('20','Voice');addVlanRow('99','Mgmt','192.168.99.11/24');
     down.forEach(r=>setIf(r,'access','10','User'));up.forEach(r=>setIf(r,'trunk','10 20 99','Uplink'));
     if(_cardUsable('route-body')&&!_unsupported('routes'))addRouteRow('0.0.0.0/0','192.168.99.1');
@@ -291,11 +315,13 @@ function applyRolePreset(){
     }else ospfManual=true;
   }
   // LACP 成員以空白分隔，埠名本身含空白的廠牌（如 Ruijie、Planet）不填
-  if(_cardUsable('lacp-body')&&!_unsupported('lacp'))addLacpRow('1','active',lacpMembersText(upNames));
+  if(upNames.length>1&&_cardUsable('lacp-body')&&!_unsupported('lacp'))addLacpRow('1','active',lacpMembersText(upNames));
   updateIfaceTableDisplay();
   applyI18n(document.getElementById('lacp-body')||document);
   generate();
-  msg.textContent=tr('qs.applied')+(ospfManual?' '+tr('qs.ospfManual'):'');
+  // 精靈的位址是使用者填的，不顯示「位址為範例」的範本提示
+  msg.textContent=[opt?'':tr('qs.applied'),ospfManual?tr('qs.ospfManual'):'',aggNoVrrp?tr('gw.agg_vrrp'):''].filter(Boolean).join(' ');
+  return true;
 }
 window.applyRolePreset=applyRolePreset;
 

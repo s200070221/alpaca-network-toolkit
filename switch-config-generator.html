@@ -40,6 +40,7 @@
 <link rel="preload" as="script" href="js/generator/switch-generator-import.js">
 <link rel="preload" as="script" href="js/generator/switch-generator-bulk.js">
 <link rel="preload" as="script" href="js/generator/switch-generator-app.js">
+<link rel="preload" as="script" href="js/generator/switch-generator-wizard.js">
 <link rel="preload" as="script" href="js/generator/switch-generator-convert-ui.js">
 <!-- preload:end -->
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
@@ -97,7 +98,7 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,'-apple-system
 .template-item-meta{color:var(--text-dim);font-size:11px}
 .template-item-actions{display:flex;gap:6px}
 .template-empty{color:var(--text-dim);font-size:12px;padding:8px 0}
-input[type=text],input:not([type]),select{background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:5px 8px;font-size:12px;font-family:inherit}
+input[type=text],input[type=password],input:not([type]),select{background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:5px 8px;font-size:12px;font-family:inherit}
 table{width:100%;border-collapse:collapse;font-size:12px}
 table.tbl{display:block;overflow-x:auto;white-space:nowrap}
 /* UX46：欄位多的表格右邊還有欄位時，右緣內容淡出提示可橫捲；捲到底就不淡出（class 由 -app.js 依捲動位置切換） */
@@ -235,6 +236,10 @@ input.valid,select.valid{border-color:var(--green)!important}
 .qs-row{flex-wrap:wrap}
 .qs-hint{font-size:12px;color:var(--text-mid);line-height:1.5}
 .qs-compact{display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer}
+/* XN251：設定精靈 */
+.gen-wiz{border:1px solid var(--border);border-radius:8px;padding:8px 12px;margin-top:8px}
+.gen-wiz[hidden],.gen-wiz [hidden]{display:none}
+.gen-wiz input:disabled{opacity:.5;cursor:not-allowed}
 
 /* 前面板埠分組（UX37）：每組最後一埠加粗下框線 */
 #iface-body tr.pg-end td{border-bottom:2px solid var(--accent,#3b82f6)}
@@ -369,9 +374,46 @@ input.valid,select.valid{border-color:var(--green)!important}
         <option value="core" data-i18n="qs.roleCore">核心（trunk＋OSPF）</option>
       </select>
       <button class="add-btn" type="button" data-i18n="qs.apply" onclick="applyRolePreset()">套用範本</button>
+      <button class="add-btn" type="button" id="gw-open" data-i18n="gw.open">⚡ 精靈</button>
       <label class="qs-compact"><input type="checkbox" id="compact-cards" checked onchange="refreshCardFold()"> <span data-i18n="qs.compact">只展開有資料的卡片</span></label>
     </div>
     <div class="qs-hint" id="role-msg" data-i18n="qs.hint">先選廠牌與常用機種，再選用途套用範本；會取代 VLAN、介面模式與相關表格，之後仍可逐項調整。</div>
+    <div id="gen-wiz" class="gen-wiz" hidden>
+      <b data-i18n="gw.title">⚡ 設定精靈</b> <span class="qs-hint" id="gw-dots"></span>
+      <div class="qs-hint" data-i18n="gw.hint">五個步驟填好基本設定，套用後仍可在下方各卡片逐項修改。</div>
+      <div data-gw-step="1"><div class="qs-hint" data-i18n="gw.s1">先用上方的「廠牌」與「常用機種」選好設備，介面表會依機型產生。</div><div class="qs-hint" id="gw-cur"></div></div>
+      <div data-gw-step="2" hidden class="row qs-row">
+        <label><input type="radio" name="gw-role" value="access" checked> <span data-i18n="qs.roleAccess">接入</span></label>
+        <label><input type="radio" name="gw-role" value="agg"> <span data-i18n="qs.roleAgg">匯聚</span></label>
+        <label><input type="radio" name="gw-role" value="core"> <span data-i18n="qs.roleCore">核心</span></label>
+      </div>
+      <div data-gw-step="3" hidden>
+        <div class="row"><label for="gw-host" data-i18n="lbl.hostname">主機名稱</label><input id="gw-host" value="SW-ACC-01" maxlength="63"></div>
+        <div class="row"><label for="gw-mgmt-vlan" data-i18n="gw.mgmt_vlan">管理 VLAN</label><input id="gw-mgmt-vlan" value="99" inputmode="numeric" maxlength="4"></div>
+        <div class="row"><label for="gw-mgmt-ip" data-i18n="gw.mgmt_ip">管理位址（CIDR）</label><input id="gw-mgmt-ip" value="192.168.99.11/24" maxlength="18"></div>
+        <div class="row"><label for="gw-gw" data-i18n="gw.gw">預設閘道（選填）</label><input id="gw-gw" value="192.168.99.1" maxlength="15"></div>
+        <div class="qs-hint" id="gw-n3"></div>
+      </div>
+      <div data-gw-step="4" hidden>
+        <div class="row"><label for="gw-vlans" data-i18n="gw.vlans">使用者 VLAN（例：10 Data, 20 Voice）</label><input id="gw-vlans" value="10 Data, 20 Voice" maxlength="400"></div>
+        <div class="row"><label for="gw-up" data-i18n="gw.up">上行埠數（最後幾個埠）</label><select id="gw-up"><option value="1">1</option><option value="2" selected>2</option></select></div>
+      </div>
+      <div data-gw-step="5" hidden>
+        <div class="row"><label for="gw-user" data-i18n="gw.user">管理帳號（選填）</label><input id="gw-user" value="" maxlength="32" autocomplete="off"></div>
+        <div class="row"><label for="gw-pw" data-i18n="gw.pw">密碼或雜湊（選填，格式同本機帳號卡片）</label><input id="gw-pw" type="password" value="" maxlength="200" autocomplete="new-password"></div>
+        <div class="row"><label for="gw-ntp" data-i18n="gw.ntp">NTP 伺服器（選填）</label><input id="gw-ntp" value="" maxlength="200" placeholder="192.0.2.123"></div>
+        <label class="qs-compact"><input type="checkbox" id="gw-telnet" checked> <span data-i18n="gw.telnet">停用 Telnet</span></label>
+        <div class="qs-hint" id="gw-n5"></div>
+      </div>
+      <div class="qs-hint" id="gw-sum"></div>
+      <div class="qs-hint" id="gw-msg" role="status"></div>
+      <div class="row qs-row">
+        <button class="add-btn" type="button" id="gw-prev" data-i18n="gw.prev">上一步</button>
+        <button class="add-btn" type="button" id="gw-next" data-i18n="gw.next">下一步</button>
+        <button class="add-btn" type="button" id="gw-apply" data-i18n="gw.apply" hidden>套用到表單</button>
+        <button class="add-btn" type="button" id="gw-close" data-i18n="gw.close">關閉</button>
+      </div>
+    </div>
   </div>
 
   <div class="card" id="capability-matrix-card">
@@ -1460,6 +1502,7 @@ end</pre>
 <script src="js/generator/switch-generator-import.js"></script>
 <script src="js/generator/switch-generator-bulk.js"></script>
 <script src="js/generator/switch-generator-app.js"></script>
+<script src="js/generator/switch-generator-wizard.js"></script>
 <script src="js/generator/switch-generator-convert-ui.js"></script>
 <div class="mini-alpaca" id="mini-alpaca" onclick="startRain(true)" onmouseenter="eggMouseOver()" title="100% 非 AI 生成 — 純手工製作">
   🦙
