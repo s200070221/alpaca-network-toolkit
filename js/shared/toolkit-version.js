@@ -3,8 +3,27 @@
 // 切換語言時呼叫 renderToolkitVersion(lang)。版本號＝GitHub Release tag，發版時只改這個檔案：
 // 把 TOOLKIT_VERSION 改成發版日期，CHANGELOG 最前面插入一筆（items 只寫 zhTW／en，其餘語言顯示 en）。
 (function () {
-  const TOOLKIT_VERSION = '2026.12.07';
+  const TOOLKIT_VERSION = '2026.12.08';
   const CHANGELOG = [
+    {
+      version: '2026.12.08',
+      items: {
+        zhTW: [
+          '拓樸設計頁「⚡ 快速建立」精靈：選廠牌、核心與存取台數、上行條數與 VLAN 就產生整份設計；兩台核心是 Arista、NX-OS 或 Dell OS10 時自動組成跨機聚合，埠不夠時說明最多可接幾台，建立後可直接全部送到產生器或匯出',
+          '交換器設定產生器「⚡ 設定精靈」：五步填好機種、用途、管理位址、VLAN、上行與帳號，每步先檢查輸入、事先標示此廠牌不會輸出的項目，開啟時帶入目前表單可重跑修改',
+          '拓樸設計頁操作：三步驟引導、點兩台設備自動帶入建議埠、用到未建立的 VLAN 時一鍵建立並連接、平行線一鍵合成聚合、新增後自動排版、型號搜尋、名稱自動遞增、根橋建議優先核心、手機畫布符合寬度可放大',
+          '拓樸設計頁分析：VLAN 中斷一鍵補放行、單上行一鍵補第二條、STP 模式混用提示、聚合無法建立時說明原因；設計摘要進入口頁健檢報告',
+          '交換器分析接線拓樸卡片寬螢幕改兩欄，設計頁相關按鈕收成一區並附用途說明；防火牆 WWAN 交接提示列、修正指令草稿可收合、多廠牌拓樸範例',
+        ],
+        en: [
+          'Topology designer "⚡ Quick build" wizard: pick a vendor, core and access counts, uplinks and VLANs to generate a whole design; two Arista, NX-OS or Dell OS10 cores become a multi-chassis pair, a port shortage reports how many access switches fit, and the result can be sent to the generator or exported right away',
+          'Switch config generator "⚡ Setup wizard": five steps for model, role, management address, VLANs, uplinks and account, with per-step checks, notes on items this vendor does not output, and prefill from the current form for re-runs',
+          'Topology designer editing: a three-step guide, suggested ports when two devices are picked, one-click VLAN creation for missing VLANs, one-click aggregation of parallel links, auto layout after adding, model search, auto-incremented names, root bridge suggestion that prefers cores, and a fit-to-width canvas on phones with zoom',
+          'Topology designer analysis: one-click fix for VLANs broken along a path, one-click second uplink, STP mode mix warning, reasons when an aggregate cannot be built; the design summary appears in the hub health report',
+          'Switch analyzer cabling card uses two columns on wide screens with the designer buttons grouped and explained; firewall WWAN handoff bar, collapsible fix drafts, and a multi-vendor topology demo',
+        ],
+      },
+    },
     {
       version: '2026.12.07',
       items: {
