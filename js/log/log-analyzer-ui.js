@@ -1125,7 +1125,7 @@ function renderIssues() {
     const noteKeyArg = esc(JSON.stringify(noteKey));
     const noteCell = `<button class="note-btn${noteText ? ' has-note' : ''}" onclick="onIssueNoteClick(${noteKeyArg})" title="${esc(noteText || tr('issues.note_prompt'))}">📝</button>`;
     const status = issueStatusOf(noteKey);
-    const statusCell = `<select onchange="onIssueStatusChange(${noteKeyArg}, this.value)">${ISSUE_STATUS_VALUES.map(v => `<option value="${v}"${v === status ? ' selected' : ''}>${esc(tr('status.' + v))}</option>`).join('')}</select>`;
+    const statusCell = `<select aria-label="${esc(tr('case.col_status'))}" onchange="onIssueStatusChange(${noteKeyArg}, this.value)">${ISSUE_STATUS_VALUES.map(v => `<option value="${v}"${v === status ? ' selected' : ''}>${esc(tr('status.' + v))}</option>`).join('')}</select>`;
     const searchText = `${catLabel} ${sourceCell} ${basisText} ${issueSample(is)} ${noteText} ${tr('status.' + status)}`.toLowerCase();
     // 高風險服務埠問題可把連線送到防火牆分析對照設定（XN131）
     const fwBtn = FWV_ISSUE_CATS.has(baseCat) && issueFwBatch(is) ? ` <button class="fwq-btn" data-issue-fw="${ISSUES.indexOf(is)}" title="${esc(tr('fwv.issue_btn'))}" aria-label="${esc(tr('fwv.issue_btn'))}">🛡</button>` : '';

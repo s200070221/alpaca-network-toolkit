@@ -7,6 +7,9 @@ function tr(k) { return tkTr(LANG, _lang, k); }
 function applyI18n(root){
   (root||document).querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=tr(el.dataset.i18n);});
   (root||document).querySelectorAll('[data-i18n-ph]').forEach(el=>{el.placeholder=tr(el.dataset.i18nPh);});
+  // 只有符號或選項文字的控制項：螢幕閱讀器用的標籤（UX72）
+  (root||document).querySelectorAll('[data-i18n-aria]').forEach(el=>{el.setAttribute('aria-label',tr(el.dataset.i18nAria));});
+  (root||document).querySelectorAll('.rm-btn[aria-label]').forEach(el=>{el.setAttribute('aria-label',tr('btn.rmRow'));});
 }
 
 // 語言偏好跨工具共用（2026-09-29，PB）：共用 localStorage key 'cw_lang'（比照主題 'cw_theme'），

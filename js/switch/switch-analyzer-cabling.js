@@ -7,6 +7,8 @@
 (function () {
   'use strict';
   const lc = s => String(s || '').toLowerCase();
+  // 中日文介面用全形標點，其他語言用半形（UX72）
+  const cjkUi = () => typeof document === 'undefined' || /^(zh|ja)/i.test((document.documentElement && document.documentElement.lang) || '');
   const T = (k, p) => { let s = typeof tr === 'function' ? tr(k) : k; Object.keys(p || {}).forEach(n => { s = s.split('{' + n + '}').join(String(p[n])); }); return s; };
   const xesc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const esc2 = s => (typeof esc === 'function' ? esc(s) : xesc(s));
@@ -557,11 +559,11 @@
     h += `<details data-ptopo-sec="src" style="margin-bottom:8px;border:1px solid var(--border);border-radius:6px;padding:4px 8px"${cb.links.length ? '' : ' open'}><summary style="cursor:pointer;font-size:13px;font-weight:600">${esc2(T('ptopo.src_title'))}</summary>`;
     // 逐台型號（大多數設定檔沒有型號，讀不出時可手動選或用自訂型號）
     h += `<details data-ptopo-sec="models" style="margin-bottom:6px"><summary style="cursor:pointer;font-size:12px">${esc2(T('ptopo.models', { n: cb.devices.length }))}</summary><div style="font-size:12px">`
-      + cb.devices.map(d => `<div style="margin:3px 0"><b>${esc2(d.hostname)}</b>：${esc2(d.imp ? (d.imp.model || '') + ' · ' + T('ptopo.imported') : d.pn && d.pn.source === 'model' ? d.pn.model : T('ptopo.from_config'))} ${d.pn ? sp.modelSelectHtml(d.pn, !!modelOf(d.parsed), 'data-ptopo-model="' + d.idx + '"') : ''}</div>`).join('')
+      + cb.devices.map(d => `<div style="margin:3px 0"><b>${esc2(d.hostname)}</b>${cjkUi() ? '：' : ': '}${esc2(d.imp ? tkModelLabel(d.imp.model || '') + ' · ' + T('ptopo.imported') : d.pn && d.pn.source === 'model' ? tkModelLabel(d.pn.model) : T('ptopo.from_config'))} ${d.pn ? sp.modelSelectHtml(d.pn, !!modelOf(d.parsed), 'data-ptopo-model="' + d.idx + '"') : ''}</div>`).join('')
       + ps.customEditorHtml('ptopo', editorOpen) + '</div></details>';
     // 逐台貼上 LLDP／CDP 鄰居（資產清冊只讀設定檔；設定檔後面沒附鄰居輸出時在這裡補）
     h += `<details data-ptopo-sec="lldp" style="margin-bottom:6px"><summary style="cursor:pointer;font-size:12px">${esc2(T('ptopo.lldp_title'))}</summary><div style="font-size:11px;color:var(--text-dim);margin:4px 0">${esc2(T('ptopo.lldp_hint'))}</div>`
-      + `<select data-ptopo-lldp-dev style="width:auto;max-width:280px">${cb.devices.map(d => `<option value="${d.idx}">${esc2(d.hostname)}（${esc2(T('ptopo.lldp_count', { n: (lldpOf(d.src) || (d.parsed && d.parsed.lldp) || []).length }))}）</option>`).join('')}</select><br>`
+      + `<select data-ptopo-lldp-dev style="width:auto;max-width:280px">${cb.devices.map(d => `<option value="${d.idx}">${esc2(d.hostname)}${esc2((cjkUi() ? '（%）' : ' (%)').replace('%', T('ptopo.lldp_count', { n: (lldpOf(d.src) || (d.parsed && d.parsed.lldp) || []).length })))}</option>`).join('')}</select><br>`
       + `<textarea id="ptopo-lldp" rows="4" spellcheck="false" style="width:100%;max-width:560px;font-family:monospace;font-size:11px" placeholder="show lldp neighbors detail / show cdp neighbors detail / show lldp neighbors all&#10;Gi1/0/1,core-sw1,Te1/1/1"></textarea><br>`
       + `<button style="${btn}" data-ptopo-lldp-apply>${esc2(T('ptopo.lldp_apply'))}</button> <span style="font-size:11px">${esc2(_lldpMsg)}</span></details>`;
     // 加入防火牆：防火牆分析前面板卡片匯出的 JSON（交換器分析頁不載入防火牆解析器，改用匯出檔）

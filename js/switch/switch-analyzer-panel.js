@@ -224,7 +224,7 @@
   }
   // 型號選單（型號資料在前，自訂型號另成一組）；attr 為選單的 data 屬性（總覽卡片與接線拓樸共用）
   function modelSelectHtml(pn, chosen, attr, extra) {
-    const opt = m => `<option value="${xesc(m.value)}"${chosen && m.value === pn.modelValue ? ' selected' : ''}>${esc2(m.label)}</option>`;
+    const opt = m => `<option value="${xesc(m.value)}"${chosen && m.value === pn.modelValue ? ' selected' : ''}>${esc2(tkModelLabel(m.label))}</option>`;
     const own = pn.models.filter(m => !m.custom), cu = pn.models.filter(m => m.custom);
     if (!own.length && !cu.length) return '';
     return `<label style="font-size:12px">${esc2(T('swp.pick'))} <select ${attr}${extra || ''} style="width:auto;max-width:280px"><option value="">${esc2(T('swp.pick_auto'))}</option>${own.map(opt).join('')}`

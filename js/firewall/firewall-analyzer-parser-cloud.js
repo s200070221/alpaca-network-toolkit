@@ -220,6 +220,25 @@ const CloudSGParser = (() => {
       srcPort: o.srcPort || '',
     };
   }
+  // 解析器自己產生的說明依介面語言組字（UX72）：K(key, vars) 為翻譯片段、字串為設定原文，N(parts, sep) 記下片段；
+  // parse() 結束與切換語言時由 localize() 依 tr() 重組（片段存在物件的 _tx），沒有 tr() 時輸出 key
+  const K = (k, v) => ({ k, v });
+  const N = (parts, sep) => { const p = parts.filter(Boolean); return p.length ? { _n: p, sep: sep || '' } : ''; };
+  const C = (k, v) => N([K(k, v)]);
+  const TX_FIELDS = ['comment', 'comments', 'desc'];
+  function render(spec, t) {
+    const sep = spec.sep ? t('cl.sep_' + spec.sep) : '';
+    return spec._n.map(x => (typeof x === 'string' ? x : t(x.k).replace(/\{(\w+)\}/g, (m, n) => (x.v && x.v[n] != null ? String(x.v[n]) : m)))).join(sep);
+  }
+  function localize(res, t) {
+    t = t || (typeof tr === 'function' ? tr : k => k);
+    ['interfaces', 'policies', 'routes', 'nat', 'addresses'].forEach(key => ((res && res[key]) || []).forEach(o => {
+      if (!o || typeof o !== 'object') return;
+      TX_FIELDS.forEach(f => { if (o[f] && typeof o[f] === 'object' && Array.isArray(o[f]._n)) (o._tx = o._tx || {})[f] = o[f]; });
+      if (o._tx) Object.keys(o._tx).forEach(f => { o[f] = render(o._tx[f], t); });
+    }));
+    return res;
+  }
   const refObj = (name, comment, vdom) => ({ category: 'address-group', name, type: 'group', subnet: '-', fqdn: '-', startIp: '-', endIp: '-',
     wildcard: '-', iface: '-', color: '0', comment, members: '-', _vdom: vdom });
 
@@ -247,13 +266,13 @@ const CloudSGParser = (() => {
           (p.PrefixListIds || []).forEach(r => {
             if (!r || !r.PrefixListId) return;
             peers.push(r.PrefixListId); if (r.Description) notes.push(r.Description);
-            out.refs.set(vdom + '/' + r.PrefixListId, refObj(r.PrefixListId, 'AWS 前綴清單（成員不在此檔）', vdom));
+            out.refs.set(vdom + '/' + r.PrefixListId, refObj(r.PrefixListId, C('cl.aws_pl'), vdom));
           });
           (p.UserIdGroupPairs || []).forEach(r => {
             const id = r && (r.GroupId || r.GroupName);
             if (!id) return;
             peers.push(id); if (r.Description) notes.push(r.Description);
-            out.refs.set(vdom + '/' + id, refObj(id, '安全群組參照（成員為套用該群組的執行個體）', vdom));
+            out.refs.set(vdom + '/' + id, refObj(id, C('cl.aws_sgref'), vdom));
           });
           if (!peers.length) return;
           const peer = peers.join(', ');
@@ -279,8 +298,8 @@ const CloudSGParser = (() => {
       if (/^[\d.:a-fA-F/]+$/.test(v) && /\d/.test(v)) return;
       // AzureLoadBalancer 官方定義即主機虛擬 IP 168.63.129.16（service-tags-overview）；其餘服務標籤與
       // 應用程式安全性群組範圍由 Azure 或使用者環境決定，列為位址物件但不展開
-      if (v === 'AzureLoadBalancer') out.refs.set(vdom + '/' + v, { ...refObj(v, 'Azure 服務標籤：主機虛擬 IP（健康探查來源）', vdom), category: 'address', type: 'ipmask', subnet: '168.63.129.16/32' });
-      else out.refs.set(vdom + '/' + v, refObj(v, 'Azure 服務標籤／應用程式安全性群組（範圍由 Azure 決定）', vdom));
+      if (v === 'AzureLoadBalancer') out.refs.set(vdom + '/' + v, { ...refObj(v, C('cl.az_lb'), vdom), category: 'address', type: 'ipmask', subnet: '168.63.129.16/32' });
+      else out.refs.set(vdom + '/' + v, refObj(v, C('cl.az_tag'), vdom));
     });
     return vals.join(', ');
   }
@@ -317,7 +336,7 @@ const CloudSGParser = (() => {
           src: azAddr(r.sourceAddressPrefix, r.sourceAddressPrefixes, r.sourceApplicationSecurityGroups, vdom, out),
           dst: azAddr(r.destinationAddressPrefix, r.destinationAddressPrefixes, r.destinationApplicationSecurityGroups, vdom, out),
           service: azService(r), action: allow ? 'accept' : 'deny', actionRaw: r.access || '',
-          comment: [r.def ? '預設規則' : '', r.description || ''].filter(Boolean).join('：'), srcPort: srcPorts.join(','),
+          comment: N([r.def && K('cl.def'), r.description || ''], 'colon'), srcPort: srcPorts.join(','),
         }));
       });
       out.groups.push({ name: vdom, id: n.id || '-', vpc: n.location || '-', desc: '', tag: '' });
@@ -339,8 +358,8 @@ const CloudSGParser = (() => {
   }
   function gcpRefs(tags, sas, vdom, out) {
     const vals = [];
-    (tags || []).forEach(t => { const n = 'tag:' + t; vals.push(n); out.refs.set(vdom + '/' + n, refObj(n, 'GCP 網路標記（成員為帶此標記的執行個體）', vdom)); });
-    (sas || []).forEach(t => { const n = 'sa:' + t; vals.push(n); out.refs.set(vdom + '/' + n, refObj(n, 'GCP 服務帳戶（成員為使用此帳戶的執行個體）', vdom)); });
+    (tags || []).forEach(t => { const n = 'tag:' + t; vals.push(n); out.refs.set(vdom + '/' + n, refObj(n, C('cl.gcp_tag'), vdom)); });
+    (sas || []).forEach(t => { const n = 'sa:' + t; vals.push(n); out.refs.set(vdom + '/' + n, refObj(n, C('cl.gcp_sa'), vdom)); });
     return vals;
   }
   function parseGcp(rules, out) {
@@ -367,7 +386,7 @@ const CloudSGParser = (() => {
           src = s.length ? s.join(', ') : 'any';
           dst = (r.destinationRanges || []).length ? r.destinationRanges.join(', ') : (targets.length ? targets.join(', ') : 'any');
         }
-        const note = [implied ? '隱含規則' : '', r.description || '', targets.length && dst !== targets.join(', ') && !egress ? '套用目標：' + targets.join(', ') : ''].filter(Boolean).join('：');
+        const note = N([implied && K('cl.implied'), r.description || '', targets.length && dst !== targets.join(', ') && !egress && K('cl.targets', { list: targets.join(', ') })], 'colon');
         const pol = basePolicy({
           id: out.policies.length + 1, name: r.name || `${vdom}-${prio(r)}`, vdom, chain: egress ? 'EGRESS' : 'INGRESS', ruleNum: prio(r),
           srcIntf: egress ? vdom : 'any', dstIntf: egress ? 'any' : vdom, src, dst,
@@ -381,7 +400,7 @@ const CloudSGParser = (() => {
       sorted.forEach(r => push(r, false));
       push({ name: 'implied-deny-ingress', direction: 'INGRESS', priority: 65535, sourceRanges: ['0.0.0.0/0', '::/0'], denied: [{ IPProtocol: 'all' }] }, true);
       push({ name: 'implied-allow-egress', direction: 'EGRESS', priority: 65535, destinationRanges: ['0.0.0.0/0', '::/0'], allowed: [{ IPProtocol: 'all' }] }, true);
-      out.groups.push({ name: vdom, id: '-', vpc: vdom, desc: 'VPC 網路', tag: '', type: 'vpc-network' });
+      out.groups.push({ name: vdom, id: '-', vpc: vdom, desc: C('cl.vpc'), tag: '', type: 'vpc-network' });
     }
   }
 
@@ -399,16 +418,16 @@ const CloudSGParser = (() => {
       const dirRank = r => (String(r.direction || 'INGRESS').toUpperCase() === 'EGRESS' ? 1 : 0);
       [...pol.rules].sort((a, b) => dirRank(a) - dirRank(b) || (+a.priority || 0) - (+b.priority || 0)).forEach(r => {
         const m = r.match || {}, egress = dirRank(r) === 1;
-        const targets = [...refs(r.targetSecureTags, 'tag:', 'GCP 安全標記（成員為帶此標記的執行個體）'), ...refs(r.targetServiceAccounts, 'sa:', 'GCP 服務帳戶（成員為使用此帳戶的執行個體）')];
-        const side = k => [...(m[k + 'IpRanges'] || []), ...refs(m[k + 'AddressGroups'], 'ag:', 'GCP 位址群組（成員不在此檔）'), ...refs(m[k + 'Fqdns'], '', 'FQDN', 'fqdn'),
-          ...refs(m[k + 'RegionCodes'], 'geo:', '地區（由 Google 判定）'), ...refs(m[k + 'ThreatIntelligences'], 'ti:', 'Google 威脅情資清單'),
-          ...(k === 'src' ? refs(m.srcSecureTags, 'tag:', 'GCP 安全標記（成員為帶此標記的執行個體）') : [])];
+        const targets = [...refs(r.targetSecureTags, 'tag:', C('cl.gcp_stag')), ...refs(r.targetServiceAccounts, 'sa:', C('cl.gcp_sa'))];
+        const side = k => [...(m[k + 'IpRanges'] || []), ...refs(m[k + 'AddressGroups'], 'ag:', C('cl.gcp_ag')), ...refs(m[k + 'Fqdns'], '', 'FQDN', 'fqdn'),
+          ...refs(m[k + 'RegionCodes'], 'geo:', C('cl.geo')), ...refs(m[k + 'ThreatIntelligences'], 'ti:', C('cl.gcp_ti')),
+          ...(k === 'src' ? refs(m.srcSecureTags, 'tag:', C('cl.gcp_stag')) : [])];
         const srcL = egress ? targets : side('src'), dstL = egress ? side('dest') : (side('dest').length ? side('dest') : targets);
         const asAny = l => (l.length ? l.join(', ') : 'any');
         const act = String(r.action || '').toLowerCase();
         const builtin = (+r.priority || 0) >= 2147483644;
-        const note = [builtin ? '預設規則' : '', act === 'goto_next' ? 'goto_next：交給下一層（VPC 防火牆規則或其他政策）判斷' : '',
-          act === 'apply_security_profile_group' ? '套用安全性設定檔群組（放行並檢查）' : '', r.description || ''].filter(Boolean).join('：');
+        const note = N([builtin && K('cl.def'), act === 'goto_next' && K('cl.goto_next'),
+          act === 'apply_security_profile_group' && K('cl.apply_spg'), r.description || ''], 'colon');
         const p = basePolicy({
           id: out.policies.length + 1, name: r.ruleName || `${vdom}-${r.priority}`, vdom, chain: egress ? 'EGRESS' : 'INGRESS', ruleNum: r.priority,
           srcIntf: egress ? vdom : 'any', dstIntf: egress ? 'any' : vdom, src: asAny(srcL), dst: asAny(dstL),
@@ -453,13 +472,13 @@ const CloudSGParser = (() => {
           id: out.policies.length + 1, name: `${vdom}-${egress ? 'out' : 'in'}-${e.RuleNumber}`, vdom, chain: egress ? 'outbound' : 'inbound', ruleNum: def ? '*' : e.RuleNumber,
           srcIntf: egress ? vdom : 'any', dstIntf: egress ? 'any' : vdom, src: egress ? 'any' : peer, dst: egress ? peer : 'any',
           service: naclService(e), action: /^allow$/i.test(e.RuleAction || '') ? 'accept' : 'deny', actionRaw: e.RuleAction || '',
-          comment: def ? '預設規則（*）' : '',
+          comment: def ? C('cl.def_star') : '',
         });
         if (def) pol.platformRule = true;
         out.policies.push(pol);
       });
       const subnets = (a.Associations || []).map(x => x && x.SubnetId).filter(Boolean);
-      out.groups.push({ name: vdom, id: a.NetworkAclId, vpc: a.VpcId || '-', desc: (a.IsDefault ? '預設 NACL；' : '') + (subnets.length ? '子網：' + subnets.join(', ') : '未關聯子網'), tag: nameTag ? a.NetworkAclId : '', type: 'network-acl' });
+      out.groups.push({ name: vdom, id: a.NetworkAclId, vpc: a.VpcId || '-', desc: N([a.IsDefault && K('cl.nacl_def'), subnets.length ? K('cl.nacl_subnets', { list: subnets.join(', ') }) : K('cl.nacl_nosub')], 'semi'), tag: nameTag ? a.NetworkAclId : '', type: 'network-acl' });
     });
   }
 
@@ -481,11 +500,11 @@ const CloudSGParser = (() => {
     if (!val) return 'any';
     if (/^NETWORK_SECURITY_GROUP$/i.test(type || '') || /^ocid1\.networksecuritygroup\./.test(val)) {
       const n = 'nsg:' + val;
-      out.refs.set(vdom + '/' + n, refObj(n, 'OCI 網路安全群組（成員為該 NSG 內的 VNIC）', vdom));
+      out.refs.set(vdom + '/' + n, refObj(n, C('cl.oci_nsg'), vdom));
       return n;
     }
     if (/^SERVICE_CIDR_BLOCK$/i.test(type || '')) {
-      out.refs.set(vdom + '/' + val, refObj(val, 'OCI 服務網段（Oracle Services Network，成員由 Oracle 定義）', vdom));
+      out.refs.set(vdom + '/' + val, refObj(val, C('cl.oci_svc'), vdom));
       return val;
     }
     return val;
@@ -496,7 +515,7 @@ const CloudSGParser = (() => {
       id: out.policies.length + 1, name: `${vdom}-${egress ? 'egress' : 'ingress'}-${n}`, vdom, chain: egress ? 'EGRESS' : 'INGRESS', ruleNum: n,
       srcIntf: egress ? vdom : 'any', dstIntf: egress ? 'any' : vdom, src: egress ? 'any' : peer, dst: egress ? peer : 'any',
       service: ociService(r), action: 'accept', actionRaw: 'allow',
-      comment: [r.isStateless ? '無狀態（回應流量需另有規則）' : '', r.description || ''].filter(Boolean).join('：'),
+      comment: N([r.isStateless && K('cl.stateless'), r.description || ''], 'colon'),
     });
   }
   function parseOci(lists, nsgRuleSets, out) {
@@ -505,7 +524,7 @@ const CloudSGParser = (() => {
       out.vdoms.push(vdom);
       (l.ingressSecurityRules || []).forEach((r, i) => out.policies.push(ociRule(r, false, vdom, i + 1, out)));
       (l.egressSecurityRules || []).forEach((r, i) => out.policies.push(ociRule(r, true, vdom, i + 1, out)));
-      out.groups.push({ name: vdom, id: l.id || '-', vpc: l.vcnId || '-', desc: 'OCI 安全清單', tag: '', type: 'security-list' });
+      out.groups.push({ name: vdom, id: l.id || '-', vpc: l.vcnId || '-', desc: C('cl.oci_list'), tag: '', type: 'security-list' });
     });
     nsgRuleSets.forEach((rules, k) => {
       const vdom = nsgRuleSets.length > 1 ? `oci-nsg-${k + 1}` : 'oci-nsg';
@@ -517,7 +536,7 @@ const CloudSGParser = (() => {
         if (r.isValid === false) p.status = 'disable';
         out.policies.push(p);
       });
-      out.groups.push({ name: vdom, id: '-', vpc: '-', desc: `OCI NSG 規則 ${rules.length} 筆（規則清單不含 NSG 名稱）`, tag: '', type: 'network-security-group' });
+      out.groups.push({ name: vdom, id: '-', vpc: '-', desc: C('cl.oci_nsg_rules', { n: rules.length }), tag: '', type: 'network-security-group' });
     });
   }
 
@@ -533,13 +552,13 @@ const CloudSGParser = (() => {
       const ex = (p.ipBlock.except || []).map(String);
       if (!ex.length) return String(p.ipBlock.cidr);
       const name = `ipBlock:${p.ipBlock.cidr} except ${ex.join(',')}`;
-      out.refs.set(vdom + '/' + name, { ...refObj(name, 'ipBlock（扣除 except 網段）', vdom), members: String(p.ipBlock.cidr), excludeMembers: ex.join(',') });
+      out.refs.set(vdom + '/' + name, { ...refObj(name, C('cl.k8s_ipblock'), vdom), members: String(p.ipBlock.cidr), excludeMembers: ex.join(',') });
       return name;
     }
-    const nsPart = p.namespaceSelector ? `ns(${k8sSel(p.namespaceSelector) || '全部'})` : '';
-    const podPart = p.podSelector ? `pods(${k8sSel(p.podSelector) || '全部'})` : '';
-    const name = nsPart && podPart ? `${nsPart}/${podPart}` : nsPart || `${ns}/${podPart || 'pods(全部)'}`;
-    out.refs.set(vdom + '/' + name, refObj(name, nsPart ? '符合標籤的 namespace 內的 Pod（成員不在此檔）' : `namespace ${ns} 內符合標籤的 Pod（成員不在此檔）`, vdom));
+    const nsPart = p.namespaceSelector ? `ns(${k8sSel(p.namespaceSelector) || 'all'})` : '';
+    const podPart = p.podSelector ? `pods(${k8sSel(p.podSelector) || 'all'})` : '';
+    const name = nsPart && podPart ? `${nsPart}/${podPart}` : nsPart || `${ns}/${podPart || 'pods(all)'}`;
+    out.refs.set(vdom + '/' + name, refObj(name, nsPart ? C('cl.k8s_nspods') : C('cl.k8s_pods', { ns }), vdom));
     return name;
   }
   function k8sService(ports) {
@@ -563,8 +582,8 @@ const CloudSGParser = (() => {
       list.forEach(pol => {
         const name = (pol.metadata && pol.metadata.name) || 'networkpolicy';
         const sp = pol.spec;
-        const selName = `${ns}/pods(${k8sSel(sp.podSelector) || '全部'})`;
-        out.refs.set(vdom + '/' + selName, refObj(selName, `NetworkPolicy ${name} 選取的 Pod（成員不在此檔）`, vdom));
+        const selName = `${ns}/pods(${k8sSel(sp.podSelector) || 'all'})`;
+        out.refs.set(vdom + '/' + selName, refObj(selName, C('cl.k8s_sel', { name }), vdom));
         const types = Array.isArray(sp.policyTypes) && sp.policyTypes.length ? sp.policyTypes.map(String) : ['Ingress', ...(sp.egress ? ['Egress'] : [])];
         ['ingress', 'egress'].forEach(dir => {
           if (!types.some(t => t.toLowerCase() === dir)) return;
@@ -574,10 +593,10 @@ const CloudSGParser = (() => {
             const pl = Array.isArray(peers) && peers.length ? peers.map(p => k8sPeer(p || {}, ns, vdom, out)) : ['any'];
             const { svc, named } = k8sService(r.ports);
             allow[dir].push({ name: `${name}/${dir}-${i + 1}`, src: eg ? selName : pl.join(', '), dst: eg ? pl.join(', ') : selName, svc,
-              comment: named.length ? `具名埠 ${named.join(', ')}（對應容器埠名稱，以全部埠表示）` : '' });
+              comment: named.length ? C('cl.k8s_named', { list: named.join(', ') }) : '' });
           });
           deny[dir].push({ name: `${name}/${dir}-default-deny`, src: eg ? selName : 'any', dst: eg ? 'any' : selName, svc: 'ALL',
-            comment: `被 ${name} 選取的 Pod：其他${eg ? '出站' : '入站'}流量拒絕（所有選取同一 Pod 的政策都沒有允許時）` });
+            comment: C(eg ? 'cl.k8s_deny_out' : 'cl.k8s_deny_in', { name }) });
         });
       });
       const push = (r, dir, action, n) => {
@@ -590,7 +609,7 @@ const CloudSGParser = (() => {
       let n = 0;
       ['ingress', 'egress'].forEach(dir => allow[dir].forEach(r => push(r, dir, 'accept', ++n)));
       ['ingress', 'egress'].forEach(dir => deny[dir].forEach(r => push(r, dir, 'deny', ++n)));
-      out.groups.push({ name: vdom, id: '-', vpc: '-', desc: `NetworkPolicy ${list.length} 筆：${list.map(p => (p.metadata && p.metadata.name) || '-').join(', ')}`, tag: '', type: 'network-policy' });
+      out.groups.push({ name: vdom, id: '-', vpc: '-', desc: C('cl.k8s_count', { n: list.length, list: list.map(p => (p.metadata && p.metadata.name) || '-').join(', ') }), tag: '', type: 'network-policy' });
     }
   }
 
@@ -630,33 +649,33 @@ const CloudSGParser = (() => {
     const rank = r => ({ NatRule: 0, NetworkRule: 1, ApplicationRule: 2 })[r.ruleType] ?? 3;
     rows.sort((a, b) => a.vdom.localeCompare(b.vdom) || rank(a.r) - rank(b.r) || a.gPri - b.gPri || a.cPri - b.cPri || a.i - b.i);
     rows.forEach(({ vdom, group, gPri, coll, cPri, act, r }) => {
-      const src = [...azfwAddr(r.sourceAddresses, vdom, out, ''), ...azfwAddr(r.sourceIpGroups, vdom, out, 'Azure IP Group（成員不在此檔）')];
+      const src = [...azfwAddr(r.sourceAddresses, vdom, out, ''), ...azfwAddr(r.sourceIpGroups, vdom, out, C('cl.az_ipg'))];
       if (r.ruleType === 'NatRule') {
         const dst = (r.destinationAddresses || [])[0] || '-';
         out.nat.push({ type: 'vip', name: r.name || '-', vipType: 'dnat', poolType: 'destination', extIp: dst, mapIp: r.translatedAddress || r.translatedFqdn || '-',
           extIntf: '-', srcIntf: '-', startIp: '-', endIp: '-', portFwd: 'enable', extPort: (r.destinationPorts || []).join(',') || '-', mapPort: r.translatedPort || '-',
-          proto: (r.ipProtocols || []).join(',').toLowerCase() || '-', status: 'enable', comment: `${group}/${coll}；允許來源：${src.join(', ') || 'any'}`, _vdom: vdom });
+          proto: (r.ipProtocols || []).join(',').toLowerCase() || '-', status: 'enable', comment: N([`${group}/${coll}`, K('cl.allow_src', { list: src.join(', ') || 'any' })], 'semi'), _vdom: vdom });
         return;
       }
       let dst, svc;
       if (r.ruleType === 'ApplicationRule') {
-        dst = [...azfwAddr(r.targetFqdns, vdom, out, 'FQDN', 'fqdn'), ...azfwAddr(r.targetUrls, vdom, out, 'URL（TLS 檢查）', 'fqdn'), ...azfwAddr(r.fqdnTags, vdom, out, 'FQDN 標籤（成員由 Azure 決定）'),
-          ...azfwAddr(r.webCategories, vdom, out, '網頁分類（由 Azure 判定）'), ...azfwAddr(r.destinationAddresses, vdom, out, '')];
+        dst = [...azfwAddr(r.targetFqdns, vdom, out, 'FQDN', 'fqdn'), ...azfwAddr(r.targetUrls, vdom, out, C('cl.url_tls'), 'fqdn'), ...azfwAddr(r.fqdnTags, vdom, out, C('cl.fqdn_tag')),
+          ...azfwAddr(r.webCategories, vdom, out, C('cl.web_cat')), ...azfwAddr(r.destinationAddresses, vdom, out, '')];
         svc = (r.protocols || []).map(p => `tcp/${p.port || ({ http: 80, https: 443, mssql: 1433 })[String(p.protocolType).toLowerCase()] || '0-65535'}`);
       } else {
-        dst = [...azfwAddr(r.destinationAddresses, vdom, out, ''), ...azfwAddr(r.destinationIpGroups, vdom, out, 'Azure IP Group（成員不在此檔）'), ...azfwAddr(r.destinationFqdns, vdom, out, 'FQDN', 'fqdn')];
+        dst = [...azfwAddr(r.destinationAddresses, vdom, out, ''), ...azfwAddr(r.destinationIpGroups, vdom, out, C('cl.az_ipg')), ...azfwAddr(r.destinationFqdns, vdom, out, 'FQDN', 'fqdn')];
         svc = (r.ipProtocols || ['Any']).flatMap(p => azfwPorts(p, r.destinationPorts));
       }
       const asAny = l => (!l.length || l.includes('any') ? 'any' : [...new Set(l)].join(', '));
       out.policies.push(basePolicy({
         id: out.policies.length + 1, name: r.name || '-', vdom, chain: `${group}/${coll}`, ruleNum: `${gPri}/${cPri}`,
         srcIntf: 'any', dstIntf: 'any', src: asAny(src), dst: asAny(dst), service: svc.includes('ALL') || !svc.length ? 'ALL' : [...new Set(svc)].join(', '),
-        action: act === 'allow' ? 'accept' : 'deny', actionRaw: act, comment: [r.ruleType === 'ApplicationRule' ? '應用規則' : '', r.description || ''].filter(Boolean).join('：'),
+        action: act === 'allow' ? 'accept' : 'deny', actionRaw: act, comment: N([r.ruleType === 'ApplicationRule' && K('cl.app_rule'), r.description || ''], 'colon'),
       }));
     });
     vdoms.forEach(vdom => {
       const pol = basePolicy({ id: out.policies.length + 1, name: 'default-deny', vdom, chain: 'implicit', ruleNum: '-', srcIntf: 'any', dstIntf: 'any',
-        src: 'any', dst: 'any', service: 'ALL', action: 'deny', actionRaw: 'deny', comment: '隱含規則：未命中任何規則一律拒絕' });
+        src: 'any', dst: 'any', service: 'ALL', action: 'deny', actionRaw: 'deny', comment: C('cl.implied_deny') });
       pol.platformRule = true;
       out.policies.push(pol);
     });
@@ -670,7 +689,7 @@ const CloudSGParser = (() => {
     const vals = csv(v);
     vals.forEach(x => {
       if (/^[\d.:a-fA-F/]+$/.test(x) && /\d/.test(x)) return;
-      out.refs.set('/' + x, { ...refObj(x, 'Meraki 目的 FQDN', ''), category: 'address', type: 'fqdn', fqdn: x });
+      out.refs.set('/' + x, { ...refObj(x, C('cl.mk_fqdn'), ''), category: 'address', type: 'fqdn', fqdn: x });
     });
     return vals.join(', ');
   }
@@ -696,7 +715,7 @@ const CloudSGParser = (() => {
     m.pf.forEach((r, i) => out.nat.push({
       type: 'vip', name: r.name || `PF-${i + 1}`, vipType: 'port-forward', poolType: 'destination', extIp: r.uplink || '-', mapIp: r.lanIp || '-',
       extIntf: r.uplink || '-', srcIntf: '-', startIp: '-', endIp: '-', portFwd: 'enable', extPort: r.publicPort || '-', mapPort: r.localPort || '-',
-      proto: r.protocol || '-', status: 'enable', comment: '允許來源：' + allowed(r.allowedIps),
+      proto: r.protocol || '-', status: 'enable', comment: C('cl.allow_src', { list: allowed(r.allowedIps) }),
     }));
     m.nat11.forEach((r, i) => {
       const inb = Array.isArray(r.allowedInbound) ? r.allowedInbound : [];
@@ -704,7 +723,7 @@ const CloudSGParser = (() => {
         type: 'vip', name: r.name || `1to1-${i + 1}`, vipType: 'static', poolType: 'destination', extIp: r.publicIp || '-', mapIp: r.lanIp || '-',
         extIntf: r.uplink || '-', srcIntf: '-', startIp: '-', endIp: '-', portFwd: 'disable', extPort: inb.flatMap(a => a.destinationPorts || []).join(',') || '-', mapPort: '-',
         proto: [...new Set(inb.map(a => a.protocol).filter(Boolean))].join(',') || '-', status: 'enable',
-        comment: inb.length ? '允許來源：' + [...new Set(inb.flatMap(a => a.allowedIps || []))].join(', ') : '',
+        comment: inb.length ? C('cl.allow_src', { list: [...new Set(inb.flatMap(a => a.allowedIps || []))].join(', ') }) : '',
       });
     });
     m.vlan.forEach(v => {
@@ -738,7 +757,7 @@ const CloudSGParser = (() => {
     const kinds = [aws.length && 'AWS Security Group', nacl.length && 'AWS Network ACL', az.length && 'Azure NSG', gcp.length && 'GCP VPC Firewall', azfw.length && 'Azure Firewall Policy', gcpPol.length && 'GCP Network Firewall Policy', k8s.length && 'Kubernetes NetworkPolicy', oci.length && 'OCI Security List', ociNsg.length && 'OCI NSG', merakiCount(mk) && 'Cisco Meraki MX'].filter(Boolean);
     const vendor = kinds.length === 1 ? kinds[0] : 'Cloud Security Group';
     const vpcs = [...new Set(out.groups.map(g => g.vpc).filter(v => v && v !== '-'))];
-    return {
+    return localize({
       vendor,
       deviceInfo: { vendor, hostname: '-', firmware: '-', model: vpcs.join(', ') || '-', serial: '-', vdom: out.vdoms },
       // 安全群組沒有介面；以群組本身列在介面頁，方便看出各群組套用範圍與說明
@@ -747,8 +766,8 @@ const CloudSGParser = (() => {
       policies: out.policies, routes: out.routes, ha: null, nat: out.nat, vpn: [], addresses: [...out.refs.values()], services: [], users: [], schedules: [],
       sdwan: { enabled: false, lbMode: '-', zones: [], members: [], healthChecks: [], services: [], neighbors: [] },
       dhcp: null, dns: null, snmp: null, logservers: null, wwan: null, wlan: null,
-    };
+    });
   }
 
-  return { parse, detect, _loadJson: loadJson, _loadAll: loadAll, _yamlLite: yamlLite };
+  return { parse, detect, localize, _loadJson: loadJson, _loadAll: loadAll, _yamlLite: yamlLite };
 })();

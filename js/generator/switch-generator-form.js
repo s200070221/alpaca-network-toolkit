@@ -18,7 +18,10 @@ function markInvalid(el){if(el)el.classList.add('invalid');}
 // isValidCIDR() 已搬到 switch-generator-validate.js（2026-09，純函式零 DOM 依賴，比照 switch_analyzer 側 switch-analyzer-topology.js／switch-analyzer-audit.js 同批拆分先例）
 
 // 22 個 addXxxRow() 函式逐字重複的刪除按鈕儲存格，抽成共用常數（純去重，行為不變）
-const RM_BTN_TD='<td><button class="rm-btn" onclick="this.closest(\'tr\').remove()">✕</button></td>';
+// 刪除列按鈕：✕ 只是符號，aria-label 依介面語言（UX72；切換語言時 applyI18n 更新既有列）
+// 多數加列函式有區域變數 tr（表格列）遮蔽 tr()，一律經這兩個函式取文字
+function rmBtnLabel(){return escAttr(tr('btn.rmRow'));}
+function rmBtnTd(){return '<td><button class="rm-btn" aria-label="'+rmBtnLabel()+'" onclick="this.closest(\'tr\').remove()">✕</button></td>';}
 
 // addXxxRow() 系列函式一律用字串內插組 `value="${x}"` 這類雙引號屬性寫進 innerHTML，
 // 範本/匯入資料若含雙引號（如備註欄位填 `Uplink to "Core-SW"`）會提前結束屬性，
@@ -32,7 +35,7 @@ const escAttr=v=>String(v==null?'':v).replace(/"/g,'&quot;');
 const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 function addVlanRow(id='',name='',ip=''){
   const tr=document.createElement('tr');
-  tr.innerHTML=`<td><input class="v-id" value="${escAttr(id)}"></td><td><input class="v-name" value="${escAttr(name)}"></td><td><input class="v-ip" value="${escAttr(ip)}" placeholder="10.0.0.1/24"></td>${RM_BTN_TD}`;
+  tr.innerHTML=`<td><input class="v-id" value="${escAttr(id)}"></td><td><input class="v-name" value="${escAttr(name)}"></td><td><input class="v-ip" value="${escAttr(ip)}" placeholder="10.0.0.1/24"></td>${rmBtnTd()}`;
   document.getElementById('vlan-body').appendChild(tr);
   updateVlanIpAvailability(tr);
 }
@@ -287,7 +290,7 @@ function addIfaceRow(name='',mode='access',speed='1G',poeMode='none',fortilinkDi
       <option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option>
     </select></td>
     <td class="col-brocade-qos" style="text-align:center"><input type="checkbox" class="i-trust-dscp"></td>
-    <td><button class="rm-btn" onclick="this.closest('tr').remove();updateIfaceTableDisplay()">✕</button></td>`;
+    <td><button class="rm-btn" aria-label="${rmBtnLabel()}" onclick="this.closest('tr').remove();updateIfaceTableDisplay()">✕</button></td>`;
   tr.querySelector('.i-mode').value=mode;
   tr.querySelector('.i-speed').value=speed;
   tr.querySelector('.i-poe-mode').value=poeMode;
@@ -581,7 +584,7 @@ function addAreaRow(area='',network='',wildcard='',type='normal',noSummary=false
       <option value="nssa" data-i18n="opt.typeNssa">NSSA</option>
     </select></td>
     <td><input type="checkbox" class="a-nosummary"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   tr.querySelector('.a-type').value=type;
   tr.querySelector('.a-nosummary').checked=!!noSummary;
   document.getElementById('area-body').appendChild(tr);
@@ -596,7 +599,7 @@ function addOspf6AreaRow(area='',interfaces=''){
   const tr=document.createElement('tr');
   tr.innerHTML=`<td><input class="a6-area" value="${escAttr(area)}"></td>
     <td><input class="a6-interfaces" value="${escAttr(interfaces)}" placeholder="GigabitEthernet0/1 Vlan10"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('ospf6-area-body').appendChild(tr);
   applyI18n(tr);
 }
@@ -607,7 +610,7 @@ function addVxlanVniRow(vni='',vlan='',name='',peers='',rd='',rtImport='',rtExpo
     <td><input class="vx-name" value="${escAttr(name)}"></td><td><input class="vx-peers" value="${escAttr(peers)}" placeholder="BGP-EVPN"></td>
     <td><input class="vx-rd" value="${escAttr(rd)}" placeholder="1:1"></td><td><input class="vx-rt-import" value="${escAttr(rtImport)}" placeholder="1:1"></td>
     <td><input class="vx-rt-export" value="${escAttr(rtExport)}" placeholder="1:1"></td><td><input class="vx-gw" value="${escAttr(gw)}"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('vxlan-vni-body').appendChild(tr);
 }
 
@@ -615,7 +618,7 @@ function addQosDscpRow(dscpValues='',priority=''){
   const tr=document.createElement('tr');
   tr.innerHTML=`<td><input class="qos-dscp-values" value="${escAttr(dscpValues)}" placeholder="46"></td>
     <td><input class="qos-dscp-priority" value="${escAttr(priority)}" placeholder="7"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('qos-dscp-body').appendChild(tr);
 }
 
@@ -631,14 +634,14 @@ function addExtremeQosProfileRow(name='QP2',minbw='',maxbw=''){
   tr.innerHTML=`<td><select class="exq-profile">${_exQosOptions(EXTREME_QOS_CREATABLE,name)}</select></td>
     <td><input class="exq-minbw" value="${escAttr(minbw)}" placeholder="10"></td>
     <td><input class="exq-maxbw" value="${escAttr(maxbw)}" placeholder="80"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('extreme-qos-profile-body').appendChild(tr);
 }
 function addExtremeQosDscpRow(codePoint='',profile='QP1'){
   const tr=document.createElement('tr');
   tr.innerHTML=`<td><input class="exq-dscp-cp" value="${escAttr(codePoint)}" placeholder="46"></td>
     <td><select class="exq-dscp-profile">${_exQosOptions(EXTREME_QOS_ALL,profile)}</select></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('extreme-qos-dscp-body').appendChild(tr);
 }
 function addExtremeQosPortRow(port='',profile='QP1',diffservExam=false){
@@ -646,7 +649,7 @@ function addExtremeQosPortRow(port='',profile='QP1',diffservExam=false){
   tr.innerHTML=`<td><input class="exq-port" value="${escAttr(port)}" placeholder="1:1"></td>
     <td><select class="exq-port-profile">${_exQosOptions(EXTREME_QOS_ALL,profile)}</select></td>
     <td style="text-align:center"><input type="checkbox" class="exq-port-diffserv"${diffservExam?' checked':''}></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('extreme-qos-port-body').appendChild(tr);
 }
 
@@ -668,7 +671,7 @@ function addRouterOSAclRow(chain='forward',action='accept',protocol='',srcAddres
     <td><input class="ros-acl-dstport" value="${escAttr(dstPort)}" placeholder="22"></td>
     <td><input class="ros-acl-inif" value="${escAttr(inInterface)}" placeholder="ether1"></td>
     <td><input class="ros-acl-comment" value="${escAttr(comment)}"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('routeros-acl-body').appendChild(tr);
 }
 
@@ -676,7 +679,7 @@ function addSonicL3Row(name='',cidr=''){
   const tr=document.createElement('tr');
   tr.innerHTML=`<td><input class="sl3-name" value="${escAttr(name)}" placeholder="Ethernet0 / Vlan1000 / PortChannel01"></td>
     <td><input class="sl3-cidr" value="${escAttr(cidr)}" placeholder="10.1.1.1/24"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('sonic-l3-body').appendChild(tr);
 }
 
@@ -699,7 +702,7 @@ function addSonicQosSchedRow(name='',type='DWRR',weight='',meterType='bytes',cir
     <td><input class="sqs-cbs" value="${escAttr(cbs)}"></td>
     <td><input class="sqs-pir" value="${escAttr(pir)}"></td>
     <td><input class="sqs-pbs" value="${escAttr(pbs)}"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('sonic-qos-sched-body').appendChild(tr);
 }
 function addSonicQosApplyRow(target='',queue='',scheduler=''){
@@ -707,7 +710,7 @@ function addSonicQosApplyRow(target='',queue='',scheduler=''){
   tr.innerHTML=`<td><input class="sqa-target" value="${escAttr(target)}" placeholder="Ethernet0"></td>
     <td><input class="sqa-queue" value="${escAttr(queue)}" placeholder="3"></td>
     <td><input class="sqa-scheduler" value="${escAttr(scheduler)}"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('sonic-qos-apply-body').appendChild(tr);
 }
 
@@ -719,7 +722,7 @@ function addSonicStpVlanIntfRow(vlan='',port='',cost='',priority=''){
     <td><input class="ssvi-port" value="${escAttr(port)}" placeholder="Ethernet0"></td>
     <td><input class="ssvi-cost" value="${escAttr(cost)}" placeholder="20000"></td>
     <td><input class="ssvi-priority" value="${escAttr(priority)}" placeholder="128"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('sonic-stp-vlanintf-body').appendChild(tr);
 }
 
@@ -733,7 +736,7 @@ function addRouterOSSimpleQueueRow(name='',target='',maxUp='',maxDown='',atUp=''
     <td><input class="ros-qos-maxdown" value="${escAttr(maxDown)}" placeholder="5M"></td>
     <td><input class="ros-qos-atup" value="${escAttr(atUp)}" placeholder="2M"></td>
     <td><input class="ros-qos-atdown" value="${escAttr(atDown)}" placeholder="1M"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('routeros-simple-queue-body').appendChild(tr);
 }
 function addRouterOSQueueTreeRow(name='',parent='global',maxLimit=''){
@@ -741,7 +744,7 @@ function addRouterOSQueueTreeRow(name='',parent='global',maxLimit=''){
   tr.innerHTML=`<td><input class="ros-qtree-name" value="${escAttr(name)}"></td>
     <td><input class="ros-qtree-parent" value="${escAttr(parent)}"></td>
     <td><input class="ros-qtree-max" value="${escAttr(maxLimit)}" placeholder="50M"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('routeros-queue-tree-body').appendChild(tr);
 }
 
@@ -750,20 +753,20 @@ function addUsersRow(name='',role='',password=''){
   tr.innerHTML=`<td><input class="user-name" value="${escAttr(name)}"></td>
     <td><input class="user-role" value="${escAttr(role)}" placeholder="operator"></td>
     <td><input class="user-password" value="${escAttr(password)}" placeholder="SHA1 hash"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('users-body').appendChild(tr);
 }
 
 function addBgpPeerRow(ip='',as='',desc='',authKey=''){
   const tr=document.createElement('tr');
-  tr.innerHTML=`<td><input class="p-ip" value="${escAttr(ip)}"></td><td><input class="p-as" value="${escAttr(as)}"></td><td><input class="p-desc" value="${escAttr(desc)}"></td><td><input class="p-authkey" value="${escAttr(authKey)}"></td>${RM_BTN_TD}`;
+  tr.innerHTML=`<td><input class="p-ip" value="${escAttr(ip)}"></td><td><input class="p-as" value="${escAttr(as)}"></td><td><input class="p-desc" value="${escAttr(desc)}"></td><td><input class="p-authkey" value="${escAttr(authKey)}"></td>${rmBtnTd()}`;
   document.getElementById('bgp-peer-body').appendChild(tr);
 }
 
 // vrf（RV6）：原本表單沒有 VRF 欄位，匯入的 VRF 路由會被寫回成全域路由
 function addRouteRow(dst='',gw='',metric='',vrf=''){
   const tr=document.createElement('tr');
-  tr.innerHTML=`<td><input class="rt-dst" value="${escAttr(dst)}" placeholder="10.0.0.0/24"></td><td><input class="rt-gw" value="${escAttr(gw)}"></td><td><input class="rt-vrf" value="${escAttr(vrf)}"></td><td><input class="rt-metric" value="${escAttr(metric)}"></td>${RM_BTN_TD}`;
+  tr.innerHTML=`<td><input class="rt-dst" value="${escAttr(dst)}" placeholder="10.0.0.0/24"></td><td><input class="rt-gw" value="${escAttr(gw)}"></td><td><input class="rt-vrf" value="${escAttr(vrf)}"></td><td><input class="rt-metric" value="${escAttr(metric)}"></td>${rmBtnTd()}`;
   document.getElementById('route-body').appendChild(tr);
 }
 
@@ -777,7 +780,7 @@ function addLacpRow(id='',mode='static',members='',mlagId=''){
     </select></td>
     <td><input class="lg-members" value="${escAttr(members)}" placeholder="port1 port2"></td>
     <td class="lg-mlag-col"><input class="lg-mlag" value="${escAttr(mlagId)}" inputmode="numeric" style="width:70px"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   tr.querySelector('.lg-mode').value=mode;
   document.getElementById('lacp-body').appendChild(tr);
   applyI18n(tr);
@@ -792,7 +795,7 @@ function addVsuMemberRow(id='',priority='',vslPorts=''){
   tr.innerHTML=`<td><input class="vsu-mem-id" value="${escAttr(id)}"></td>
     <td><input class="vsu-mem-priority" value="${escAttr(priority)}"></td>
     <td><input class="vsu-mem-vsl" value="${escAttr(vslPorts)}" placeholder="TenGigabitEthernet 1/1, TenGigabitEthernet 1/2"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('vsu-member-body').appendChild(tr);
   applyI18n(tr);
 }
@@ -804,7 +807,7 @@ function addComwareIrfMemberRow(id='',priority='',ports=''){
   tr.innerHTML=`<td><input class="cwirf-mem-id" value="${escAttr(id)}"></td>
     <td><input class="cwirf-mem-priority" value="${escAttr(priority)}"></td>
     <td><input class="cwirf-mem-ports" value="${escAttr(ports)}" placeholder="Ten-GigabitEthernet1/0/1, Ten-GigabitEthernet1/0/2"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('comware-irf-member-body').appendChild(tr);
   applyI18n(tr);
 }
@@ -813,7 +816,7 @@ function addCiscoStackMemberRow(id='',model='',priority=''){
   tr.innerHTML=`<td><input class="cistk-mem-id" value="${escAttr(id)}"></td>
     <td><input class="cistk-mem-model" value="${escAttr(model)}" placeholder="WS-C3850-24T"></td>
     <td><input class="cistk-mem-priority" value="${escAttr(priority)}"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('cisco-stack-member-body').appendChild(tr);
   applyI18n(tr);
 }
@@ -822,7 +825,7 @@ function addBrocadeStackMemberRow(id='',model='',priority=''){
   tr.innerHTML=`<td><input class="brstk-mem-id" value="${escAttr(id)}"></td>
     <td><input class="brstk-mem-model" value="${escAttr(model)}" placeholder="ICX7250-24"></td>
     <td><input class="brstk-mem-priority" value="${escAttr(priority)}"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('brocade-stack-member-body').appendChild(tr);
   applyI18n(tr);
 }
@@ -830,7 +833,7 @@ function addAlcatelStackMemberRow(id='',priority=''){
   const tr=document.createElement('tr');
   tr.innerHTML=`<td><input class="alstk-mem-id" value="${escAttr(id)}"></td>
     <td><input class="alstk-mem-priority" value="${escAttr(priority)}"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('alcatel-stack-member-body').appendChild(tr);
   applyI18n(tr);
 }
@@ -839,7 +842,7 @@ function addArubaVsfMemberRow(id='',model='',priority=''){
   tr.innerHTML=`<td><input class="arvsf-mem-id" value="${escAttr(id)}"></td>
     <td><input class="arvsf-mem-model" value="${escAttr(model)}" placeholder="JL256A"></td>
     <td><input class="arvsf-mem-priority" value="${escAttr(priority)}"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('aruba-vsf-member-body').appendChild(tr);
   applyI18n(tr);
 }
@@ -850,7 +853,7 @@ function addProCurveVsfMemberRow(id='',priority=''){
   const tr=document.createElement('tr');
   tr.innerHTML=`<td><input class="pcvsf-mem-id" value="${escAttr(id)}"></td>
     <td><input class="pcvsf-mem-priority" value="${escAttr(priority)}" placeholder="128"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('procurve-vsf-member-body').appendChild(tr);
   applyI18n(tr);
 }
@@ -865,7 +868,7 @@ function addVrrpRow(vlanId='',ip='',vrid='',vip='',priority='100',preempt=false,
     <td><input class="vr-authkey" value="${escAttr(authKey)}"></td>
     <td><input class="vr-trackif" value="${escAttr(trackIf)}"></td>
     <td><input class="vr-trackreduced" value="${escAttr(trackReduced)}"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   tr.querySelector('.vr-preempt').checked=!!preempt;
   tr.querySelector('.vr-authmode').value=authMode||'';
   document.getElementById('vrrp-body').appendChild(tr);
@@ -894,7 +897,7 @@ function addDhcpPoolRow(name='',network='',gateway='',dns='',range='',excluded='
     <td><input class="dp-bootfile" value="${escAttr(bootFile)}"></td>
     <td><input class="dp-nextserver" value="${escAttr(nextServer)}"></td>
     <td><input class="dp-ntpserver" value="${escAttr(ntpServer)}"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('dhcp-pool-body').appendChild(tr);
 }
 
@@ -910,7 +913,7 @@ function addDhcpRelayRow(iface='',server='',option82=false){
   tr2.innerHTML=`<td><input class="dr-iface" value="${escAttr(iface)}" placeholder="${relayPh}"></td>
     <td><input class="dr-server" value="${escAttr(server)}"></td>
     <td style="text-align:center"><input type="checkbox" class="dr-option82"${option82?' checked':''}></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('dhcp-relay-body').appendChild(tr2);
 }
 
@@ -935,7 +938,7 @@ function addAclRuleRow(name='',type='extended',seq='',action='permit',protocol='
     <td><input class="ar-dst" value="${escAttr(dst)}"></td>
     <td><input class="ar-dstport" value="${escAttr(dstPort)}" placeholder="80"></td>
     <td><input class="ar-remark" value="${escAttr(remark)}"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   tr.querySelector('.ar-type').value=type;
   tr.querySelector('.ar-ipver').value=ipVersion;
   tr.querySelector('.ar-action').value=action;
@@ -951,7 +954,7 @@ function addAclApplyRow(name='',iface='',direction='in'){
       <option value="in" data-i18n="opt.aclIn">In</option>
       <option value="out" data-i18n="opt.aclOut">Out</option>
     </select></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   tr.querySelector('.aa-dir').value=direction;
   document.getElementById('acl-apply-body').appendChild(tr);
   applyI18n(tr);
@@ -971,7 +974,7 @@ function addQosRow(policy='',cls='',behavior='',action='police',rate='',burst=''
     </select></td>
     <td><input class="q-rate" value="${escAttr(rate)}" placeholder="1000000"></td>
     <td><input class="q-burst" value="${escAttr(burst)}" placeholder="10000"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   tr.querySelector('.q-action').value=action;
   document.getElementById('qos-body').appendChild(tr);
   applyI18n(tr);
@@ -996,7 +999,7 @@ function addClassMapRow(name='',matchType='match-any',condType='access-group',va
       <option value="vlan" data-i18n="opt.cmapVlan">VLAN</option>
     </select></td>
     <td><input class="cm-value" value="${escAttr(value)}"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   tr.querySelector('.cm-matchtype').value=matchType;
   tr.querySelector('.cm-condtype').value=condType;
   document.getElementById('classmap-body').appendChild(tr);
@@ -1013,7 +1016,7 @@ function addQosApplyRow(policy='',iface='',direction='output'){
       <option value="input" data-i18n="opt.qosDirInput">Input</option>
       <option value="output" data-i18n="opt.qosDirOutput">Output</option>
     </select></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   tr.querySelector('.qa-dir').value=direction;
   document.getElementById('qos-apply-body').appendChild(tr);
   applyI18n(tr);
@@ -1033,7 +1036,7 @@ function addPlanetMacAclRuleRow(name='',action='permit',src='any',dst='any',cos=
     <td><input class="pma-cos" value="${escAttr(cos)}" placeholder="0-7"></td>
     <td><input class="pma-vlanid" value="${escAttr(vlanId)}"></td>
     <td><input class="pma-ethertype" value="${escAttr(ethertype)}" placeholder="0x0800"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   tr.querySelector('.pma-action').value=action;
   document.getElementById('planet-mac-acl-rule-body').appendChild(tr);
   applyI18n(tr);
@@ -1046,7 +1049,7 @@ function addPlanetMacAclApplyRow(name='',iface='',direction='in'){
       <option value="in" data-i18n="opt.aclIn">In</option>
       <option value="out" data-i18n="opt.aclOut">Out</option>
     </select></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   tr.querySelector('.pmaa-dir').value=direction;
   document.getElementById('planet-mac-acl-apply-body').appendChild(tr);
   applyI18n(tr);
@@ -1064,7 +1067,7 @@ function addSecurityRow(port='',dot1x='-',portSec=false,maxMac='',violation='',g
     <td><input class="sec-maxmac" value="${escAttr(maxMac)}" placeholder="1"></td>
     <td><input class="sec-violation" value="${escAttr(violation)}" placeholder="shutdown/restrict/protect"></td>
     <td><input class="sec-guestvlan" value="${escAttr(guestVlan)}"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   tr.querySelector('.sec-dot1x').value=dot1x;
   tr.querySelector('.sec-portsec').checked=!!portSec;
   document.getElementById('security-body').appendChild(tr);
@@ -1075,7 +1078,7 @@ function addStpInstanceRow(id='',priority=''){
   const tr=document.createElement('tr');
   tr.innerHTML=`<td><input class="sti-id" value="${escAttr(id)}"></td>
     <td><input class="sti-priority" value="${escAttr(priority)}" placeholder="32768"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   document.getElementById('stp-instance-body').appendChild(tr);
 }
 
@@ -1087,7 +1090,7 @@ function addStpPortRow(port='',portfast=false,bpduguard=false,guardRoot=false,co
     <td style="text-align:center"><input type="checkbox" class="stp-rootguard"></td>
     <td><input class="stp-cost" value="${escAttr(cost)}" placeholder="20000"></td>
     <td><input class="stp-priority" value="${escAttr(priority)}" placeholder="128"></td>
-    ${RM_BTN_TD}`;
+    ${rmBtnTd()}`;
   tr.querySelector('.stp-portfast').checked=!!portfast;
   tr.querySelector('.stp-bpduguard').checked=!!bpduguard;
   tr.querySelector('.stp-rootguard').checked=!!guardRoot;

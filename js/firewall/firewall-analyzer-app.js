@@ -1197,6 +1197,8 @@ function onParsed(){
   });
   $('tbl-wrap').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const t=e.target.closest&&e.target.closest('[data-wwan-jump]');if(t){e.preventDefault();_wwanJump(t.dataset.wwanJump);}});
   window._triggerLangRefresh=function(){
+    // 雲端解析器產生的說明依介面語言重組（UX72），要在重繪前
+    if(PARSED && typeof CloudSGParser!=='undefined') CloudSGParser.localize(PARSED);
     if(CURRENT_SECTION && PARSED) showSection(CURRENT_SECTION);
     renderReportBar();
     if(window._fwRenderFwwwBar)window._fwRenderFwwwBar();
@@ -3774,7 +3776,7 @@ function onParsed(){
     // Apply global search
     const q = window._searchQ || '';
     if (q) data = data.filter(r => {
-      const s = [r.name,r.id,r.ip,r.srcAddr,r.dstAddr,r.service,r.gateway,r.remote,r.subnet,r.server,r.comment,r.comments,r.desc,r.alias].filter(Boolean).join(' ').toLowerCase();
+      const s = [r.name,r.id,r.ip,r.srcAddr,r.dstAddr,r.service,r.gateway,r.remote,r.subnet,r.server,r.comment,r.comments,r.desc,r.alias].filter(Boolean).join('\u0000').toLowerCase();
       return s.includes(q);
     });
     // Sort by cell text
@@ -3801,7 +3803,7 @@ function onParsed(){
     let data = _getColFiltered(_renderState._data || []);
     const q = window._searchQ || '';
     if (q) data = data.filter(r => {
-      const s = [r.name,r.id,r.ip,r.srcAddr,r.dstAddr,r.service,r.gateway,r.remote,r.subnet,r.server,r.comment,r.comments,r.desc,r.alias].filter(Boolean).join(' ').toLowerCase();
+      const s = [r.name,r.id,r.ip,r.srcAddr,r.dstAddr,r.service,r.gateway,r.remote,r.subnet,r.server,r.comment,r.comments,r.desc,r.alias].filter(Boolean).join('\u0000').toLowerCase();
       return s.includes(q);
     });
     _doRender(data, _renderState.thead, _renderState.rowFn);

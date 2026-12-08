@@ -25,7 +25,7 @@
   --border:#1e3a5f;--border2:#243d63;
   --accent:#00c8f0;--accent2:#0ea5e9;--accent3:#38bdf8;
   --green:#10b981;--red:#ef4444;--yellow:#f59e0b;--purple:#a78bfa;--orange:#fb923c;
-  --text:#dde8f5;--text-dim:#64748b;--text-muted:#2c3e58;
+  --text:#dde8f5;--text-dim:#94a3b8;--text-muted:#7c8aa0;
   --forti:#ee3124;--sophos:#0072ce;--checkpoint:#e31837;--paloalto:#fa6400;
   --juniper:#84b135;--pfsense:#212121;--sonicwall:#f47b20;--mikrotik:#cc0000;
   --radius:12px;
@@ -33,9 +33,9 @@
 body[data-theme="light"]{
   --bg:#f0f4f8;--surface:#ffffff;--surface2:#f8fafc;--surface3:#e8f0f8;
   --border:#cbd5e1;--border2:#94a3b8;
-  --text:#1e293b;--text-dim:#475569;--text-muted:#94a3b8;
+  --text:#1e293b;--text-dim:#475569;--text-muted:#5b6b80;
   --accent:#0090b8;--accent2:#0284c7;--accent3:#0369a1;
-  --green:#059669;--red:#dc2626;--yellow:#d97706;
+  --green:#059669;--red:#dc2626;--yellow:#b45309;
   --purple:#7c3aed;--orange:#ea580c;
 }
 *{margin:0;padding:0;box-sizing:border-box}
@@ -452,8 +452,8 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
       </div></details>
       <button class="topbar-btn primary" id="btn-download" onclick="downloadAnonymized()" disabled hidden><span data-i18n="btn.download">下載檔案</span></button>
       <details class="tb-menu" id="send-menu" hidden><summary class="topbar-btn send-sum" data-i18n="menu.send">➜ 送到其他工具 ▾</summary><div class="tb-menu-panel send-panel">
-        <small data-i18n="menu.d_send">選擇工具後送出去識別化後的內容</small>
-        <select id="send-to-tool-select" onchange="this.dataset.touched='1'">
+        <small id="send-to-tool-lbl" data-i18n="menu.d_send">選擇工具後送出去識別化後的內容</small>
+        <select id="send-to-tool-select" aria-labelledby="send-to-tool-lbl" onchange="this.dataset.touched='1'">
           <option value="0" data-i18n="nav.tool_fw">防火牆分析</option>
           <option value="1" data-i18n="nav.tool_switch">交換器解析</option>
           <option value="2" data-i18n="nav.tool_gen">交換器產生器</option>
