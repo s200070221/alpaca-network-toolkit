@@ -542,6 +542,15 @@ const App = (() => {
         r={vendor,parsed:{interfaces:pick(p.interfaces,['name','ip']),addresses:pick(p.addresses,['name']),services:pick(p.services,['name']),
           policies:pick(p.policies,['name']),routes:pick(p.routes,['type','dst']),users:pick(p.users,['name']),
           nat:pick(p.nat,['name','mapIp','mappedIp','translated','internal','dst','mapped','translatedAddr','toAddresses'])}};
+        // 健檢結論（XN266）：分數、等級與命中的高／中風險項目（只有項目名稱與數量），文字依產生器傳來的語言
+        if(e.data.health){
+          const keep=_lang; if(['zhTW','en','ja'].includes(e.data.lang))_lang=e.data.lang;
+          try{
+            const h=computeFirewallHealth(p), rank={high:0,medium:1};
+            r.health={score:h.score,grade:h.grade,items:analyzeCompliance(p).filter(f=>f.value>0&&f.risk in rank)
+              .sort((a,b)=>rank[a.risk]-rank[b.risk]).slice(0,8).map(f=>({id:f.id,risk:f.risk,v:f.value,label:String(f.check)}))};
+          }finally{_lang=keep;}
+        }
       }catch(err){r={error:String(err&&err.message||err)};}
       window.parent.postMessage({type:'_naFwParseResult',id:e.data.id,...r},'*');
     });
@@ -4230,6 +4239,24 @@ function onParsed(){
     try { localStorage.setItem('_netAnalyzer_route', JSON.stringify({ name: '', text: texts.join('\n'), from: 'firewall', ts: Date.now() })); wrote = true; } catch (e) { alert(tr('err.sendFail')); }
     const w = window.open('network-analyzer.html', '_blank');
     if (wrote && !w) { localStorage.removeItem('_netAnalyzer_route'); alert(tr('err.sendPopupBlocked')); }
+  };
+  // 在防火牆設定產生器開啟（XN265）：只送表單用得到的欄位（不送原文），產生器以 FwGenModel.parsedToForm() 轉成表單
+  window._sendToFwGen = function(){
+    if(!PARSED)return;
+    const pick=(a,ks)=>(Array.isArray(a)?a:[]).map(x=>{const o={};ks.forEach(k=>{const v=x&&x[k];if(Array.isArray(v))o[k]=v.slice(0,500).map(String).join(', ');else if(v!=null&&typeof v!=='object')o[k]=String(v);});return o;});
+    const P=PARSED, payload={ts:Date.now(),target:CONV_SRC_VENDOR,model:String((P.deviceInfo||{}).model||''),parsed:{
+      deviceInfo:{hostname:String((P.deviceInfo||{}).hostname||''),model:String((P.deviceInfo||{}).model||'')},
+      interfaces:pick(P.interfaces,['name','ip','mask','type','vlanId','interface','role','alias','nameif']),
+      addresses:pick(P.addresses,['name','category','type','subnet','startIp','endIp','fqdn','members']),
+      services:pick(P.services,['name','category','proto','tcpPorts','udpPorts']),
+      policies:pick(P.policies,['name','srcIntf','dstIntf','srcAddr','dstAddr','service','action','nat','logtraffic','status']),
+      routes:pick(P.routes,['type','dst','gateway','device','distance']),
+      nat:pick(P.nat,['type','name','extIp','extIntf','mapIp','extPort','mapPort','proto','portFwd']),
+      users:pick(P.users,['type','name','accessLevel']),vpn:(P.vpn||[]).map(()=>({}))}};
+    let wrote=false;
+    try{localStorage.setItem('_netAnalyzer_fwParsedModel',JSON.stringify(payload));wrote=true;}catch(e){alert(tr('err.sendFail'));return;}
+    const w=window.open('firewall-config-generator.html','_blank');
+    if(wrote&&!w){localStorage.removeItem('_netAnalyzer_fwParsedModel');alert(tr('err.sendPopupBlocked'));}
   };
   window._sendToAnonymizer = function(){
     var slots=['f','s','c','p','j','x','w','m','a','t','z','r','u','g','v','n','k','h','e','b','o','l'];

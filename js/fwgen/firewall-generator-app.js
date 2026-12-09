@@ -65,7 +65,8 @@
     const body = rows.map((r, i) => `<tr data-r="${i}"${bad.has(i) ? ' class="bad"' : ''}>${S.cols.map(c => `<td data-label="${esc(tr(c[1]))}">${cell(sec, i, c, r)}</td>`).join('')}<td class="fg-del"><button type="button" class="btn btn-sm" data-del="${sec}" data-row="${i}" title="${esc(tr('fg.del'))}" aria-label="${esc(tr('fg.del'))}">✕</button></td></tr>`).join('');
     $('fg-' + sec).innerHTML = `<h2>${esc(tr(S.title))} <span class="hint">(${rows.length})</span></h2>` + (S.note ? `<p class="hint">${esc(tr(S.note))}</p>` : '')
       + (rows.length ? `<div class="tbl-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>` : '')
-      + `<button type="button" class="btn btn-sm" data-add="${sec}">${esc(tr('fg.add'))}</button>`;
+      + `<button type="button" class="btn btn-sm" data-add="${sec}">${esc(tr('fg.add'))}</button>`
+      + (sec === 'policies' ? ` <span class="fg-tpl"><label>${esc(tr('fg.tpl_label'))} <select data-tpl>${G.TEMPLATES.map(t => `<option value="${t}">${esc(tr('fg.tpl_' + t))}</option>`).join('')}</select></label> <button type="button" class="btn btn-sm" data-tpl-apply>${esc(tr('fg.tpl_apply'))}</button></span>` : '');
   }
   function renderLists() {
     const dl = (id, xs) => { $(id).innerHTML = xs.map(x => `<option value="${esc(x)}">`).join(''); };
@@ -118,7 +119,26 @@
     $('fg-review').hidden = !rv; $('fg-review').textContent = rv ? T('fg.review', { n: rv }) : '';
     $('fg-cav').hidden = !LAST_CAV.length;
     $('fg-cav').innerHTML = LAST_CAV.length ? `<b>${esc(tr('fg.caveats'))}</b><ul>${LAST_CAV.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : '';
-    renderRb();
+    renderRb(); renderHealth(); renderLost();
+  }
+  // 健檢結論（XN266）：讀回時由防火牆分析一併計算，只有分數、等級與中高風險項目名稱
+  function renderHealth() {
+    const el = $('fg-health'), h = LAST_RB && LAST_RB.health;
+    el.hidden = !h || STALE;
+    if (el.hidden) return;
+    el.className = h.items.some(x => x.risk === 'high') ? 'notice bad' : h.items.length ? 'notice' : 'notice ok';
+    el.innerHTML = `<b>${esc(tr('fg.health_title'))}</b> ${esc(T('fg.health_score', { score: h.score, grade: h.grade }))}`
+      + (h.items.length ? `<ul>${h.items.map(x => `<li>[${esc(tr('fg.risk_' + x.risk))}] ${esc(x.label)} (${x.v})</li>`).join('')}</ul>` : '<br>' + esc(tr('fg.health_none')))
+      + `<br><span class="hint">${esc(tr('fg.health_more'))}</span>`;
+  }
+  // 從防火牆分析帶入時放不進表單的項目（XN265）
+  let LOST = null;
+  function renderLost() {
+    const el = $('fg-lost');
+    el.hidden = !LOST;
+    if (!LOST) return;
+    el.innerHTML = `${esc(T('fg.from_fw', { host: LOST.host, vendor: LOST.vendor }))}`
+      + (LOST.items.length ? `<br><b>${esc(tr('fg.lost_title'))}</b><ul>${LOST.items.map(x => `<li>${esc(T('fg.lost_' + x.k, { n: x.n, names: x.names.join(', ') + (x.n > x.names.length ? ' …' : '') }))}</li>`).join('')}</ul>` : '');
   }
   function renderRb() {
     const el = $('fg-rb'), r = LAST_RB;
@@ -205,13 +225,13 @@
         const to = setTimeout(() => { window.removeEventListener('message', on); rej(new Error('timeout')); }, 15000);
         const on = e => { if (e.source === fr.contentWindow && e.data && e.data.type === '_naFwParseResult' && e.data.id === id) { clearTimeout(to); window.removeEventListener('message', on); res(e.data); } };
         window.addEventListener('message', on);
-        fr.contentWindow.postMessage({ type: '_naFwParse', id, text, vendor }, target());
+        fr.contentWindow.postMessage({ type: '_naFwParse', id, text, vendor, health: true, lang: fwPick() }, target());
       });
     } catch (e) { r = { error: String(e.message || e) }; }
     if (text !== OUT) return;   // 讀回期間又重新產生
-    LAST_RB = r.error ? { error: r.error } : { res: G.compareReadback(form, r.parsed) };
+    LAST_RB = r.error ? { error: r.error } : { res: G.compareReadback(form, r.parsed), health: r.health || null };
     window._fgLastReadback = LAST_RB;
-    renderRb();
+    renderRb(); renderHealth();
   }
 
   // ── 事件 ──
@@ -260,7 +280,41 @@
     const w = window.open('firewall-analyzer-fixed.html', '_blank');
     if (wrote && !w) { try { localStorage.removeItem('_netAnalyzer_pending'); } catch (e) {} say('fg.send_blocked', null, true); }
   }
-  function loadForm(f) { F = f; ERRS = []; OUT = ''; STALE = false; LAST_RB = null; LAST_CAV = []; LAST_P = null; MSG = null; renderAll(); renderOut(); }
+  // 表單匯出／匯入（XN267）：只含表單欄位，匯入時逐欄檢查（sanitizeForm），不存 localStorage
+  function exportForm() {
+    dlTxt(JSON.stringify(G.exportForm(F), null, 2), (F.hostname || 'firewall').replace(/[^\w.-]+/g, '_') + '_fwgen-form.json');
+  }
+  function importForm(file) {
+    if (!file) return;
+    if (file.size > 5e6) { say('fg.import_bad', null, true); return; }
+    const rd = new FileReader();
+    rd.onload = () => {
+      let f = null;
+      try { f = G.sanitizeForm(JSON.parse(String(rd.result))); } catch (e) { f = null; }
+      if (!f) { say('fg.import_bad', null, true); return; }
+      loadForm(f); say('fg.import_ok', { host: f.hostname });
+    };
+    rd.readAsText(file);
+  }
+  // 從防火牆分析帶入（XN265）
+  function fromAnalyzer(d) {
+    if (!d || !d.parsed || typeof d.parsed !== 'object') return false;
+    const r = G.parsedToForm(d.parsed, String(d.target || ''), String(d.model || ''));
+    loadForm(r.form);
+    LOST = { host: r.form.hostname, vendor: G.targetInfo(r.form.target)[1], items: r.lost };
+    renderLost();
+    return true;
+  }
+  function applyTpl() {
+    const sel = document.querySelector('#fg-policies [data-tpl]'), id = sel && sel.value;
+    const r = G.applyTemplate(F, id);
+    if (r.need) { say('fg.need_' + r.need, null, true); return; }
+    if (!r.added && !r.vip) { say('fg.tpl_none'); return; }
+    F = r.form; ERRS = []; markDirty(); renderAll();
+    const keep = document.querySelector('#fg-policies [data-tpl]'); if (keep) keep.value = id;
+    say(r.vip ? 'fg.tpl_vip' : 'fg.tpl_added', { n: r.added, vip: r.vip });
+  }
+  function loadForm(f) { F = f; LOST = null; ERRS = []; OUT = ''; STALE = false; LAST_RB = null; LAST_CAV = []; LAST_P = null; MSG = null; renderAll(); renderOut(); }
 
   function init() {
     fillStatic(); renderAll(); renderOut();
@@ -272,6 +326,7 @@
       const add = e.target.closest('[data-add]'), del = e.target.closest('[data-del]'), go = e.target.closest('[data-goto]');
       if (add) { const s = add.getAttribute('data-add'); F[s].push(SECS[s].row()); markDirty(); renderAll(); const rows = document.querySelectorAll(`#fg-${s} tr[data-r]`); const last = rows[rows.length - 1]; if (last) { const f = last.querySelector('input,select'); if (f) f.focus(); } }
       else if (del) { F[del.getAttribute('data-del')].splice(+del.getAttribute('data-row'), 1); ERRS = []; markDirty(); renderAll(); }
+      else if (e.target.closest('[data-tpl-apply]')) applyTpl();
       else if (go) { e.preventDefault(); goto(go.getAttribute('data-goto'), +go.getAttribute('data-row')); }
       else if (e.target.closest('[data-remap]')) {
         const r = G.remapPorts(F, G.portChoices(F.target, F.model), G.dataPorts(F.target, F.model));
@@ -290,6 +345,9 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(OUT).then(done, done); else done();
     });
     $('fg-dl').addEventListener('click', download);
+    $('fg-export').addEventListener('click', exportForm);
+    $('fg-import').addEventListener('click', () => $('fg-import-file').click());
+    $('fg-import-file').addEventListener('change', e => { importForm(e.target.files[0]); e.target.value = ''; });
     $('fg-pack').addEventListener('click', downloadPack);
     // 深淺主題（UX77）：與其他工具共用 cw_theme；沒設定時跟著系統
     const applyTheme = t => { if (t) document.documentElement.setAttribute('data-theme', t); const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; $('theme-btn').textContent = dark ? '☀️' : '🌙'; };
@@ -305,9 +363,13 @@
     $('fg-lang-sel').addEventListener('change', e => { if (e.target.value) setLang(e.target.value); });
     $('tools-nav-btn').addEventListener('click', e => toggleToolsNav(e));
     if (typeof tkShortcuts === 'function') tkShortcuts({ run: generate });
-    if (typeof tkHandoffScan === 'function') tkHandoffScan();   // 只清理過期的交接 key，本頁不消費
+    // 交接：只消費防火牆分析送來的 _netAnalyzer_fwParsedModel，取出即刪除、只存記憶體
+    const ho = typeof tkHandoffScan === 'function' ? tkHandoffScan() : {};
+    const fw = ho._netAnalyzer_fwParsedModel;
+    if (fw) { try { localStorage.removeItem('_netAnalyzer_fwParsedModel'); } catch (e) {} }
+    if (fw && fromAnalyzer(fw)) return;
     if (/[?&]demo=1(?:&|$)/.test(location.search)) { loadForm(G.demoForm()); generate(); }
   }
-  window.FwGenApp = { redraw: () => { fillStatic(); renderAll(); renderOut(); }, generate, loadForm, getForm: () => F, getOutput: () => OUT, setLang };
+  window.FwGenApp = { redraw: () => { fillStatic(); renderAll(); renderOut(); }, generate, loadForm, fromAnalyzer, applyTpl, importText: t => importForm(new Blob([t])), getForm: () => F, getOutput: () => OUT, setLang };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

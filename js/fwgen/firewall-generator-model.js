@@ -259,7 +259,208 @@
     return { form: f, moved: [...pm.values()].filter(Boolean).length, left };
   }
 
-  const api = { TARGETS, rowIfName, remapPorts, dataPorts, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
+  // ── 表單匯出／匯入（XN266）：只收已知欄位、字串長度與列數上限，其餘丟棄 ──
+  const ROW_KEYS = {
+    interfaces: ['port', 'vlan', 'name', 'role', 'ip', 'alias'], addresses: ['name', 'kind', 'value', 'members'], services: ['name', 'proto', 'ports'],
+    policies: ['name', 'src', 'dst', 'srcAddr', 'dstAddr', 'service', 'action', 'nat', 'log'], routes: ['dst', 'gateway', 'device', 'distance'],
+    vips: ['name', 'extIntf', 'extIp', 'mapIp', 'proto', 'extPort', 'mapPort'], admins: ['name', 'level'],
+  };
+  const BOOL_KEYS = { nat: 1, log: 1 };
+  const MAX_ROWS = 2000, MAX_LEN = 500;
+  const str = v => (typeof v === 'string' || typeof v === 'number') ? String(v).slice(0, MAX_LEN) : '';
+  function exportForm(f) { return { format: 'alpaca-fwgen-form', version: 1, form: sanitizeForm(f) }; }
+  function sanitizeForm(o) {
+    if (o && o.format === 'alpaca-fwgen-form') o = o.form;
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+    if (!Object.keys(ROW_KEYS).some(sec => Array.isArray(o[sec]))) return null;
+    const out = { hostname: str(o.hostname) || 'FW-1', target: TARGETS.some(t => t[0] === o.target) ? o.target : 'fortigate', model: str(o.model) };
+    if (out.model && !modelsFor(out.target).some(m => m.id === out.model)) out.model = '';
+    Object.keys(ROW_KEYS).forEach(sec => {
+      out[sec] = (Array.isArray(o[sec]) ? o[sec] : []).slice(0, MAX_ROWS).filter(r => r && typeof r === 'object' && !Array.isArray(r)).map(r => {
+        const x = {};
+        ROW_KEYS[sec].forEach(k => { x[k] = BOOL_KEYS[k] ? !!r[k] : str(r[k]); });
+        return x;
+      });
+    });
+    return out;
+  }
+
+  // ── 防火牆分析 → 表單（XN265）：parsed（各廠牌 parser 的共同欄位）轉成表單；表單放不下的列在 lost ──
+  // 常見預設服務名稱（FortiGate 等廠牌內建、不在 parsed.services）在規則引用時補成服務列
+  const WELL_KNOWN = { HTTP: ['TCP', '80'], HTTPS: ['TCP', '443'], SSH: ['TCP', '22'], TELNET: ['TCP', '23'], FTP: ['TCP', '21'], SMTP: ['TCP', '25'], SMTPS: ['TCP', '465'],
+    DNS: ['UDP', '53'], NTP: ['UDP', '123'], SNMP: ['UDP', '161'], SYSLOG: ['UDP', '514'], RDP: ['TCP', '3389'], IMAP: ['TCP', '143'], IMAPS: ['TCP', '993'],
+    POP3: ['TCP', '110'], POP3S: ['TCP', '995'], LDAP: ['TCP', '389'], MYSQL: ['TCP', '3306'], 'MS-SQL': ['TCP', '1433'], SMB: ['TCP', '445'], SAMBA: ['TCP', '445'] };
+  const cidrOf = (ip, mask) => {
+    const t = String(ip || '').trim();
+    if (!t || t === '-') return '';
+    if (t.indexOf('/') > 0) { const [a, b] = t.split('/'); if (/^\d+$/.test(b)) return parseCidr(t) ? t : ''; return cidrOf(a, b); }
+    const sp = t.split(/\s+/);
+    if (sp.length === 2) return cidrOf(sp[0], sp[1]);
+    const m = String(mask || '').trim();
+    if (!m || m === '-') return isIp(t) ? t + '/32' : '';
+    if (/^\d{1,2}$/.test(m)) return parseCidr(t + '/' + m) ? t + '/' + m : '';
+    const bits = m.split('.').reduce((n, o) => n + ((+o >>> 0).toString(2).match(/1/g) || []).length, 0);
+    return isIp(t) && isIp(m) ? t + '/' + bits : '';
+  };
+  // 型號字串（設定檔頭 FGT60F、FG-60F、PA-220…）對到 FW_MODELS 的 id：去掉非英數、FGT→FG 後比對
+  function matchModel(target, raw) {
+    const norm = x => String(x || '').toUpperCase().replace(/^FORTIGATE/, 'FG').replace(/^FGT/, 'FG').replace(/[^A-Z0-9]/g, '');
+    const k = norm(raw);
+    if (!k) return '';
+    const m = modelsFor(target).find(x => norm(x.id) === k || norm(x.label) === k);
+    return m ? m.id : '';
+  }
+  function parsedToForm(p, target, rawModel) {
+    p = p || {};
+    const tg = TARGETS.some(t => t[0] === target) ? target : 'fortigate';
+    const f = { hostname: String((p.deviceInfo && p.deviceInfo.hostname) || '').replace(/[^A-Za-z0-9_.\-]/g, '_').slice(0, 63) || 'FW-1', target: tg,
+      model: matchModel(tg, rawModel || (p.deviceInfo && p.deviceInfo.model)), interfaces: [], addresses: [], services: [], policies: [], routes: [], vips: [], admins: [] };
+    if (!NAME_RE.test(f.hostname)) f.hostname = 'FW-1';
+    const lost = Object.create(null);
+    const L = (k, name) => { const x = lost[k] || (lost[k] = { k, n: 0, names: [] }); x.n++; if (name && x.names.length < 5) x.names.push(String(name)); };
+    const arr = a => Array.isArray(a) ? a : [];
+    const cap = (sec, xs) => { if (xs.length > MAX_ROWS) { L('trunc', sec); return xs.slice(0, MAX_ROWS); } return xs; };
+    const s = v => (v == null ? '' : String(v)).trim(), dash = v => (s(v) === '-' ? '' : s(v));
+    cap('interfaces', arr(p.interfaces)).forEach(i => {
+      const type = s(i.type).toLowerCase(), name = s(i.name);
+      if (!name) return;
+      const isVlan = type === 'vlan' && dash(i.interface) && /^\d+$/.test(dash(i.vlanId));
+      if (!isVlan && type && !/^(physical|hard-switch|switch|ethernet|port|-)$/.test(type)) { L('intf', name); return; }
+      const role = ({ WAN: 'wan', LAN: 'lan', DMZ: 'dmz' })[s(i.role).toUpperCase()] || (/^(wan|outside|untrust|internet|ppp)/i.test(name) ? 'wan' : /dmz/i.test(name) ? 'dmz' : 'lan');
+      f.interfaces.push(isVlan ? { port: dash(i.interface), vlan: dash(i.vlanId), name, role, ip: cidrOf(i.ip, i.mask), alias: dash(i.alias) }
+        : { port: name, vlan: '', name: dash(i.nameif), role, ip: cidrOf(i.ip, i.mask), alias: dash(i.alias) });
+    });
+    cap('addresses', arr(p.addresses)).forEach(a => {
+      const name = s(a.name), cat = s(a.category), type = s(a.type).toLowerCase();
+      if (!name || ANY.test(name) || f.addresses.some(x => x.name === name)) return;   // 各 zone 位址簿的同名物件只留第一筆
+      if (cat === 'address-group') { f.addresses.push({ name, kind: 'group', value: '', members: list(a.members).map(x => x.replace(/^(object|object-group|host)\s+/i, '')).join(', ') }); return; }
+      if (cat !== 'address') { L('addr', name); return; }
+      if (type === 'fqdn' && dash(a.fqdn)) f.addresses.push({ name, kind: 'fqdn', value: dash(a.fqdn), members: '' });
+      else if (type === 'iprange' && isIp(a.startIp) && isIp(a.endIp)) f.addresses.push({ name, kind: 'range', value: `${s(a.startIp)}-${s(a.endIp)}`, members: '' });
+      else { const c = cidrOf(a.subnet); if (c && (!type || /ipmask|subnet|host|network|ipprefix/.test(type))) f.addresses.push({ name, kind: 'subnet', value: c, members: '' }); else L('addr', name); }
+    });
+    const svcNames = new Set();
+    cap('services', arr(p.services)).forEach(x => {
+      const name = s(x.name);
+      if (!name || ANY.test(name) || svcNames.has(name)) return;
+      if (/group/i.test(s(x.category))) { L('svcgrp', name); return; }
+      let tcp = dash(x.tcpPorts).split(':')[0], udp = dash(x.udpPorts).split(':')[0];
+      const pr = s(x.proto).toUpperCase();   // 兩欄都有值時（Palo Alto parser）依 proto 決定
+      if (tcp && udp && pr === 'TCP') udp = ''; else if (tcp && udp && pr === 'UDP') tcp = '';
+      if (tcp && !udp && portSpec(tcp)) f.services.push({ name, proto: 'TCP', ports: tcp });
+      else if (udp && !tcp && portSpec(udp)) f.services.push({ name, proto: 'UDP', ports: udp });
+      else { L('svc', name); return; }
+      svcNames.add(name);
+    });
+    const intfNames = new Set(f.interfaces.map(ifName));
+    // 規則與群組中的字面值（ASA tcp/443、MikroTik @清單、直接寫 IP）：服務建成 TCP_443 之類的服務列，
+    // 位址建成 h_／n_ 位址物件（名稱規則同 converter autoName），ip／any 視為不限
+    const addrNames = () => new Set(f.addresses.map(a => a.name));
+    const litAddr = t => {
+      t = t.replace(/^@/, '').replace(/^(object|object-group|host)\s+/i, '');
+      if (addrNames().has(t) || ANY.test(t)) return t;
+      const c = cidrOf(t);
+      if (!c) return t;
+      const [ip, b] = c.split('/'), n = (b === '32' ? 'h_' : 'n_') + ip.replace(/\./g, '_') + (b === '32' ? '' : '_' + b);
+      if (!addrNames().has(n)) f.addresses.push({ name: n, kind: 'subnet', value: c, members: '' });
+      return n;
+    };
+    const litSvc = t => {
+      if (/^(ip|any|all)$/i.test(t)) return '';
+      const x = /^(tcp|udp)[\/_ :-](\d{1,5}(?:-\d{1,5})?)$/i.exec(t);
+      if (!x || !portSpec(x[2])) return t;
+      const n = x[1].toUpperCase() + '_' + x[2];
+      if (!svcNames.has(n)) { f.services.push({ name: n, proto: x[1].toUpperCase(), ports: x[2] }); svcNames.add(n); }
+      return n;
+    };
+    f.addresses.forEach(a => { if (a.kind === 'group') a.members = list(a.members).map(litAddr).join(', '); });
+    const one = v => { const xs = list(v).filter(x => !ANY.test(x)); return { v: xs[0] || '', multi: xs.length > 1 }; };
+    cap('policies', arr(p.policies)).forEach((r, i) => {
+      const name = s(r.name) || 'rule' + (i + 1);
+      if (/^disable/i.test(s(r.status))) { L('disabled', name); return; }
+      const act = s(r.action).toLowerCase();
+      if (!/^(accept|allow|permit|pass|deny|drop|reject|block)$/.test(act)) { L('action', name); return; }
+      const si = one(r.srcIntf), di = one(r.dstIntf);
+      if (si.multi || di.multi) L('multi_intf', name);
+      list(r.service).forEach(n => { const w = WELL_KNOWN[n.toUpperCase()]; if (w && !svcNames.has(n)) { f.services.push({ name: n, proto: w[0], ports: w[1] }); svcNames.add(n); } });
+      f.policies.push({ name, src: si.v, dst: di.v, srcAddr: list(r.srcAddr).map(litAddr).join(', ') || 'all', dstAddr: list(r.dstAddr).map(litAddr).join(', ') || 'all',
+        service: list(r.service).map(litSvc).filter(Boolean).join(', ') || 'ALL', action: /^(accept|allow|permit|pass)$/.test(act) ? 'accept' : 'deny',
+        nat: /^(enable|yes|true)$/i.test(s(r.nat)), log: !!s(r.logtraffic) && !/^(disable|no|false|-)$/i.test(s(r.logtraffic)) });
+    });
+    cap('routes', arr(p.routes)).forEach(r => {
+      if (r.type && !/static/i.test(s(r.type))) return;
+      const c = cidrOf(r.dst);
+      if (!c) { L('route', s(r.dst)); return; }
+      f.routes.push({ dst: c, gateway: isIp(r.gateway) ? s(r.gateway) : '', device: dash(r.device), distance: /^\d+$/.test(s(r.distance)) ? s(r.distance) : '10' });
+    });
+    cap('vips', arr(p.nat).filter(n => n && n.type === 'vip')).forEach(n => {
+      // 只有一端有埠（Palo Alto 外部埠在服務欄）時兩端用同一個埠；兩端都沒有則不做埠轉發
+      const ep = dash(n.extPort), mp = dash(n.mapPort), fwd = /^enable$/i.test(s(n.portFwd)) || !!(ep || mp);
+      f.vips.push({ name: s(n.name), extIntf: dash(n.extIntf), extIp: s(n.extIp).split('/')[0].split('-')[0], mapIp: s(n.mapIp).split('/')[0].split('-')[0],
+        proto: /udp/i.test(s(n.proto)) ? 'udp' : 'tcp', extPort: fwd ? (ep || mp) : '', mapPort: fwd ? (mp || ep) : '' });
+    });
+    arr(p.users).filter(u => u && u.type === 'admin' && s(u.name)).forEach(u => f.admins.push({ name: s(u.name), level: /read/i.test(s(u.accessLevel)) ? 'read-only' : 'super' }));
+    if (arr(p.vpn).length) L('vpn', '', arr(p.vpn).length);
+    if (lost.vpn) lost.vpn.n = arr(p.vpn).length;
+    // 規則／VIP／路由引用的介面不在表單（zone、通道介面、鏈名稱等）：改成不限並列出
+    const badI = new Set(), badO = new Set();
+    const fixI = (o, k) => { if (o[k] === '-') o[k] = ''; if (o[k] && !intfNames.has(o[k])) { if (!badI.has(o[k])) { badI.add(o[k]); L('ref_intf', o[k]); } o[k] = ''; } };
+    // 規則與群組參照的物件沒帶進表單（不支援的類型、IPv6 等）：從清單移除並列出，清單空了改成不限
+    const fixO = (o, k, known, dflt) => {
+      const xs = list(o[k]), keep = xs.filter(x => ANY.test(x) || known.has(x));
+      xs.filter(x => !keep.includes(x)).forEach(x => { if (!badO.has(x)) { badO.add(x); L('ref_obj', x); } });
+      o[k] = keep.join(', ') || dflt;
+    };
+    let an = new Set(f.addresses.map(a => a.name).concat(f.vips.map(v => v.name)));
+    const sn = new Set(f.services.map(x => x.name));
+    f.addresses.forEach(a => { if (a.kind === 'group') fixO(a, 'members', an, ''); });
+    f.addresses = f.addresses.filter(a => a.kind !== 'group' || a.members || (badO.add(a.name), L('ref_obj', a.name), false));
+    an = new Set(f.addresses.map(a => a.name).concat(f.vips.map(v => v.name)));
+    f.policies.forEach(r => { fixO(r, 'srcAddr', an, 'all'); fixO(r, 'dstAddr', an, 'all'); fixO(r, 'service', sn, 'ALL'); });
+    f.policies.forEach(r => { fixI(r, 'src'); fixI(r, 'dst'); });
+    f.vips.forEach(v => fixI(v, 'extIntf'));
+    f.routes.forEach(r => fixI(r, 'device'));
+    const pc = portChoices(f.target, f.model);
+    if (f.model && pc.length && f.interfaces.some(i => i.port && !pc.includes(i.port))) f.model = '';
+    return { form: f, lost: Object.keys(lost).map(k => lost[k]) };
+  }
+
+  // ── 常用規則範本（XN268）：依表單介面角色加入規則；已有同名規則不重複，預設拒絕規則維持最後 ──
+  const TEMPLATES = ['internet', 'publish', 'isolate', 'deny_log'];
+  const safeName = x => String(x).replace(/[^A-Za-z0-9_.\-]/g, '_').slice(0, 60);
+  function applyTemplate(form, id) {
+    const f = JSON.parse(JSON.stringify(form)), byRole = r => f.interfaces.filter(x => x.role === r).map(ifName).filter(Boolean);
+    const wan = byRole('wan')[0], lans = byRole('lan'), dmzs = byRole('dmz'), has = n => f.policies.some(p => p.name === n);
+    const DENY = 'default-deny-log';
+    let added = 0;
+    const add = r => { if (has(r.name)) return; const at = f.policies.findIndex(p => p.name === DENY); if (at < 0 || r.name === DENY) f.policies.push(r); else f.policies.splice(at, 0, r); added++; };
+    const rule = (name, src, dst, o) => Object.assign({ name: safeName(name), src, dst, srcAddr: 'all', dstAddr: 'all', service: 'ALL', action: 'accept', nat: false, log: true }, o || {});
+    if (id === 'internet') {
+      if (!wan) return { form, added: 0, need: 'wan' };
+      if (!lans.length) return { form, added: 0, need: 'lan' };
+      lans.forEach(l => add(rule(l + '-to-internet', l, wan, { nat: true })));
+    } else if (id === 'publish') {
+      const inside = dmzs[0] || lans[0];
+      if (!wan) return { form, added: 0, need: 'wan' };
+      if (!inside) return { form, added: 0, need: 'inside' };
+      let svc = (f.services.find(x => x.proto === 'TCP' && String(x.ports).trim() === '443') || {}).name;
+      if (!svc) { svc = f.services.some(x => x.name === 'SVC_HTTPS') ? 'SVC_HTTPS_' + (f.services.length + 1) : 'SVC_HTTPS'; f.services.push({ name: svc, proto: 'TCP', ports: '443' }); }
+      let k = 1; while (f.vips.some(v => v.name === 'VIP_SRV' + k) || f.addresses.some(a => a.name === 'VIP_SRV' + k)) k++;
+      const vip = 'VIP_SRV' + k;
+      f.vips.push({ name: vip, extIntf: wan, extIp: '', mapIp: '', proto: 'tcp', extPort: '443', mapPort: '443' });
+      add(rule('publish-' + vip, wan, inside, { dstAddr: vip, service: svc }));
+      return { form: f, added, vip };
+    } else if (id === 'isolate') {
+      if (!dmzs.length) return { form, added: 0, need: 'dmz' };
+      if (!lans.length) return { form, added: 0, need: 'lan' };
+      dmzs.forEach(d => lans.forEach(l => add(rule(d + '-to-' + l + '-deny', d, l, { action: 'deny' }))));
+    } else if (id === 'deny_log') {
+      add(rule(DENY, '', '', { action: 'deny' }));
+    } else return { form, added: 0 };
+    return { form: added ? f : form, added };
+  }
+
+  const api = { TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
   if (typeof window !== 'undefined') window.FwGenModel = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
