@@ -163,6 +163,9 @@ body[data-theme="light"] .notice{color:#92400e}
 .mini-alpaca{position:fixed;bottom:20px;right:20px;z-index:9999;font-size:32px;cursor:pointer;user-select:none;transition:transform .3s ease,filter .3s ease;filter:drop-shadow(0 2px 8px rgba(0,0,0,.5))}
 .mini-alpaca:hover{transform:scale(1.2) rotate(10deg);filter:drop-shadow(0 4px 12px var(--accent)) drop-shadow(0 0 4px var(--accent))}
 .mini-alpaca-hint{position:fixed;bottom:70px;right:20px;z-index:9999;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:11px;color:var(--text-dim);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s;font-family:Menlo,'Courier New',monospace}
+/* UX75：底部「產生設定」列占滿寬度時，羊駝與提示移到列的上方，不蓋住「跳到段落」（手機寬度羊駝 zoom .7，位移也跟著縮小） */
+@media(max-width:1439px){.mini-alpaca{bottom:72px}.mini-alpaca-hint{bottom:124px}}
+@media(max-width:720px){.mini-alpaca{bottom:100px}.mini-alpaca-hint{bottom:118px}}
 .mini-alpaca:hover ~ .mini-alpaca-hint,
 .mini-alpaca-hint:hover{opacity:1}
 .rain-item{position:fixed;top:-60px;pointer-events:none;z-index:9999;font-size:26px;animation:fall linear forwards}

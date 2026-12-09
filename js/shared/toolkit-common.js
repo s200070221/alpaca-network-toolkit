@@ -204,7 +204,7 @@ function tkTbMenu(){
   document.addEventListener('click', function (e) {
     var m = e.target.closest && e.target.closest('details.tb-menu');
     if (!m) { closeAll(null); return; }
-    if (e.target.closest('.tb-menu-panel button')) m.open = false;
+    if (e.target.closest('.tb-menu-panel button,.tb-menu-panel label')) m.open = false;
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(null); });
   window.addEventListener('resize', function () { closeAll(null); });

@@ -307,6 +307,8 @@ body.hub-in-view .hero,body.hub-in-view #h-notice{display:none}
 .da-secondary{padding:9px 20px;border-radius:8px;border:1px solid #a78bfa;background:none;color:#a78bfa;font-size:13px;cursor:pointer}
 .da-secondary:hover{background:#a78bfa;color:#000}
 .da-primary:hover{opacity:.85}
+/* UX75：手機寬度拖放結果按鈕上下排列，左右留 16px */
+@media (max-width:600px){.drop-overlay{padding:0 16px}#drop-result{width:100%}.drop-actions{flex-direction:column;align-items:stretch;width:100%}.drop-actions button{width:100%}.drop-result-chip{padding:10px 14px}}
 .drop-manual-btn{font-size:11px;color:#64748b;cursor:pointer;border:none;background:none;text-decoration:underline dotted;padding:0}
 .drop-manual-btn:hover{color:#e2e8f0}
 .drop-choices{display:none;gap:8px;flex-wrap:wrap;justify-content:center}
