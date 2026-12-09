@@ -297,6 +297,12 @@ const Converter = (() => {
     out._cycles=[...new Set(cycles)];
     return out;
   }
+  // FortiGate 型號 → 設定檔頭寫法：FG-60F／FGT60F → FGT60F、FG-100F → FG100F（三位數以上用 FG）、FWF-60F → FWF60F
+  function fgHdrModel(m){
+    const x=String(m||'').toUpperCase().replace(/[^A-Z0-9]/g,'').match(/^(FGT|FGR|FWF|FG)(\d{2,4})([A-Z0-9]*)$/);
+    if(!x) return 'FGT100F';
+    return (x[1]==='FWF'||x[1]==='FGR'?x[1]:(+x[2]<100?'FGT':'FG'))+x[2]+x[3];
+  }
   function toFortigate(parsed) {
     // 輸出依匯入時的參照順序分段（XN146）：被參照的物件先建立，管理者帳號最後
     // （避免匯入中途改到自己的登入）；splitFortigateImport() 依同一順序拆成匯入順序包
@@ -304,7 +310,9 @@ const Converter = (() => {
     const sec=n=>{ L=SEC[n]||(SEC[n]=[]); };
     sec('base');
     const d=parsed.deviceInfo;
-    L.push(`#config-version=FGT100F-7.4.0-FW-build0001:opmode=0:vdom=0`);
+    // 檔頭型號用來源（或產生器選的）FortiGate 型號，實機還原設定時會比對型號；認不出型號時維持 FGT100F。
+    // build0001 是轉換用的佔位版號（實際 FortiOS 沒有這個 build），防火牆分析讀到時視為版本未知
+    L.push(`#config-version=${fgHdrModel(d.model)}-7.4.0-FW-build0001:opmode=0:vdom=0`);
     L.push(`## ${hdr(parsed.vendor||'?','FortiGate 7.4',d.hostname)}`);
     L.push('');
     L.push('config system global');

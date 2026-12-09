@@ -34,7 +34,8 @@
       cols: [['name', 'fg.c_name', 'text'], ['level', 'fg.c_level', 'sel', () => [['super', tr('fg.l_super')], ['read-only', tr('fg.l_ro')]]]] },
   };
   const SEC_ORDER = ['interfaces', 'addresses', 'services', 'policies', 'routes', 'vips', 'admins'];
-  const ifNames = () => F.interfaces.map(r => String(r.name || '').trim() || (r.vlan ? `${r.port}.${r.vlan}` : r.port)).filter(Boolean);
+  const rowIfName = r => String(r.name || '').trim() || (r.vlan ? `${r.port}.${r.vlan}` : r.port) || '';
+  const ifNames = () => F.interfaces.map(rowIfName).filter(Boolean);
 
   function opts(list, cur, withAny) {
     let h = withAny ? `<option value="">${esc(tr('fg.any'))}</option>` : '';
@@ -100,12 +101,15 @@
   function setLang(l) { lang = l; saveLangPref(l); fillStatic(); renderAll(); renderOut(); refreshCaveats().then(renderOut); }
 
   // ── 產生 ──
-  let LAST_RB = null, LAST_CAV = [], LAST_P = null;
+  let LAST_RB = null, LAST_CAV = [], LAST_P = null, STALE = false, MSG = null;
+  // 產生後表單又被修改：輸出標為過期並停用複製／下載／送出，直到重新產生
+  function markDirty() { if (OUT && !STALE) { STALE = true; MSG = null; renderOut(); } }
   function catName(k) { return tr(SECS[k].title); }
   function renderOut() {
     const has = !!OUT;
     $('fg-out').textContent = has ? OUT : tr('fg.out_empty');
-    ['fg-copy', 'fg-dl', 'fg-send'].forEach(id => { $(id).disabled = !has; });
+    ['fg-copy', 'fg-dl', 'fg-send'].forEach(id => { $(id).disabled = !has || STALE; });
+    renderMsg();
     const rv = has ? (OUT.match(/UNRESOLVED|REVIEW/g) || []).length : 0;
     $('fg-review').hidden = !rv; $('fg-review').textContent = rv ? T('fg.review', { n: rv }) : '';
     $('fg-cav').hidden = !LAST_CAV.length;
@@ -135,13 +139,13 @@
   async function generate() {
     ERRS = G.validateForm(F);
     renderAll();
-    if (ERRS.length) { const a = $('fg-errs'); a.scrollIntoView({ block: 'nearest' }); say(''); return false; }
-    try { await tkLoadScript('js/firewall/firewall-analyzer-converter.js'); } catch (e) { say(String(e.message || e), true); return false; }
+    if (ERRS.length) { const a = $('fg-errs'); a.scrollIntoView({ block: 'nearest' }); say(null); return false; }
+    try { await tkLoadScript('js/firewall/firewall-analyzer-converter.js'); } catch (e) { MSG = { raw: String(e.message || e), bad: true }; renderMsg(); return false; }
     const p = G.formToParsed(F);
-    OUT = Converter.convert(p, F.target); OUT_TARGET = F.target;
+    OUT = Converter.convert(p, F.target); OUT_TARGET = F.target; STALE = false;
     LAST_P = p;
     await refreshCaveats();
-    say(T('fg.gen_ok', { vendor: G.targetInfo(F.target)[1], n: OUT.split('\n').length }));
+    say('fg.gen_ok', { vendor: G.targetInfo(F.target)[1], n: OUT.split('\n').length });
     LAST_RB = { run: true }; renderOut();
     readback(OUT, F.target, JSON.parse(JSON.stringify(F)));
     return true;
@@ -152,7 +156,13 @@
     const trFn = await caveatTr();
     try { LAST_CAV = Converter.getConversionCaveats(LAST_P, OUT_TARGET, null, trFn); } catch (e) { LAST_CAV = []; }
   }
-  function say(t, bad) { const m = $('fg-msg'); m.textContent = t; m.className = bad ? 'msg bad' : 'msg'; }
+  // 訊息存 key 與參數，切換語言時依新語言重組；raw 為例外訊息原文
+  function say(k, p, bad) { MSG = k ? { k, p, bad } : null; renderMsg(); }
+  function renderMsg() {
+    const xs = [STALE ? { k: 'fg.stale', bad: true } : null, MSG].filter(Boolean), m = $('fg-msg');
+    m.textContent = xs.map(x => x.raw != null ? x.raw : T(x.k, x.p)).join(' ');
+    m.className = xs.some(x => x.bad) ? 'msg bad' : 'msg';
+  }
 
   // 讀回：隱藏 iframe 只建一次，訊息以 id 對應；15 秒逾時
   let frame = null, frameReady = null, seq = 0;
@@ -192,8 +202,30 @@
     if (!sec) return;
     const r = F[sec][+t.getAttribute('data-row')], k = t.getAttribute('data-k');
     r[k] = t.type === 'checkbox' ? t.checked : t.value;
+    markDirty();
     // 名稱、埠、類型改變會影響其他表格的選項，change 時重繪（input 時只更新資料，避免打字中失去焦點）
-    if (e.type === 'change') { renderAll(); }
+    if (e.type === 'change') { renameRefs(sec, r); renderAll(); }
+  }
+  // 改名連動：聚焦時記下該列原本的名稱，change 時把規則、路由、VIP、群組成員裡的舊名稱換成新名稱。
+  // 新名稱已被其他列使用時不換（避免把兩個物件的參照合併）
+  let FOCUS = null;
+  const nameOf = (sec, r) => sec === 'interfaces' ? rowIfName(r) : String(r.name || '').trim();
+  function onFocus(e) {
+    const t = e.target, sec = t.getAttribute && t.getAttribute('data-sec');
+    FOCUS = sec && ['interfaces', 'addresses', 'services', 'vips'].includes(sec) ? { r: F[sec][+t.getAttribute('data-row')], old: nameOf(sec, F[sec][+t.getAttribute('data-row')]) } : null;
+  }
+  function renameRefs(sec, r) {
+    if (!FOCUS || FOCUS.r !== r) return;
+    const old = FOCUS.old, neu = nameOf(sec, r);
+    FOCUS.old = neu;
+    if (!old || !neu || old === neu || F[sec].some(x => x !== r && nameOf(sec, x) === neu)) return;
+    let n = 0;
+    const one = (o, k) => { if (o[k] === old) { o[k] = neu; n++; } };
+    const list = (o, k) => { const xs = String(o[k] || '').split(',').map(x => x.trim()); if (xs.includes(old)) { o[k] = xs.map(x => x === old ? neu : x).join(', '); n++; } };
+    if (sec === 'interfaces') { F.policies.forEach(p => { one(p, 'src'); one(p, 'dst'); }); F.routes.forEach(x => one(x, 'device')); F.vips.forEach(x => one(x, 'extIntf')); }
+    else if (sec === 'services') F.policies.forEach(p => list(p, 'service'));
+    else { F.policies.forEach(p => { list(p, 'srcAddr'); list(p, 'dstAddr'); }); F.addresses.forEach(a => { if (a !== r && a.kind === 'group') list(a, 'members'); }); }
+    if (n) say('fg.renamed', { n, old, new: neu });
   }
   function goto(sec, row) {
     const el = sec === 'base' ? $('fg-host') : document.querySelector(`#fg-${sec} tr[data-r="${row}"] input, #fg-${sec} tr[data-r="${row}"] select`);
@@ -208,24 +240,25 @@
     let wrote = false;
     try { localStorage.setItem('_netAnalyzer_pending', JSON.stringify({ name, text: OUT, ts: Date.now(), vendor: null })); wrote = true; } catch (e) { /* 太大時直接開頁 */ }
     const w = window.open('firewall-analyzer-fixed.html', '_blank');
-    if (wrote && !w) { try { localStorage.removeItem('_netAnalyzer_pending'); } catch (e) {} say(tr('fg.send_blocked'), true); }
+    if (wrote && !w) { try { localStorage.removeItem('_netAnalyzer_pending'); } catch (e) {} say('fg.send_blocked', null, true); }
   }
-  function loadForm(f) { F = f; ERRS = []; OUT = ''; LAST_RB = null; LAST_CAV = []; LAST_P = null; renderAll(); renderOut(); say(''); }
+  function loadForm(f) { F = f; ERRS = []; OUT = ''; STALE = false; LAST_RB = null; LAST_CAV = []; LAST_P = null; MSG = null; renderAll(); renderOut(); }
 
   function init() {
     fillStatic(); renderAll(); renderOut();
     const main = $('fg-main');
     main.addEventListener('input', onField);
     main.addEventListener('change', onField);
+    main.addEventListener('focusin', onFocus);
     main.addEventListener('click', e => {
       const add = e.target.closest('[data-add]'), del = e.target.closest('[data-del]'), go = e.target.closest('[data-goto]');
-      if (add) { const s = add.getAttribute('data-add'); F[s].push(SECS[s].row()); renderAll(); const rows = document.querySelectorAll(`#fg-${s} tr[data-r]`); const last = rows[rows.length - 1]; if (last) { const f = last.querySelector('input,select'); if (f) f.focus(); } }
-      else if (del) { F[del.getAttribute('data-del')].splice(+del.getAttribute('data-row'), 1); ERRS = []; renderAll(); }
+      if (add) { const s = add.getAttribute('data-add'); F[s].push(SECS[s].row()); markDirty(); renderAll(); const rows = document.querySelectorAll(`#fg-${s} tr[data-r]`); const last = rows[rows.length - 1]; if (last) { const f = last.querySelector('input,select'); if (f) f.focus(); } }
+      else if (del) { F[del.getAttribute('data-del')].splice(+del.getAttribute('data-row'), 1); ERRS = []; markDirty(); renderAll(); }
       else if (go) { e.preventDefault(); goto(go.getAttribute('data-goto'), +go.getAttribute('data-row')); }
     });
-    $('fg-host').addEventListener('input', e => { F.hostname = e.target.value; });
-    $('fg-target').addEventListener('change', e => { F.target = e.target.value; F.model = ''; renderAll(); });
-    $('fg-model').addEventListener('change', e => { F.model = e.target.value; renderAll(); });
+    $('fg-host').addEventListener('input', e => { F.hostname = e.target.value; markDirty(); });
+    $('fg-target').addEventListener('change', e => { F.target = e.target.value; F.model = ''; markDirty(); renderAll(); });
+    $('fg-model').addEventListener('change', e => { F.model = e.target.value; markDirty(); renderAll(); });
     $('fg-gen').addEventListener('click', generate);
     $('fg-demo').addEventListener('click', () => loadForm(G.demoForm()));
     $('fg-clear').addEventListener('click', () => { if (confirm(tr('fg.clear_confirm'))) loadForm(empty()); });

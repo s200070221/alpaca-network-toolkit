@@ -287,6 +287,8 @@ const FortigateParser = (() => {
         info.firmware = (raw.match(/(\d+\.\d+[\d.]*)/) || [])[1] || raw;
         const build = raw.match(/build(\d+)/i);
         if (build) info.firmware += ` (build ${build[1]})`;
+        // 設定轉換／產生器輸出的佔位版號（build0001＋Converted from 註記），不是實際韌體版本
+        if (build && build[1] === '0001' && /^##\s*Converted from /m.test(text)) info.firmware = '-';
       } else { info.model = raw; }
     }
     const vc = text.match(/#\s*Version:\s*\S+\s+v([\d.]+)\s+build(\d+)/i);

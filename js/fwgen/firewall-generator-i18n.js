@@ -1,7 +1,7 @@
 // 防火牆設定產生器（XN260）介面文字：zhTW／en／ja 為功能文字，彩蛋語言在 firewall-generator-i18n-eggs.js（延後載入）
 // check_i18n／add_i18n 的 fwgen 目標，錨點 const LANG_FG = {
 const LANG_FG = {
-  zhTW: {
+  zhTW: {'fg.stale':"表單在產生後有修改，下方輸出仍是修改前的內容。請重新產生後再複製、下載或送出。",'fg.renamed':"已把 {n} 處參照從「{old}」改成「{new}」。",
     'fg.title': "防火牆設定產生器",
     'fg.intro': "依表單產生各廠牌防火牆設定：先選廠牌與型號，再填介面、物件、規則、路由、埠轉發與管理者帳號。產生後會用防火牆分析讀回比對。全程在瀏覽器執行，資料只存在這個分頁。",
     'fg.sec_base': "基本資訊",
@@ -113,7 +113,7 @@ const LANG_FG = {
     'nav.tool_log': "日誌分析",
     'nav.glossary': "📖 術語小辭典",
   },
-  en: {
+  en: {'fg.stale':"The form changed after generating, so the output below is out of date. Generate again before copying, downloading or sending it.",'fg.renamed':"Updated {n} reference(s) from \"{old}\" to \"{new}\".",
     'fg.title': "Firewall Config Generator",
     'fg.intro': "Build a firewall configuration from a form: pick the vendor and model, then fill in interfaces, objects, rules, routes, port forwarding and admin accounts. The result is read back with the Firewall Analyzer. Everything runs in your browser and stays in this tab.",
     'fg.sec_base': "Basics",
@@ -225,7 +225,7 @@ const LANG_FG = {
     'nav.tool_log': "Log Analyzer",
     'nav.glossary': "📖 Glossary",
   },
-  ja: {
+  ja: {'fg.stale':"生成後にフォームが変更されたため、下の出力は変更前の内容です。コピー・ダウンロード・送信の前に再度生成してください。",'fg.renamed':"{n} 件の参照を「{old}」から「{new}」に変更しました。",
     'fg.title': "ファイアウォール設定生成",
     'fg.intro': "フォームから各ベンダーのファイアウォール設定を生成します。ベンダーと機種を選び、インターフェース、オブジェクト、ルール、ルート、ポート転送、管理者アカウントを入力してください。生成後はファイアウォール解析で読み戻して照合します。処理はすべてブラウザー内で行い、データはこのタブにのみ保持されます。",
     'fg.sec_base': "基本情報",
