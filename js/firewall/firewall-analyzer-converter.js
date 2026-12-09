@@ -2831,7 +2831,15 @@ const Converter = (() => {
         if(!tok||/^(any|all|-)$/i.test(tok))return null;
         if(isLiteralAddr(tok))return{list:false,value:tok};
         const obj=(parsed.addresses||[]).find(a=>a.name===tok&&(a.category==='address'||a.category==='address-group'));
-        if(!obj)return{list:false,value:tok};
+        if(!obj){
+          // FortiGate 規則目的寫 VIP 名稱；RouterOS 先做 dstnat 再進 forward 鏈，比對的是轉換後的內部位址，
+          // 改寫成 VIP 的 mapIp（原本照抄名稱成 dst-address=VIP 名稱，貼到設備會被拒絕）
+          const vip=(parsed.nat||[]).find(n=>n&&n.type==='vip'&&n.name===tok);
+          const map=vip&&String(vip.mapIp||'').trim().replace(/\/32$/,'');
+          if(map&&/^[0-9a-f.:\/-]+$/i.test(map))return{list:false,value:map};
+          // 其他查不到的名稱不是合法位址，規則停用並註記（UNRESOLVED）
+          return{list:false,value:tok,unresolved:true};
+        }
         if(!neededLists.has(obj.name)){
           let members;
           // 群組成員多為物件名稱（RouterOS address= 只接受位址），遞迴展開成實際位址；循環引用略過（XN147）
@@ -2882,7 +2890,9 @@ const Converter = (() => {
         let addrPart='';
         if(src) addrPart+= src.list?` src-address-list=${src.value}`:` src-address=${src.value}`;
         if(dst) addrPart+= dst.list?` dst-address-list=${dst.value}`:` dst-address=${dst.value}`;
-        const commentPart=` comment="${p.name}"`+(p.status==='disable'?' disabled=yes':'');
+        const badAddr=[src,dst].filter(a=>a&&a.unresolved).map(a=>a.value).join(', ');
+        const commentPart=badAddr?` comment="UNRESOLVED ${badAddr.replace(/"/g,'')} - ${p.name}" disabled=yes`
+          :` comment="${p.name}"`+(p.status==='disable'?' disabled=yes':'');
         const named=svcLiteral(p.service);
         const grouped=named?null:svcGroupExpand(p.service);
         if(grouped&&grouped.length){
@@ -2896,17 +2906,17 @@ const Converter = (() => {
           return;
         }
         let line=baseLine+addrPart;
-        let proto='', port='', unresolved='';
+        let proto='', port='', unresolved=badAddr;
         if(named){ proto=named.proto; port=named.port; }
         else {
           // 原本只看名稱是否含 tcp／udp 字樣，HTTP、HTTPS 這類名稱解析不出協定，規則變成不限服務
           const sv=resolveSvc(sl(p.service)[0]||'any', parsed);
-          if(sv.unresolved) unresolved=sv.unresolved;
+          if(sv.unresolved) unresolved=[unresolved,'service '+sv.unresolved].filter(Boolean).join(', ');
           else if(sv.proto!=='ip'){ proto=sv.proto; port=sv.port?String(sv.port):''; }
         }
         if(proto) line+=` protocol=${proto}`;
         if(proto&&proto!=='icmp'&&port) line+=` dst-port=${port}`;
-        line+=unresolved?` comment="UNRESOLVED service ${String(unresolved).replace(/"/g,'')} - ${p.name}" disabled=yes`:commentPart;
+        line+=unresolved?` comment="UNRESOLVED ${String(unresolved).replace(/"/g,'')} - ${p.name}" disabled=yes`:commentPart;
         ruleLines.push(line);
       });
       if(neededLists.size){
