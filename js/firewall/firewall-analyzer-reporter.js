@@ -10,6 +10,10 @@ const Reporter = (() => {
   // 備註/物件名稱剛好是這類字串），單純跳脫雙引號無法防範；補上開頭字元中和——命中時前綴一個
   // 單引號強制視為純文字，Excel 顯示時會自動隱藏這個前綴單引號。這是全部 exportCSV() 分支
   // 唯一的格式化出口，改這一行即涵蓋所有 section。
+  // log 筆數欄（XN264）：app.js 以 setLogCount() 交給一個取得函式，回傳 null 表示目前沒有 log 資料（不加欄位）
+  let _logCountGetter = () => null;
+  function setLogCount(fn) { _logCountGetter = typeof fn === 'function' ? fn : () => null; }
+  const _logCell = (fn, p) => { const v = fn(p); return v == null ? '-' : String(v); };
   function toCSV(rows, headers) {
     const q = tkCsvCell;   // 共用 toolkit-common.js（RV21）
     return [headers, ...rows].map(row => row.map(q).join(',')).join('\r\n');
@@ -27,6 +31,7 @@ const Reporter = (() => {
       case 'policies':
         headers = ['ID',tr('col.name'),tr('col.src_intf'),tr('col.dst_intf'),tr('col.src_addr'),tr('col.dst_addr'),tr('col.service'),tr('col.schedule'),tr('col.action'),'NAT','IP Pool','Pool Name',tr('col.log'),'UTM-AV','UTM-Web','UTM-IPS','UTM-App',tr('col.status'),tr('col.users'),tr('col.groups'),tr('col.comments')];
         rows = data.map(r => [r.id,r.name,r.srcIntf,r.dstIntf,r.srcAddr,r.dstAddr,r.service,r.schedule,r.action,r.nat,r.ippool,r.poolname,r.logtraffic,r.utm.av,r.utm.webfilter,r.utm.ips,r.utm.appctrl,r.status,r.users,r.groups,r.comments]);
+        { const lc = _logCountGetter(); if (lc) { headers = headers.concat(tr('lh.col_count')); rows = rows.map((row, i) => row.concat(_logCell(lc, data[i]))); } }
         break;
       case 'routes':
         headers = [tr('col.type'),'ID',tr('col.dst'),tr('col.gateway'),tr('col.intf'),tr('col.distance'),tr('col.priority'),tr('col.status'),tr('col.blackhole'),'VRF',tr('col.comment'),tr('col.protocol_detail')];
@@ -486,6 +491,7 @@ b{font-weight:600}small{color:#64748b;font-size:11px}
     const urgentHtml = urgent.length ? `<div class="card urgent"><h2>${esc(tr('rpt.urgent_title'))}</h2><ol style="padding-left:20px">${urgent.map(i =>
       `<li style="margin:4px 0">${esc(i.label)}${i.parts ? '' : ` (${esc(String(i.count))})`}${i.cves && i.cves.length ? ` <span class="mono" style="color:#64748b">${i.cves.map(esc).join(', ')}</span>${typeof fwCveMore === 'function' ? fwCveMore(i) : ''}` : ''}${i.parts ? `<div style="font-size:12px;color:#64748b">${esc(i.parts.map(x => x.label).join(' ＋ '))}</div>` : ''}</li>`).join('')}</ol></div>` : '';
 
+    const _lc = _logCountGetter();   // XN264：有 log 資料時規則表多一欄 log 筆數
     const policyRows = parsed.policies.map(p =>
       `<tr>
         <td>${esc(p.id)}</td><td>${esc(p.name)}</td>
@@ -495,7 +501,7 @@ b{font-weight:600}small{color:#64748b;font-size:11px}
         <td><span class="badge ${p.action==='accept'?'badge-allow':'badge-deny'}">${esc(p.action.toUpperCase())}</span></td>
         <td>${esc(p.nat)}</td>
         <td><span class="badge ${p.status==='enable'||p.status==='Enable'?'badge-on':'badge-off'}">${esc(p.status)}</span></td>
-        <td>${esc(p.comments)}</td>
+        <td>${esc(p.comments)}</td>${_lc ? `<td>${esc(_logCell(_lc, p))}</td>` : ''}
       </tr>`).join('');
     await ms(0);
 
@@ -894,8 +900,8 @@ ${co ? '' : `<div class="section" id="sec-audit">
 <div class="section" id="sec-policies">
   <div class="section-title">📋 ${tr('rpt.sec_policies')} (${parsed.policies.length})</div>
   <div class="overflow"><table>
-    <thead><tr><th>ID</th><th>${tr('col.name')}</th><th>${tr('col.src_intf')}</th><th>${tr('col.dst_intf')}</th><th>${tr('col.src_addr')}</th><th>${tr('col.dst_addr')}</th><th>${tr('col.service')}</th><th>${tr('col.action')}</th><th>NAT</th><th>${tr('col.status')}</th><th>${tr('col.comment')}</th></tr></thead>
-    <tbody>${policyRows || '<tr><td colspan="11" style="text-align:center;color:#64748b">'+tr('rpt.no_data')+'</td></tr>'}</tbody>
+    <thead><tr><th>ID</th><th>${tr('col.name')}</th><th>${tr('col.src_intf')}</th><th>${tr('col.dst_intf')}</th><th>${tr('col.src_addr')}</th><th>${tr('col.dst_addr')}</th><th>${tr('col.service')}</th><th>${tr('col.action')}</th><th>NAT</th><th>${tr('col.status')}</th><th>${tr('col.comment')}</th>${_lc ? `<th>${tr('lh.col_count')}</th>` : ''}</tr></thead>
+    <tbody>${policyRows || '<tr><td colspan="'+(_lc?12:11)+'" style="text-align:center;color:#64748b">'+tr('rpt.no_data')+'</td></tr>'}</tbody>
   </table></div>
 </div>
 
@@ -1100,7 +1106,7 @@ ${(parsed.schedules&&parsed.schedules.length)?`<div class="section" id="sec-sche
     setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 500);
   }
 
-  return { toCSV, exportCSV, exportZoneMatrixCSV, exportQueryTraceCSV, exportBatchQueryCSV, exportTightenCSV, exportBatchDiffCSV, exportDiffCSV, exportComplianceDiffCSV, exportJSON, exportHTML, download };
+  return { toCSV, setLogCount, exportCSV, exportZoneMatrixCSV, exportQueryTraceCSV, exportBatchQueryCSV, exportTightenCSV, exportBatchDiffCSV, exportDiffCSV, exportComplianceDiffCSV, exportJSON, exportHTML, download };
 })();
 
 

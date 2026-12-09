@@ -1009,7 +1009,7 @@ function buildObservedTrafficHtml(items, isFortiGate){
 window.buildObservedTrafficHtml=buildObservedTrafficHtml;
 
 // log 流量標到規則（XN257）：h 為 fwPolicyLogHits() 結果；命中最多的前 20 條與這批 log 沒有流量的放行規則
-function buildLogHitsHtml(h){
+function buildLogHitsHtml(h, parsed){
   if(!h||!h.rows) return '';
   const MAX=20;
   const idCell=p=>`<span class="clickable-cell mono" data-jump-policy="${esc(String(p.id))}">${esc(String(p.id))}</span>${p.name?' '+esc(p.name):''}${p._vdom?` <span style="color:var(--text-dim)">[${esc(p._vdom)}]</span>`:''}`;
@@ -1025,6 +1025,12 @@ function buildLogHitsHtml(h){
   if(h.unassigned) x+=`<div style="font-size:11px;color:var(--text-dim);margin-top:6px">${esc(tr('lh.unassigned').replace('{n}',h.unassigned))}</div>`;
   x+=`<div data-lh-idle="${h.idle.length}" style="font-size:13px;font-weight:600;margin-top:10px">${esc(tr('lh.idle').replace('{n}',h.idle.length))}</div>`;
   if(h.idle.length) x+=`<div style="font-size:12px;line-height:1.9">${h.idle.slice(0,50).map(idCell).join('<span style="color:var(--text-dim)"> · </span>')}${h.idle.length>50?` <span style="color:var(--text-dim)">${esc(tr('tighten.more').replace('{n}',h.idle.length-50))}</span>`:''}</div>`;
+  // 停用指令草稿（XN261）：只停用不刪除，沿用 XN242 的 data-wwan-copy 複製
+  if(h.idle.length&&parsed&&typeof fwDisableDraft==='function'){
+    const d=fwDisableDraft(parsed,h.idle);
+    x+=d?`<details class="wwan-fix" id="lh-draft"><summary>${esc(tr('lh.draft_title').replace('{n}',h.idle.length))}</summary><pre>${esc('# '+tr('lh.draft_note')+'\n'+d)}</pre><button type="button" class="btn btn-ghost btn-sm" data-wwan-copy>${esc(tr('wwan.fix_copy'))}</button></details>`
+      :`<div id="lh-draft-none" style="font-size:11px;color:var(--text-dim);margin-top:6px">${esc(tr('lh.draft_none'))}</div>`;
+  }
   return x+'</div>';
 }
 window.buildLogHitsHtml=buildLogHitsHtml;

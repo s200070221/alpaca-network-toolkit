@@ -825,6 +825,8 @@ const App = (() => {
       // 行動網路診斷（XN244）：只存高／中／低數量，不存名稱與設定內容
       if(p&&p.wwan&&typeof wwanDiagnose==='function'){const dx=wwanDiagnose(p.wwan);
         if(dx.length)entry.wwan={high:dx.filter(x=>x.sev==='high').length,medium:dx.filter(x=>x.sev==='medium').length,low:dx.filter(x=>x.sev==='low').length};}
+      // 情資命中（XN263）：有情資清單時只存放行情資位址的規則數與清單筆數
+      if(_fwIntel&&typeof analyzeIntelExposure==='function'){const ie=analyzeIntelExposure(p,_fwIntel);entry.intel={rules:new Set(ie.hits.map(x=>x.policy)).size,n:_fwIntel.n};}
       // 支援期限（XN188）：依使用者自備清單 fw_eol_list，只存已終止／即將終止的狀態與日期
       if(typeof invEolSummary==='function'){let t='';try{t=localStorage.getItem('fw_eol_list')||'';}catch(e){}
         const eol=invEolSummary(fwEolRow(p),t,new Date());if(eol)entry.eol=eol;}
@@ -1651,7 +1653,7 @@ function onParsed(){
         const _blocks = [
           [buildShadowHtml(_sh), _sh.length], [buildDenyBlockHtml(_db), _db.length], [buildMergeHtml(_mg), _mg.length],
           // 情資位址比對（XN256）：收到情資整理頁的清單才有這一塊，放在最前面
-          ...(_fwIntel ? (() => { const _ie = analyzeIntelExposure(PARSED, _fwIntel); return [[buildIntelExposureHtml(_ie, _fwIntel), _ie.hits.length]]; })() : []),
+          ...(_fwIntel ? (() => { const _ie = analyzeIntelExposure(PARSED, _fwIntel); return [[buildIntelExposureHtml(_ie, _fwIntel, PARSED), _ie.hits.length]]; })() : []),
           [buildDuplicateHtml(_dup), _dup.length], [buildUnusedHtml(_un), _un.unusedAddrs.length + _un.unusedSvcs.length], [buildDuplicateObjectsHtml(_do), _do.length],
           [buildComplianceHtml(_co, buildFirewallAuditEvidence(_fwEvidenceSources(), _co), PARSED.vendor, _fwAuditMarks(), _fwAuditReviewer()), 1],
           [buildExposedServicesHtml(_exp), (_exp.items || []).length],
@@ -1926,6 +1928,14 @@ function onParsed(){
   }
   window._jumpToPolicy = _jumpToPolicy;
   // 規則表名稱格的 log 小標（XN257）：批次查詢帶 log 筆數時，命中的規則標「log ×N」、沒有流量的放行規則標灰色「log 0」
+  // 規則的 log 筆數（XN264）：命中的規則回數字、沒有流量的放行規則回 0、其他回 null；匯出時由 Reporter 呼叫
+  function _fwLogCount(p) {
+    const h = LAST_LOG_HITS;
+    if (!h || !h.rows) return null;
+    if (!h._map) { h._map = new Map(h.hits.map(e => [e.policy, e.total])); h._idle = new Set(h.idle); }
+    return h._map.has(p) ? h._map.get(p) : h._idle.has(p) ? 0 : null;
+  }
+  Reporter.setLogCount(() => LAST_LOG_HITS && LAST_LOG_HITS.rows ? _fwLogCount : null);
   function _fwLogBadge(p) {
     const h = LAST_LOG_HITS;
     if (!h || !h.rows) return '';
@@ -3241,7 +3251,7 @@ function onParsed(){
     el.innerHTML = buildBatchQueryResultHtml(LAST_BATCH_RESULTS, errors, { parsed: PARSED, vdom });
     const tg = $('tighten-result'); if (tg) tg.innerHTML = buildObservedTrafficHtml(LAST_TIGHTEN, PARSED.vendor === 'FortiGate');
     LAST_LOG_HITS = LAST_BATCH_RESULTS.some(r => r.count != null) ? fwPolicyLogHits(LAST_BATCH_RESULTS, PARSED.policies) : null;
-    const lh = $('loghits-result'); if (lh) lh.innerHTML = buildLogHitsHtml(LAST_LOG_HITS);
+    const lh = $('loghits-result'); if (lh) lh.innerHTML = buildLogHitsHtml(LAST_LOG_HITS, PARSED);
     _fwReplyBatchToLog(el);
   };
   // 把批次查詢的判斷結果回傳給開啟本頁的 log 分析（XN131）：只送連線與 accept／deny／mixed／unknown，
@@ -4088,7 +4098,7 @@ function onParsed(){
     const v = fwIntelSanitize(obj); if (!v) return;
     _fwIntel = v;
     renderFwIntelBar();
-    if (PARSED) showSection('audit');
+    if (PARSED) { recordFirewallSummary(PARSED); showSection('audit'); }   // XN263：設定先載入時補寫健檢摘要
   };
   function renderFwIntelBar() {
     const b = $('fwintel-bar'); if (!b) return;

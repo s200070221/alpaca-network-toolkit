@@ -15,6 +15,8 @@ function _readToolSummaries() {
       eol: _hsEolOf(x.eol),
       // 行動網路（XN244）：防火牆的診斷數量只接受非負整數；log 的設備名稱只接受主機名稱字元、最多 5 個
       wwan: _hsWwanOf(x.wwan),
+      // 情資命中（XN263）：放行情資位址的規則數，只接受正整數
+      intel: x.intel && Number.isInteger(x.intel.rules) && x.intel.rules > 0 ? { rules: x.intel.rules } : null,
       wwanHosts: Array.isArray(x.wwanHosts) ? x.wwanHosts.filter(h => typeof h === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(h)).slice(0, 5) : [] }));
 }
 function _hsWwanOf(w) {
@@ -23,6 +25,7 @@ function _hsWwanOf(w) {
   for (const k of ['high', 'medium', 'low']) { if (!Number.isInteger(w[k]) || w[k] < 0) return null; o[k] = w[k]; }
   return o.high + o.medium + o.low ? o : null;
 }
+const _hsIntelHitText = x => (x && x.intel ? tr('hs.intel_hits_row').replace('{n}', x.intel.rules) : '');
 const _hsWwanText = w => (w ? tr('hs.wwan_row').replace('{h}', w.high).replace('{m}', w.medium).replace('{l}', w.low) : '');
 // 防火牆設定有 WWAN 診斷、且同名設備在 log 有頻繁換 SIM（名稱不分大小寫）
 function _hsWwanCorr(list) {
@@ -170,6 +173,8 @@ function buildHubHealthReport(list, now, unstable, design, intel) {
     if (eolDevs.length) L.push('- ' + tr('hs.eol').replace('{list}', eolDevs.map(x => `${_hsName(x)} — ${_hsEolText(x.eol)}`).join(tr('hs.sep'))));
     const wwDevs = devs.filter(x => x.wwan);
     if (wwDevs.length) L.push('- ' + tr('hs.wwan').replace('{list}', wwDevs.map(x => `${_hsName(x)} (${_hsWwanText(x.wwan)})`).join(tr('hs.sep'))));
+    const intelDevs = devs.filter(x => x.intel);
+    if (intelDevs.length) L.push('- ' + tr('hs.intel_hits').replace('{list}', intelDevs.map(x => `${_hsName(x)} (${_hsIntelHitText(x)})`).join(tr('hs.sep'))));
     const corr = _hsWwanCorr(list);
     if (corr.length) L.push('- ' + tr('hs.wwan_corr').replace('{list}', corr.map(_hsName).join(tr('hs.sep'))));
   }
@@ -194,7 +199,7 @@ function buildHubHealthReport(list, now, unstable, design, intel) {
     const note = isLog ? tr('hs.note_log').replace('{events}', x.events || 0).replace('{n}', x.n || 0).replace('{open}', x.open || 0)
         + ((x.wwanHosts || []).length ? tr('hs.sep') + tr('hs.wwan_hosts_row').replace('{list}', x.wwanHosts.join(', ')) : '')
       : [x.kev ? tr('hs.kev_row').replace('{n}', x.kev) + (x.cves.length ? ' ' + x.cves.join(', ') : '') : '',
-         _hsEolText(x.eol), _hsWwanText(x.wwan), x.accepted ? tr('hs.note_accepted').replace('{n}', x.accepted) : ''].filter(Boolean).join(tr('hs.sep'));
+         _hsEolText(x.eol), _hsWwanText(x.wwan), _hsIntelHitText(x), x.accepted ? tr('hs.note_accepted').replace('{n}', x.accepted) : ''].filter(Boolean).join(tr('hs.sep'));
     L.push(`| ${_hsCell(tr('activity.tool_' + x.tool))} | ${_hsCell(_hsName(x) + (x.vendor ? ' (' + x.vendor + ')' : ''))} | ${_hsCell(x.ts ? new Date(x.ts).toLocaleString(tkLocale()) : '')} | ${grade} | ${_hsCell(_hsTrend(x) || '—')} | ${_hsCell(_hsSeries(x).length > 1 ? _hsSeries(x).join(' → ') : '—')} | ${x.crit || 0} / ${x.warn || 0} | ${_hsCell(top)} | ${_hsCell(note)} |`);
   });
   L.push(..._hsUnstableLines(unstable));
@@ -256,7 +261,7 @@ function renderHealthSummary() {
       : tr('hs.row_dev').replace('{grade}', x.grade).replace('{score}', x.score).replace('{crit}', x.crit || 0);
     const trend = _hsTrend(x), spark = _hsSpark(x);
     const kev = x.kev ? ' | ⚠ ' + tr('hs.kev_row').replace('{n}', x.kev) : '';
-    const eol = (x.eol ? ' | 📅 ' + _hsEolText(x.eol) : '') + (x.wwan ? ' | 📶 ' + _hsWwanText(x.wwan) : '');
+    const eol = (x.eol ? ' | 📅 ' + _hsEolText(x.eol) : '') + (x.wwan ? ' | 📶 ' + _hsWwanText(x.wwan) : '') + (x.intel ? ' | 🛰 ' + _hsIntelHitText(x) : '');
     row.textContent = `${meta.icon} ${_hsName(x)} — ${head}${kev}${eol}${trend ? ' | ' + tr('hs.trend_label') + ' ' + trend + (spark ? ' ' + spark : '') : ''}${x.top && x.top.length ? ' | ' + x.top.map(t => t.label).join(tr('hs.sep')) : ''}`;
     box.appendChild(row);
   });

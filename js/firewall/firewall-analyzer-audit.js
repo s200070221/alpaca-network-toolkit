@@ -3594,7 +3594,8 @@ function fwIntelSanitize(obj) {
 // 啟用的放行規則：來源或目的展開後與情資範圍重疊者列出；欄位為 any 的規則只計數（anyRules），
 // FQDN 等無法展開的欄位計入 unresolved。情資範圍已排序且不重疊，以二分搜尋找第一段 hi ≥ 查詢 lo
 function analyzeIntelExposure(parsed, intel) {
-  const out = { hits: [], anyRules: 0, unresolved: 0, total: 0 };
+  const out = { hits: [], anyRules: 0, unresolved: 0, total: 0, matched: [] };
+  const mset = new Set();   // XN262：和規則重疊的情資範圍（合併後的 {f,lo,hi}，封鎖草稿轉成 CIDR）
   if (!parsed || !intel || !intel.ranges || !intel.ranges.length) return out;
   const R = intel.ranges;
   const find = q => {
@@ -3617,13 +3618,15 @@ function analyzeIntelExposure(parsed, intel) {
       rs.forEach(q => find(q).forEach(x => m.add(x)));
       if (!m.size) return;
       const seg = [...m];
+      seg.forEach(x => mset.add(x));
       out.hits.push({ policy: p, side, addr: String(str), sample: [...new Set(seg.flatMap(x => x.labels))].slice(0, 5), n: seg.reduce((s, x) => s + x.n, 0) });
     });
     if (any) out.anyRules++;
   });
+  out.matched = [...mset];
   return out;
 }
-function buildIntelExposureHtml(r, intel) {
+function buildIntelExposureHtml(r, intel, parsed) {
   let h = '<div id="intel-exposure-card" style="margin-bottom:24px"><div style="font-size:13px;font-weight:600;color:var(--red);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)">🛰 ' + esc(tr('fwi.title').replace('{n}', intel ? intel.n : 0)) + '</div>';
   h += '<div style="font-size:11px;color:var(--text-dim);margin-bottom:10px;padding:6px 10px;background:var(--bg2);border-radius:4px;border-left:3px solid var(--red)">' + esc(tr('fwi.hint')) + '</div>';
   if (!r.hits.length) h += '<div class="nodata" style="padding:14px 0;color:var(--green)">' + esc(tr('fwi.none').replace('{n}', r.total)) + '</div>';
@@ -3639,5 +3642,107 @@ function buildIntelExposureHtml(r, intel) {
   }
   const notes = [r.anyRules ? tr('fwi.any_note').replace('{n}', r.anyRules) : '', r.unresolved ? tr('fwi.unresolved').replace('{n}', r.unresolved) : '', intel && intel.dropped ? tr('fwi.dropped').replace('{n}', intel.dropped) : ''].filter(Boolean);
   if (notes.length) h += '<div style="font-size:11px;color:var(--text-dim);margin-top:8px">' + notes.map(esc).join('<br>') + '</div>';
+  // 封鎖指令草稿（XN262）：命中的情資範圍組成群組＋拒絕規則，沿用 XN242 的 data-wwan-copy 複製
+  if (r.hits.length && parsed) {
+    const d = fwIntelBlockDraft(parsed, r.matched);
+    if (d && d.count) {
+      const note = '# ' + tr('fwi.draft_note') + (d.skipped6 ? '\n# ' + tr('fwi.draft_v6').replace('{n}', d.skipped6) : '');
+      h += '<details class="wwan-fix" id="fwi-draft" style="margin-top:8px"><summary>' + esc(tr('fwi.draft_title').replace('{n}', d.count)) + '</summary><pre>' + esc(note + '\n' + d.text) + '</pre><button type="button" class="btn btn-ghost btn-sm" data-wwan-copy>' + esc(tr('wwan.fix_copy')) + '</button></details>';
+    } else if (!d) h += '<div id="fwi-draft-none" style="font-size:11px;color:var(--text-dim);margin-top:6px">' + esc(tr('fwi.draft_none')) + '</div>';
+  }
   return h + '</div>';
+}
+
+// ── 停用草稿（XN261）：log 批次查詢後「沒有流量的放行規則」產生只停用、不刪除的指令草稿 ──
+// 語法：FortiOS CLI（config firewall policy／set status disable，多 VDOM 外包 config vdom）、
+// PAN-OS set 指令（rulebase security rules … disabled yes，非 vsys1 加 vsys 前綴；Panorama 不產生）、
+// Junos（deactivate security policies from-zone … policy／global policy）。其他廠牌回 null
+function _fwCliName(s) { s = String(s == null ? '' : s); return /^[\w.\-\/:]+$/.test(s) ? s : '"' + s.replace(/["\\]/g, '\\$&') + '"'; }
+function fwDisableDraft(parsed, policies) {
+  const v = parsed && parsed.vendor, list = (policies || []).filter(Boolean);
+  if (!list.length) return null;
+  if (v === 'FortiGate') {
+    const multi = !!parsed._isMultiVdom, byV = new Map();
+    list.forEach(p => { const k = multi ? (p._vdom || 'root') : ''; if (!byV.has(k)) byV.set(k, []); byV.get(k).push(p); });
+    const L = [];
+    if (multi) L.push('config vdom');
+    byV.forEach((ps, vd) => {
+      if (multi) L.push('edit ' + _fwCliName(vd));
+      L.push('config firewall policy');
+      ps.forEach(p => { L.push('    edit ' + String(p.id)); L.push('        set status disable'); L.push('    next'); });
+      L.push('end');
+      if (multi) L.push('next');
+    });
+    if (multi) L.push('end');
+    return L.join('\n');
+  }
+  if (v === 'PaloAlto') {
+    if (parsed.deviceInfo && parsed.deviceInfo.model === 'Panorama') return null;
+    return list.map(p => (p._vdom && p._vdom !== 'vsys1' ? 'set vsys ' + _fwCliName(p._vdom) + ' ' : 'set ') + 'rulebase security rules ' + _fwCliName(p.name || p.id) + ' disabled yes').join('\n');
+  }
+  if (v === 'Juniper') {
+    return list.map(p => p._vdom === 'global' || !p.srcIntf || p.srcIntf === '-'
+      ? 'deactivate security policies global policy ' + _fwCliName(p.name || p.id)
+      : 'deactivate security policies from-zone ' + _fwCliName(p.srcIntf) + ' to-zone ' + _fwCliName(p.dstIntf) + ' policy ' + _fwCliName(p.name || p.id)).join('\n');
+  }
+  return null;
+}
+// ── 情資命中封鎖草稿（XN262）：命中的情資位址組成群組＋兩條拒絕規則（來源／目的）放最前面 ──
+// FortiGate：只取 IPv4（address＋addrgrp），IPv6 數量另回傳；Palo Alto：ip-netmask 兩種位址族都可
+// 物件與規則名稱避開設定裡已有的名稱（後面加 _2、_3…）。其他廠牌回 null
+const FW_INTEL_DRAFT_MAX = 1000;
+// 範圍 → 最少的 CIDR 清單（f：4／6，lo／hi 為 BigInt）
+function _fwRangeCidrs(f, lo, hi, cap) {
+  const W = f === 4 ? 32 : 128, out = [];
+  const fmt = (x, b) => {
+    if (f === 4) return [24n, 16n, 8n, 0n].map(k => String((x >> k) & 255n)).join('.') + (b === 32 ? '' : '/' + b);
+    const g = []; for (let k = 112n; k >= 0n; k -= 16n) g.push(((x >> k) & 0xFFFFn).toString(16));
+    return g.join(':').replace(/(^|:)0(:0)+(:|$)/, '::').replace(/:{3,}/, '::') + '/' + b;
+  };
+  while (lo <= hi && out.length < cap) {
+    let b = W;
+    while (b > 0) { const sz = 1n << BigInt(W - b + 1); if (lo % sz !== 0n || lo + sz - 1n > hi) break; b--; }
+    out.push(fmt(lo, b)); lo += 1n << BigInt(W - b);
+  }
+  return out;
+}
+function fwIntelBlockDraft(parsed, ranges) {
+  const labels = [];
+  for (const r of (ranges || [])) { if (labels.length >= FW_INTEL_DRAFT_MAX) break; labels.push(..._fwRangeCidrs(r.f, r.lo, r.hi, FW_INTEL_DRAFT_MAX - labels.length)); }
+  const v = parsed && parsed.vendor;
+  if (v !== 'FortiGate' && v !== 'PaloAlto') return null;
+  if (v === 'PaloAlto' && parsed.deviceInfo && parsed.deviceInfo.model === 'Panorama') return null;
+  const used = new Set();
+  (parsed.addresses || []).forEach(a => a && a.name && used.add(String(a.name).toLowerCase()));
+  (parsed.policies || []).forEach(p => p && p.name && used.add(String(p.name).toLowerCase()));
+  const uniq = base => { let n = base, i = 2; while (used.has(n.toLowerCase())) n = base + '_' + (i++); used.add(n.toLowerCase()); return n; };
+  const all = [...new Set((labels || []).map(String))].slice(0, FW_INTEL_DRAFT_MAX);
+  const v4 = all.filter(s => !s.includes(':')), v6 = all.filter(s => s.includes(':'));
+  const items = v === 'FortiGate' ? v4 : all;
+  if (!items.length) return { text: '', count: 0, skipped6: v6.length };
+  const grp = uniq('INTEL_BLOCK'), rIn = uniq('INTEL_BLOCK_SRC'), rOut = uniq('INTEL_BLOCK_DST');
+  const names = items.map((s, i) => uniq('INTEL_' + (i + 1)));
+  const L = [];
+  if (v === 'FortiGate') {
+    const sub = s => { const [ip, b] = s.split('/'); const n = b == null ? 32 : Number(b); const m = n === 0 ? 0 : (0xFFFFFFFF << (32 - n)) >>> 0; return ip + ' ' + [24, 16, 8, 0].map(k => (m >>> k) & 255).join('.'); };
+    const first = (parsed.policies || []).find(p => p && !p.platformRule && !(parsed._isMultiVdom && p._vdom && p._vdom !== 'root'));
+    L.push('config firewall address');
+    items.forEach((s, i) => { L.push('    edit "' + names[i] + '"'); L.push('        set subnet ' + sub(s)); L.push('    next'); });
+    L.push('end', 'config firewall addrgrp', '    edit "' + grp + '"', '        set member ' + names.map(n => '"' + n + '"').join(' '), '    next', 'end');
+    L.push('config firewall policy');
+    [[rIn, 'srcaddr', 'dstaddr'], [rOut, 'dstaddr', 'srcaddr']].forEach(([n, a, b]) => {
+      L.push('    edit 0', '        set name "' + n + '"', '        set srcintf "any"', '        set dstintf "any"',
+        '        set ' + a + ' "' + grp + '"', '        set ' + b + ' "all"', '        set action deny', '        set schedule "always"', '        set service "ALL"', '        set logtraffic all', '    next');
+    });
+    L.push('end');
+    L.push('# ' + (first ? 'move <new-id> before ' + String(first.id) : 'move <new-id> before <first-id>'));
+  } else {
+    items.forEach((s, i) => L.push('set address ' + names[i] + ' ip-netmask ' + s));
+    L.push('set address-group ' + grp + ' static [ ' + names.join(' ') + ' ]');
+    [[rIn, 'source', 'destination'], [rOut, 'destination', 'source']].forEach(([n, a, b]) => {
+      L.push('set rulebase security rules ' + n + ' from any to any ' + a + ' ' + grp + ' ' + b + ' any application any service any action deny log-end yes');
+    });
+    L.push('move rulebase security rules ' + rOut + ' top', 'move rulebase security rules ' + rIn + ' top');
+  }
+  return { text: L.join('\n'), count: items.length, skipped6: v === 'FortiGate' ? v6.length : 0 };
 }
