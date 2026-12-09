@@ -1,7 +1,7 @@
 // 防火牆設定產生器（XN260）介面文字：zhTW／en／ja 為功能文字，彩蛋語言在 firewall-generator-i18n-eggs.js（延後載入）
 // check_i18n／add_i18n 的 fwgen 目標，錨點 const LANG_FG = {
 const LANG_FG = {
-  zhTW: {'fg.stale':"表單在產生後有修改，下方輸出仍是修改前的內容。請重新產生後再複製、下載或送出。",'fg.renamed':"已把 {n} 處參照從「{old}」改成「{new}」。",
+  zhTW: {'fg.btn_pack':"下載匯入順序包（zip）",'fg.pack_fail':"這個廠牌無法產生匯入順序包。",'fg.ports_bad':"有 {n} 個埠不在 {model} 的埠清單：{list}。",'fg.remap':"依順序對應到 {model} 的埠",'fg.remapped':"已改了 {n} 個埠，規則、路由與埠轉發的介面參照一併更新。",'fg.remapped_left':"已改了 {n} 個埠；{left} 個埠因型號沒有空埠而保留原名，請手動調整。",'gl.vlan':"虛擬區域網路：把一台交換器切成多個互相隔離的廣播網域。",'gl.nat':"位址轉換：把內部位址轉成對外位址（或反過來）。",'fg.stale':"表單在產生後有修改，下方輸出仍是修改前的內容。請重新產生後再複製、下載或送出。",'fg.renamed':"已把 {n} 處參照從「{old}」改成「{new}」。",
     'fg.title': "防火牆設定產生器",
     'fg.intro': "依表單產生各廠牌防火牆設定：先選廠牌與型號，再填介面、物件、規則、路由、埠轉發與管理者帳號。產生後會用防火牆分析讀回比對。全程在瀏覽器執行，資料只存在這個分頁。",
     'fg.sec_base': "基本資訊",
@@ -113,7 +113,7 @@ const LANG_FG = {
     'nav.tool_log': "日誌分析",
     'nav.glossary': "📖 術語小辭典",
   },
-  en: {'fg.stale':"The form changed after generating, so the output below is out of date. Generate again before copying, downloading or sending it.",'fg.renamed':"Updated {n} reference(s) from \"{old}\" to \"{new}\".",
+  en: {'fg.btn_pack':"Download import-order pack (zip)",'fg.pack_fail':"No import-order pack is available for this vendor.",'fg.ports_bad':"{n} port(s) are not on the {model} port list: {list}.",'fg.remap':"Map to {model} ports in order",'fg.remapped':"Changed {n} port(s); interface references in rules, routes and port forwarding were updated too.",'fg.remapped_left':"Changed {n} port(s); {left} port(s) kept their old names because the model has no free ports. Adjust them manually.",'gl.vlan':"Virtual LAN: splits a switch into several isolated broadcast domains.",'gl.nat':"Network address translation: maps internal addresses to external ones (or the reverse).",'fg.stale':"The form changed after generating, so the output below is out of date. Generate again before copying, downloading or sending it.",'fg.renamed':"Updated {n} reference(s) from \"{old}\" to \"{new}\".",
     'fg.title': "Firewall Config Generator",
     'fg.intro': "Build a firewall configuration from a form: pick the vendor and model, then fill in interfaces, objects, rules, routes, port forwarding and admin accounts. The result is read back with the Firewall Analyzer. Everything runs in your browser and stays in this tab.",
     'fg.sec_base': "Basics",
@@ -225,7 +225,7 @@ const LANG_FG = {
     'nav.tool_log': "Log Analyzer",
     'nav.glossary': "📖 Glossary",
   },
-  ja: {'fg.stale':"生成後にフォームが変更されたため、下の出力は変更前の内容です。コピー・ダウンロード・送信の前に再度生成してください。",'fg.renamed':"{n} 件の参照を「{old}」から「{new}」に変更しました。",
+  ja: {'fg.btn_pack':"インポート順序パックをダウンロード（zip）",'fg.pack_fail':"このベンダーではインポート順序パックを作成できません。",'fg.ports_bad':"{n} 個のポートが {model} のポート一覧にありません：{list}。",'fg.remap':"{model} のポートに順番に割り当て",'fg.remapped':"{n} 個のポートを変更し、ルール・ルート・ポート転送のインターフェース参照も更新しました。",'fg.remapped_left':"{n} 個のポートを変更しました。空きポートがないため {left} 個は元の名前のままです。手動で調整してください。",'gl.vlan':"仮想 LAN：1 台のスイッチを互いに分離された複数のブロードキャストドメインに分けます。",'gl.nat':"アドレス変換：内部アドレスを外部アドレスに（またはその逆に）変換します。",'fg.stale':"生成後にフォームが変更されたため、下の出力は変更前の内容です。コピー・ダウンロード・送信の前に再度生成してください。",'fg.renamed':"{n} 件の参照を「{old}」から「{new}」に変更しました。",
     'fg.title': "ファイアウォール設定生成",
     'fg.intro': "フォームから各ベンダーのファイアウォール設定を生成します。ベンダーと機種を選び、インターフェース、オブジェクト、ルール、ルート、ポート転送、管理者アカウントを入力してください。生成後はファイアウォール解析で読み戻して照合します。処理はすべてブラウザー内で行い、データはこのタブにのみ保持されます。",
     'fg.sec_base': "基本情報",

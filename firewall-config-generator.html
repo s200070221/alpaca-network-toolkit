@@ -61,7 +61,16 @@ pre#fg-out{background:var(--bg);border:1px solid var(--border);border-radius:6px
 footer{color:var(--dim);font-size:12px;text-align:center;padding:16px}
 a{color:var(--accent)}
 @media (min-width:1100px){.fg-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.fg-grid .wide{grid-column:1/-1}}
-@media (max-width:600px){main{padding:12px 16px}.card{padding:12px}}
+td .txt[list]{min-width:150px}
+select.bad-port{border-color:var(--red);color:var(--red)}
+#fg-ports .notice{margin-top:6px}
+/* 手機寬度（UX77）：每列一張小卡片，欄名放在欄位前（td 的 data-label） */
+@media (max-width:600px){main{padding:12px 16px}.card{padding:12px}
+  .tbl-wrap{overflow:visible}.tbl-wrap table,.tbl-wrap tbody,.tbl-wrap td{display:block;width:100%}.tbl-wrap thead{display:none}
+  .tbl-wrap tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;border:1px solid var(--border);border-radius:6px;padding:8px;margin-bottom:8px}
+  .tbl-wrap td{border:0;padding:0;min-width:0}.tbl-wrap td::before{content:attr(data-label);display:block;font-size:11px;color:var(--dim)}
+  .tbl-wrap td .txt,.tbl-wrap td .w-s,.tbl-wrap td .w-l,.tbl-wrap td .txt[list],td select[data-k=kind]{min-width:0;width:100%}
+  .tbl-wrap td.fg-del{grid-column:1/-1;text-align:right}}
 </style>
 <link rel="stylesheet" href="css/toolkit-common.css">
 <script src="js/shared/toolkit-version.js"></script>
@@ -73,6 +82,7 @@ a{color:var(--accent)}
   <div class="fg-hdr">
     <span id="fg-lang-btns"></span>
     <select id="fg-lang-sel" aria-label="Language"></select>
+    <button class="btn btn-sm" id="theme-btn" type="button">🌙</button>
     <button class="btn btn-sm" id="tools-nav-btn" type="button">🧭</button>
   </div>
   <div id="tools-nav-panel" style="display:none"></div>
@@ -111,6 +121,7 @@ a{color:var(--accent)}
     <div class="row">
       <button type="button" class="btn btn-sm" id="fg-copy" data-fg-i18n="fg.btn_copy" disabled></button>
       <button type="button" class="btn btn-sm" id="fg-dl" data-fg-i18n="fg.btn_dl" disabled></button>
+      <button type="button" class="btn btn-sm" id="fg-pack" data-fg-i18n="fg.btn_pack" hidden></button>
       <button type="button" class="btn btn-sm" id="fg-send" data-fg-i18n="fg.btn_send" disabled></button>
     </div>
     <div class="notice" id="fg-rb" hidden></div>

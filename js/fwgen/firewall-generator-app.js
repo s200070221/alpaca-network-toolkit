@@ -34,7 +34,7 @@
       cols: [['name', 'fg.c_name', 'text'], ['level', 'fg.c_level', 'sel', () => [['super', tr('fg.l_super')], ['read-only', tr('fg.l_ro')]]]] },
   };
   const SEC_ORDER = ['interfaces', 'addresses', 'services', 'policies', 'routes', 'vips', 'admins'];
-  const rowIfName = r => String(r.name || '').trim() || (r.vlan ? `${r.port}.${r.vlan}` : r.port) || '';
+  const rowIfName = G.rowIfName;
   const ifNames = () => F.interfaces.map(rowIfName).filter(Boolean);
 
   function opts(list, cur, withAny) {
@@ -49,7 +49,8 @@
     if (type === 'intf') return `<select class="txt" ${a}>${opts(ifNames().map(n => [n, n]), v, true)}</select>`;
     if (type === 'port') {
       const ps = G.portChoices(F.target, F.model);
-      return ps.length ? `<select class="txt" ${a}><option value="">${esc(tr('fg.pick'))}</option>${opts(ps.map(p => [p, p]), v)}</select>` : `<input class="txt w-m" ${a} value="${esc(v)}">`;
+      const off = ps.length && v && !ps.includes(v);   // 不在所選型號的埠（換廠牌／型號後）標紅
+      return ps.length ? `<select class="txt${off ? ' bad-port' : ''}" ${a}><option value="">${esc(tr('fg.pick'))}</option>${opts(ps.map(p => [p, p]), v)}</select>` : `<input class="txt w-m" ${a} value="${esc(v)}">`;
     }
     if (type === 'list') return `<input class="txt" list="fg-dl-${extra}" ${a} value="${esc(v)}" placeholder="${esc(tr('fg.ph_list'))}">`;
     if (type === 'value') {
@@ -61,7 +62,7 @@
   function renderSec(sec) {
     const S = SECS[sec], rows = F[sec], bad = new Set(ERRS.filter(e => e.sec === sec).map(e => e.row));
     const head = S.cols.map(c => `<th>${esc(tr(c[1]))}</th>`).join('') + '<th></th>';
-    const body = rows.map((r, i) => `<tr data-r="${i}"${bad.has(i) ? ' class="bad"' : ''}>${S.cols.map(c => `<td>${cell(sec, i, c, r)}</td>`).join('')}<td><button type="button" class="btn btn-sm" data-del="${sec}" data-row="${i}" title="${esc(tr('fg.del'))}" aria-label="${esc(tr('fg.del'))}">✕</button></td></tr>`).join('');
+    const body = rows.map((r, i) => `<tr data-r="${i}"${bad.has(i) ? ' class="bad"' : ''}>${S.cols.map(c => `<td data-label="${esc(tr(c[1]))}">${cell(sec, i, c, r)}</td>`).join('')}<td class="fg-del"><button type="button" class="btn btn-sm" data-del="${sec}" data-row="${i}" title="${esc(tr('fg.del'))}" aria-label="${esc(tr('fg.del'))}">✕</button></td></tr>`).join('');
     $('fg-' + sec).innerHTML = `<h2>${esc(tr(S.title))} <span class="hint">(${rows.length})</span></h2>` + (S.note ? `<p class="hint">${esc(tr(S.note))}</p>` : '')
       + (rows.length ? `<div class="tbl-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>` : '')
       + `<button type="button" class="btn btn-sm" data-add="${sec}">${esc(tr('fg.add'))}</button>`;
@@ -78,8 +79,10 @@
     $('fg-model').innerHTML = `<option value="">${esc(tr('fg.model_none'))}</option>` + ms.map(m => `<option value="${esc(m.id)}"${m.id === F.model ? ' selected' : ''}>${esc(tkModelLabel(m.label))}</option>`).join('');
     $('fg-model').disabled = !ms.length;
     const ps = G.portChoices(F.target, F.model), used = new Set(F.interfaces.map(r => r.port));
-    $('fg-ports').innerHTML = !ms.length ? esc(tr('fg.ports_none')) : ps.length
-      ? esc(T('fg.ports_title', { model: F.model })) + ' ' + ps.map(p => `<span class="chip${used.has(p) ? ' on' : ''}">${used.has(p) ? '✓ ' : ''}${esc(p)}</span>`).join(' ') : '';
+    const off = ps.length ? [...new Set(F.interfaces.map(r => r.port).filter(p => p && !ps.includes(p)))] : [];
+    $('fg-ports').innerHTML = (!ms.length ? esc(tr('fg.ports_none')) : ps.length
+      ? esc(T('fg.ports_title', { model: F.model })) + ' ' + ps.map(p => `<span class="chip${used.has(p) ? ' on' : ''}">${used.has(p) ? '✓ ' : ''}${esc(p)}</span>`).join(' ') : '')
+      + (off.length ? `<div class="notice bad">${esc(T('fg.ports_bad', { n: off.length, list: off.join(', '), model: F.model }))} <button type="button" class="btn btn-sm" data-remap="1">${esc(T('fg.remap', { model: F.model }))}</button></div>` : '');
   }
   function renderErrs() {
     const box = $('fg-errs');
@@ -108,7 +111,8 @@
   function renderOut() {
     const has = !!OUT;
     $('fg-out').textContent = has ? OUT : tr('fg.out_empty');
-    ['fg-copy', 'fg-dl', 'fg-send'].forEach(id => { $(id).disabled = !has || STALE; });
+    ['fg-copy', 'fg-dl', 'fg-send', 'fg-pack'].forEach(id => { $(id).disabled = !has || STALE; });
+    $('fg-pack').hidden = !has || typeof Converter === 'undefined' || !Converter.importPackKind(OUT_TARGET);
     renderMsg();
     const rv = has ? (OUT.match(/UNRESOLVED|REVIEW/g) || []).length : 0;
     $('fg-review').hidden = !rv; $('fg-review').textContent = rv ? T('fg.review', { n: rv }) : '';
@@ -130,11 +134,25 @@
       + (lim.length ? esc(T('fg.rb_limited', { list: L(lim) })) + '<br>' : '')
       + (diff.length ? esc(T('fg.rb_diff', { list: diff.map(k => catName(k) + ' (' + r.res[k].missing.join(', ') + ')').join('; ') })) : '');
   }
-  async function caveatTr() {
-    if (lang === 'zhTW' || TK_LANG_FALLBACK[lang] === 'zhTW' || lang === 'cat') return null;
+  // 防火牆分析的翻譯（轉換提醒 cvt.*、匯入順序包 imp.*）：只查 zhTW／en／ja，不經 tkTr（避免觸發該檔的彩蛋重繪）
+  const fwPick = () => lang === 'ja' ? 'ja' : (lang === 'zhTW' || lang === 'cat' || TK_LANG_FALLBACK[lang] === 'zhTW') ? 'zhTW' : 'en';
+  async function fwTr() {
     try { await tkLoadScript('js/firewall/firewall-analyzer-i18n.js'); } catch (e) { return null; }
     const L = window.LANG_FW || (typeof LANG_FW !== 'undefined' ? LANG_FW : null);
-    return L ? k => (L[lang === 'ja' ? 'ja' : 'en'] || {})[k] || null : null;
+    return L ? k => (L[fwPick()] || {})[k] || L.zhTW[k] || k : null;
+  }
+  async function caveatTr() { return fwPick() === 'zhTW' ? null : fwTr(); }
+  // 匯入順序包（UX77）：與防火牆分析「設定轉換」相同的 buildImportPack()＋createZip()
+  async function downloadPack() {
+    if (!OUT || STALE) return;
+    try { await tkLoadScript('js/shared/toolkit-data.js'); } catch (e) { MSG = { raw: String(e.message || e), bad: true }; renderMsg(); return; }
+    const t = await fwTr(), info = G.targetInfo(OUT_TARGET) || [];
+    const files = t && Converter.buildImportPack(OUT_TARGET, OUT, t, { source: tr('fg.title'), vendorName: info[1] || OUT_TARGET, parsed: LAST_P, convParsed: LAST_P });
+    if (!files || !files.length) { say('fg.pack_fail', null, true); return; }
+    const blob = new Blob([window.ToolkitData.createZip(files)], { type: 'application/zip' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = (F.hostname || 'firewall').replace(/[^\w.-]+/g, '_') + '_' + OUT_TARGET + '_import.zip';
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
   async function generate() {
     ERRS = G.validateForm(F);
@@ -255,9 +273,14 @@
       if (add) { const s = add.getAttribute('data-add'); F[s].push(SECS[s].row()); markDirty(); renderAll(); const rows = document.querySelectorAll(`#fg-${s} tr[data-r]`); const last = rows[rows.length - 1]; if (last) { const f = last.querySelector('input,select'); if (f) f.focus(); } }
       else if (del) { F[del.getAttribute('data-del')].splice(+del.getAttribute('data-row'), 1); ERRS = []; markDirty(); renderAll(); }
       else if (go) { e.preventDefault(); goto(go.getAttribute('data-goto'), +go.getAttribute('data-row')); }
+      else if (e.target.closest('[data-remap]')) {
+        const r = G.remapPorts(F, G.portChoices(F.target, F.model), G.dataPorts(F.target, F.model));
+        F = r.form; ERRS = []; markDirty(); renderAll(); say(r.left ? 'fg.remapped_left' : 'fg.remapped', { n: r.moved, left: r.left });
+      }
     });
     $('fg-host').addEventListener('input', e => { F.hostname = e.target.value; markDirty(); });
-    $('fg-target').addEventListener('change', e => { F.target = e.target.value; F.model = ''; markDirty(); renderAll(); });
+    // 換廠牌時自動選第一個型號，不在新型號的埠標紅並提供「依順序對應」
+    $('fg-target').addEventListener('change', e => { F.target = e.target.value; F.model = (G.modelsFor(F.target)[0] || {}).id || ''; markDirty(); renderAll(); });
     $('fg-model').addEventListener('change', e => { F.model = e.target.value; markDirty(); renderAll(); });
     $('fg-gen').addEventListener('click', generate);
     $('fg-demo').addEventListener('click', () => loadForm(G.demoForm()));
@@ -267,6 +290,16 @@
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(OUT).then(done, done); else done();
     });
     $('fg-dl').addEventListener('click', download);
+    $('fg-pack').addEventListener('click', downloadPack);
+    // 深淺主題（UX77）：與其他工具共用 cw_theme；沒設定時跟著系統
+    const applyTheme = t => { if (t) document.documentElement.setAttribute('data-theme', t); const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; $('theme-btn').textContent = dark ? '☀️' : '🌙'; };
+    let th = null; try { th = localStorage.getItem('cw_theme'); } catch (e) {}
+    applyTheme(th === 'light' || th === 'dark' ? th : null);
+    $('theme-btn').addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), next = cur === 'dark' ? 'light' : 'dark';
+      applyTheme(next); try { localStorage.setItem('cw_theme', next); } catch (e) {}
+    });
+    if (typeof tkGlossary === 'function') tkGlossary();
     $('fg-send').addEventListener('click', sendToAnalyzer);
     $('fg-lang-btns').addEventListener('click', e => { const b = e.target.closest('[data-fg-lang]'); if (b) setLang(b.getAttribute('data-fg-lang')); });
     $('fg-lang-sel').addEventListener('change', e => { if (e.target.value) setLang(e.target.value); });

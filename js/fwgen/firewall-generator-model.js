@@ -20,6 +20,11 @@
     const m = modelsFor(target).find(x => x.id === modelId);
     return m ? m.ports.map(p => p.name) : [];
   }
+  // 可自動分配的資料埠：排除型號資料標 mgmt 的管理／HA 埠（使用者手動選仍可用）
+  function dataPorts(target, modelId) {
+    const m = modelsFor(target).find(x => x.id === modelId);
+    return m ? m.ports.filter(p => !p.mgmt).map(p => p.name) : [];
+  }
 
   const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_.\-\/:]{0,62}$/;
   const isIp = s => { const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(s || '').trim()); return !!m && m.slice(1).every(n => +n <= 255); };
@@ -227,7 +232,34 @@
     };
   }
 
-  const api = { TARGETS, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
+  // 換廠牌／型號後的埠重新對應（UX77）：不在新型號埠清單的實體埠，依出現順序改成新型號尚未使用的埠
+  // （usable：可分配的埠，預設＝ports；同一實體埠的 VLAN 子介面一起改）；介面名稱留空而由埠組成的，規則、路由、VIP 的參照同步改名。
+  // 回傳 { form（副本）, moved：改了幾個實體埠, left：沒有空埠可用而留著的數量 }
+  const rowIfName = r => String(r.name || '').trim() || (r.vlan ? `${r.port}.${r.vlan}` : r.port) || '';
+  function remapPorts(form, ports, usable) {
+    const f = JSON.parse(JSON.stringify(form)), ok = new Set(ports || []);
+    const free = (usable || ports || []).filter(p => !f.interfaces.some(r => r.port === p));
+    const pm = new Map();
+    let left = 0;
+    f.interfaces.forEach(r => {
+      if (!r.port || ok.has(r.port) || pm.has(r.port)) return;
+      if (free.length) pm.set(r.port, free.shift()); else { pm.set(r.port, null); left++; }
+    });
+    const nm = new Map();
+    f.interfaces.forEach(r => {
+      const to = pm.get(r.port);
+      if (!to) return;
+      const old = rowIfName(r); r.port = to; const neu = rowIfName(r);
+      if (old !== neu) nm.set(old, neu);
+    });
+    const fix = (o, k) => { if (nm.has(o[k])) o[k] = nm.get(o[k]); };
+    f.policies.forEach(x => { fix(x, 'src'); fix(x, 'dst'); });
+    f.routes.forEach(x => fix(x, 'device'));
+    f.vips.forEach(x => fix(x, 'extIntf'));
+    return { form: f, moved: [...pm.values()].filter(Boolean).length, left };
+  }
+
+  const api = { TARGETS, rowIfName, remapPorts, dataPorts, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
   if (typeof window !== 'undefined') window.FwGenModel = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
