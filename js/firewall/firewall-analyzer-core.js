@@ -917,7 +917,8 @@ function setLang(code) {
 // 頂端韌體版本與分析時間（UX44）：時間依介面語言格式化，切換語言時重繪；資料存在元素的 data-* 上
 function fwRenderTbMeta() {
   var m = document.getElementById('tb-meta');
-  if (m && m.dataset.ts) m.textContent = m.dataset.fw + ' · ' + new Date(+m.dataset.ts).toLocaleString(tkLocale(_lang));
+  // 韌體版本沒有（'-'）時只顯示分析時間（UX73）
+  if (m && m.dataset.ts) m.textContent = (m.dataset.fw && m.dataset.fw !== '-' ? m.dataset.fw + ' · ' : '') + new Date(+m.dataset.ts).toLocaleString(tkLocale(_lang));
 }
 function _onLangChange() {
   // 若有分析結果，重繪目前 section

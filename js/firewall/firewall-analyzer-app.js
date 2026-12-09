@@ -921,7 +921,10 @@ function onParsed(){
     // 命中數比對結果屬於上一份設定檔，換檔後清除，避免規則 ID 對到不同設定
     _fwHit.text=''; _fwHit.res=null; _fwHit.hc=null;
     const d=PARSED, info=d.deviceInfo;
-    $('tb-title').textContent=`${info.vendor} — ${info.hostname}`;
+    // 主機名稱沒有（雲端政策等）時不顯示「— -」（UX73）
+    $('tb-title').textContent=info.hostname&&info.hostname!=='-'?`${info.vendor} — ${info.hostname}`:info.vendor;
+    // 顯示設備名稱時拿掉 data-i18n，切換語言才不會把標題換回工具名稱；清除時再加回（UX73）
+    $('tb-title').removeAttribute('data-i18n');
     $('tb-meta').dataset.fw=info.firmware; $('tb-meta').dataset.ts=String(Date.now()); fwRenderTbMeta();
     $('tb-actions').style.display='flex';
     $('nav-data-group').style.display='block';
@@ -1229,6 +1232,7 @@ function onParsed(){
     $('tbl-section-label').textContent=(typeof SEC_LABELS[sec]==='function'?SEC_LABELS[sec]():SEC_LABELS[sec])||sec;
     // 自訂多表格分頁（行動網路、無線等）不經 renderTable()，先清掉上一頁的表格狀態，搜尋改走 _filterHtmlRows()（UX60）
     _renderState=null;
+    $('tbl-wrap').removeAttribute('data-hide-cols');
     const d=PARSED;
     let data,sumCards,thead,rowFn,_extraHtml='';
     switch(sec){
@@ -1252,6 +1256,9 @@ function onParsed(){
         const _evalOrderMap = new Map();
         { let _eo = 0; data.forEach(p => { if (p.status !== 'disable') { _eo++; _evalOrderMap.set(p.id, _eo); } }); }
         const _schedMap = detectExpiredSchedules(d.schedules);
+        // IPv4／IPv6 拆欄只在有差異時才顯示（UX73）：全部規則都沒有 IPv6 時隱藏 IPv6 欄，IPv4 欄與位址欄完全相同時隱藏 IPv4 欄；
+        // 以 CSS 隱藏不改欄位順序，欄位篩選索引與 CSV 不受影響
+        $('tbl-wrap').dataset.hideCols = fwPolicyHideCols(data);
         sumCards=sumC([{l:tip('tip.policy',tr('sl.total')),v:data.length,c:'var(--accent)',sf:{t:'clear'}},{l:tr('sl.allow'),v:data.filter(x=>x.action==='accept').length,c:'var(--green)',sf:{t:'action',v:'accept'}},{l:tr('sl.deny'),v:data.filter(x=>x.action!=='accept').length,c:'var(--red)',sf:{t:'action',v:'deny'}},{l:tip('tip.nat',tr('sl.nat_on')),v:data.filter(x=>x.nat==='enable').length,c:'var(--yellow)'},{l:tip('tip.status',tr('sl.disabled')),v:data.filter(x=>x.status==='disable').length,c:'var(--text-dim)'},{l:tr('sl.utm'),v:data.filter(x=>x.utm&&(x.utm.av!=='-'||x.utm.ips!=='-'||x.utm.webfilter!=='-')).length,c:'var(--purple)'}]);
         thead=`<tr><th>${tip('tip.eval_order',tr('col.eval_order'))}</th><th>ID</th><th>${tr('col.name')}</th><th>${tr('col.src_intf')}</th><th>${tr('col.dst_intf')}</th><th>${tip('tip.srcaddr',tr('col.src_addr'))}</th><th>${tr('policy.src_addr_v4')}</th><th>${tr('policy.src_addr_v6')}</th><th>${tip('tip.dstaddr',tr('col.dst_addr'))}</th><th>${tr('policy.dst_addr_v4')}</th><th>${tr('policy.dst_addr_v6')}</th><th>${tr('col.service')}</th><th>${tip('tip.schedule',tr('col.schedule'))}</th><th>${tip('tip.action',tr('col.action'))}</th><th>${tip('tip.nat','NAT')}</th><th>${tr('col.user')}</th><th>AV</th><th>Web</th><th>IPS</th><th>App-ID</th><th>${tip('tip.logtraffic',tr('col.log'))}</th><th>${tip('tip.status',tr('col.status'))}</th><th>${tip('tip.shadowed_count',tr('col.shadow_count'))}</th><th>${tr('col.desc')}</th></tr>`;
         rowFn = r => {
@@ -3964,7 +3971,7 @@ function onParsed(){
     // 完全無效果（檔案/chip 殘留），一併補上並加入新增的 Zyxel（z）／EdgeRouter（r）／OpenWrt（u）
     ['f','s','c','p','j','x','w','m','a','t','z','r','u','g','v','n','k','h','e','b','o','l'].forEach(v=>{ST[v]=null;ST.raw[v]='';const inp=$(inpMap[v]);if(inp)inp.value='';$(chipMap[v]).style.display='none';});
     $('nav-data-group').style.display='none';$('nav-tools-group').style.display='none';
-    $('tb-actions').style.display='none';$('tb-title').textContent=tr('title');$('tb-meta').textContent='';delete $('tb-meta').dataset.ts;
+    $('tb-actions').style.display='none';$('tb-title').textContent=tr('title');$('tb-title').setAttribute('data-i18n','title');$('tb-meta').textContent='';delete $('tb-meta').dataset.ts;
     ACTIVE_VDOM='__all__'; const bar=$('vdom-bar'); if(bar)bar.style.display='none';
     updBtn();showView('upload');
     if(window._fwRenderFwwwBar)window._fwRenderFwwwBar();

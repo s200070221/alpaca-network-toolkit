@@ -182,6 +182,9 @@ input[type=file]{display:none}
 .filter-sel:focus{border-color:var(--accent)}
 .tbl-wrap{flex:1;overflow:auto}
 .data-tbl{width:100%;border-collapse:collapse;font-size:12px}
+/* 規則表 IPv4（第 7、10 欄）／IPv6（第 8、11 欄）拆欄沒有差異時隱藏（UX73，fwPolicyHideCols） */
+#tbl-wrap[data-hide-cols~="v4"] .data-tbl tr>:nth-child(7),#tbl-wrap[data-hide-cols~="v4"] .data-tbl tr>:nth-child(10),
+#tbl-wrap[data-hide-cols~="v6"] .data-tbl tr>:nth-child(8),#tbl-wrap[data-hide-cols~="v6"] .data-tbl tr>:nth-child(11){display:none}
 .data-tbl th{background:var(--surface2);padding:9px 13px;text-align:left;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.7px;color:var(--text-dim);border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0;z-index:2;font-family:'JetBrains Mono',monospace;}
 .data-tbl td{padding:8px 13px;border-bottom:1px solid rgba(30,58,95,.35);vertical-align:middle;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 多表格分頁（行動網路、SD-WAN、DNS 等）的子表格（UX60）：原本沒有內距與表頭樣式，欄位擠在一起 */

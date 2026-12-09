@@ -100,6 +100,9 @@ th.sortable-col:hover{color:var(--accent)}
   #issues-table td.is-inl{display:inline-block;margin-right:10px;vertical-align:middle}
   #issues-table td[data-label]::before{content:attr(data-label) "："; color:var(--text-dim); font-size:11px}
   #issues-table td.empty{text-align:left}
+  /* 手機寬度：範例原文另起一行，不和 👤／🔗 按鈕擠在同一行；搜尋框撐滿（UX73） */
+  #issues-table .is-sample-text{display:block;margin-top:4px;font-family:monospace;font-size:11px;overflow-wrap:anywhere}
+  #issues-search{width:100%!important;margin-left:0!important}
 }
 .badge{display:inline-block;padding:1px 7px;border-radius:20px;font-size:11px;font-weight:700}
 .badge.Critical{background:rgba(239,68,68,.18);color:var(--red)}

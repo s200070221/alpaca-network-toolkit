@@ -168,8 +168,9 @@ function setImportCompact(on) {
   if (!card) return;
   card.classList.toggle('compact', !!on);
   if (!on) return;
-  const src = (document.getElementById('file-loaded-label').textContent || '').trim() || tr('import.compact_paste');
-  document.getElementById('import-compact-text').textContent = tr('import.compact').replace('{src}', src).replace('{n}', EVENTS.length.toLocaleString());
+  // 貼上的內容用完整句子，不套進「已匯入 {src}」（UX73）
+  const src = (document.getElementById('file-loaded-label').textContent || '').trim();
+  document.getElementById('import-compact-text').textContent = (src ? tr('import.compact').replace('{src}', src) : tr('import.compact_paste')).replace('{n}', EVENTS.length.toLocaleString());
   document.getElementById('btn-import-edit').textContent = tr('import.edit');
 }
 function renderNextBar() {
