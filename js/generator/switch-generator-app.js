@@ -8,6 +8,7 @@ function applyI18n(root){
   (root||document).querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=tr(el.dataset.i18n);});
   (root||document).querySelectorAll('[data-i18n-ph]').forEach(el=>{el.placeholder=tr(el.dataset.i18nPh);});
   // 只有符號或選項文字的控制項：螢幕閱讀器用的標籤（UX72）
+  (root||document).querySelectorAll('[data-i18n-title]').forEach(el=>{el.title=tr(el.dataset.i18nTitle);});
   (root||document).querySelectorAll('[data-i18n-aria]').forEach(el=>{el.setAttribute('aria-label',tr(el.dataset.i18nAria));});
   (root||document).querySelectorAll('.rm-btn[aria-label]').forEach(el=>{el.setAttribute('aria-label',tr('btn.rmRow'));});
 }
@@ -114,7 +115,7 @@ function startRain(alpaca){
 }
 
 function eggMouseOver(){
-  const messages=['💯 純手工 — 零 AI','✨ 每一行都是血汗','🖐️ 手寫代碼無悔','🔥 真·人工智慧','💪 手指尖端的藝術'];
+  const messages=tr('egg.mini_msgs').split('|');
   const hint=document.querySelector('.mini-alpaca-hint');
   if(hint){
     hint.textContent=messages[Math.floor(Math.random()*messages.length)];

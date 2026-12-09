@@ -2366,7 +2366,7 @@
       else if (b.dataset.tdEmpty === 'wiz') openWizard();
       else { $('td-host').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('td-host').focus({ preventScroll: true }); }
     });
-    const switchLang = l => { if (!l || !LANG_ORDER.includes(l)) return; lang = l; saveLang(lang); fillStatic(); refreshAddMembers(); if (devEdit) refreshEditMembers(); if (wizStep) { fillWizModels(); renderWizard(); } render(); };
+    const switchLang = l => { if (!l || !LANG_ORDER.includes(l)) return; lang = l; saveLang(lang); say(''); /* 狀態訊息是切換前的語言組成，清掉 */ fillStatic(); refreshAddMembers(); if (devEdit) refreshEditMembers(); if (wizStep) { fillWizModels(); renderWizard(); } render(); };
     $('td-lang-sel').addEventListener('change', e => switchLang(e.target.value));
     $('td-lang-btns').addEventListener('click', e => { const b = e.target.closest('[data-td-lang]'); if (b) switchLang(b.getAttribute('data-td-lang')); });
     $('tools-nav-btn').addEventListener('click', e => toggleToolsNav(e));

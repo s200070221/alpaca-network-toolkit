@@ -1501,13 +1501,14 @@ end</pre>
 <script src="js/generator/switch-generator-validate-ui.js"></script>
 <script src="js/generator/switch-generator-import.js"></script>
 <script src="js/generator/switch-generator-bulk.js"></script>
+<!-- 羊駝提示放在 app.js 之前，載入時的 applyI18n() 才套得到 -->
+<div class="mini-alpaca" id="mini-alpaca" onclick="startRain(true)" onmouseenter="eggMouseOver()" title="100% 非 AI 生成 — 純手工製作" data-i18n-title="egg.mini_title">
+  🦙
+</div>
+<div class="mini-alpaca-hint" data-i18n="egg.mini_hint">100% 非 AI 生成</div>
 <script src="js/generator/switch-generator-app.js"></script>
 <script src="js/generator/switch-generator-wizard.js"></script>
 <script src="js/generator/switch-generator-convert-ui.js"></script>
-<div class="mini-alpaca" id="mini-alpaca" onclick="startRain(true)" onmouseenter="eggMouseOver()" title="100% 非 AI 生成 — 純手工製作">
-  🦙
-</div>
-<div class="mini-alpaca-hint">100% 非 AI 生成</div>
 </body>
 </html>
 

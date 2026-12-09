@@ -168,8 +168,10 @@ function _showDropResult(name, detected, text, entry) {
   } else if (detected) {
     const vname = detected.vendor ? VENDOR_NAMES[detected.vendor] : null;
     // log 不是設定檔，偵測到 log 格式時改用 drop.found_log（UX43）
+    // 廠牌名稱本身以 Log 結尾（Cisco IOS Log 等）時去掉，避免「… Log log」重複
+    const isLog = TOOLS[detected.idx] && TOOLS[detected.idx].id === 'log';
     chip.innerHTML = vname
-      ? tr(TOOLS[detected.idx] && TOOLS[detected.idx].id === 'log' ? 'drop.found_log' : 'drop.found').replace('{vendor}', `<span class="drop-vendor-badge">${vname}</span>`)
+      ? tr(isLog ? 'drop.found_log' : 'drop.found').replace('{vendor}', `<span class="drop-vendor-badge">${isLog ? vname.replace(/\s+log$/i, '') : vname}</span>`)
       : tr('drop.found_tool').replace('{tool}', tr(TOOLS[detected.idx].id + '.title'));
     // 2026-09-21 稽核修復：log 格式（idx:4，CEF/Syslog/WinEvent）沒有對應的去識別化轉送鏈
     // 目標——config_anonymizer 的 TOOL_HREFS 只有 3 個元素（fw/sw/gen），TOOL_HREFS[4] 為
@@ -178,7 +180,7 @@ function _showDropResult(name, detected, text, entry) {
     const anonThenOpenBtn = detected.idx === 4 ? '' :
       `<button class="da-secondary" onclick='_dispatchWithAnon(${detected.idx},${JSON.stringify(detected.vendor)})'>🔒🔀 ${tr('drop.anon_then_open')}</button>`;
     actions.innerHTML = `
-      <button class="da-primary" onclick='_dispatchWithPending(${detected.idx},${JSON.stringify(detected.vendor)})'>${TOOLS[detected.idx].icon} ${tr('drop.open')} ${tr(TOOLS[detected.idx].id+'.title')}</button>
+      <button class="da-primary" onclick='_dispatchWithPending(${detected.idx},${JSON.stringify(detected.vendor)})'>${TOOLS[detected.idx].icon} ${tr('drop.open_tool').replace('{tool}', tr(TOOLS[detected.idx].id+'.title'))}</button>
       ${anonThenOpenBtn}
       <button class="da-secondary" onclick="_dispatchWithPending(2,null)">🔒 ${tr('drop.to_anon')}</button>`;
     // F5 BIG-IP（XN116）：另提供在本頁比對版本與曝險檢查
@@ -187,7 +189,7 @@ function _showDropResult(name, detected, text, entry) {
       document.getElementById('drop-dc-open').addEventListener('click', () => { document.getElementById('drop-overlay').classList.remove('active'); devCheckLoad(text); });
     }
     // Cisco IOS 路由器（XN139）：路由器也可能兼做交換（介面多為 L3），另附改用交換器分析
-    if (detected.vendor === 'o') actions.insertAdjacentHTML('beforeend', `<button class="da-secondary" onclick="_dispatchWithPending(1,null)">${TOOLS[1].icon} ${tr('drop.open')} ${tr(TOOLS[1].id+'.title')}</button>`);
+    if (detected.vendor === 'o') actions.insertAdjacentHTML('beforeend', `<button class="da-secondary" onclick="_dispatchWithPending(1,null)">${TOOLS[1].icon} ${tr('drop.open_tool').replace('{tool}', tr(TOOLS[1].id+'.title'))}</button>`);
     manualBtn.textContent = tr('drop.manual');
     manualBtn.style.display = '';
   } else {

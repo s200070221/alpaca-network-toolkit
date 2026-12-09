@@ -513,7 +513,7 @@ function updateAppliedModelNotice(){
     if(model){
       const vendorLabel=document.querySelector('#vendor option[value="'+vendor+'"]')?.textContent||vendor;
       const template=tr('msg.appliedModel')||'✓ 目前套用 {vendor} 的 {model} 之預設設定';
-      lines.push(template.replace('{vendor}',vendorLabel).replace('{model}',model.label));
+      lines.push(template.replace('{vendor}',vendorLabel).replace('{model}',tkModelLabel(model.label)));
       // 型號有官方上限資料、前面板分組限制時說明會檢查什麼（UX37）
       const fam=SML?SML.familyOf(modelValue,model.label):null;
       if(fam)lines.push(tr('model.limit_note').replace('{name}',fam.name).replace('{src}',(String(fam.src).match(/^https?:\/\/([^/]+)/)||[])[1]||''));
