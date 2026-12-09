@@ -2831,15 +2831,8 @@ const Converter = (() => {
         if(!tok||/^(any|all|-)$/i.test(tok))return null;
         if(isLiteralAddr(tok))return{list:false,value:tok};
         const obj=(parsed.addresses||[]).find(a=>a.name===tok&&(a.category==='address'||a.category==='address-group'));
-        if(!obj){
-          // FortiGate 規則目的寫 VIP 名稱；RouterOS 先做 dstnat 再進 forward 鏈，比對的是轉換後的內部位址，
-          // 改寫成 VIP 的 mapIp（原本照抄名稱成 dst-address=VIP 名稱，貼到設備會被拒絕）
-          const vip=(parsed.nat||[]).find(n=>n&&n.type==='vip'&&n.name===tok);
-          const map=vip&&String(vip.mapIp||'').trim().replace(/\/32$/,'');
-          if(map&&/^[0-9a-f.:\/-]+$/i.test(map))return{list:false,value:map};
-          // 其他查不到的名稱不是合法位址，規則停用並註記（UNRESOLVED）
-          return{list:false,value:tok,unresolved:true};
-        }
+        // 查不到的名稱不是合法位址（VIP 名稱已由 _vipRefs() 換成位址），規則停用並註記（UNRESOLVED）
+        if(!obj)return{list:false,value:tok,unresolved:true};
         if(!neededLists.has(obj.name)){
           let members;
           // 群組成員多為物件名稱（RouterOS address= 只接受位址），遞迴展開成實際位址；循環引用略過（XN147）
@@ -3484,8 +3477,33 @@ const Converter = (() => {
     const out=addrs.map(a=>(a.category==='address-group'||a.category==='address-group6')?Object.assign({},a,{ members:sl(a.members).map(norm).join(', ')||'-' }):a);
     return Object.assign({},p,{ addresses:[...extra,...out] });
   }
+  // 規則來源／目的寫 VIP 名稱（FortiGate 寫法）時改成位址：先做目的 NAT 再比對規則的廠牌用內部位址 mapIp，
+  // 以原始封包比對規則的 Check Point／SonicWall／Sophos 用外部位址 extIp；同名位址物件存在或沒有可用位址時不動
+  const VIP_REF_MAP=new Set(['edgerouter','openwrt','juniper','ciscoasa','ciscoftd','pfsense','mikrotik']);
+  const VIP_REF_EXT=new Set(['checkpoint','sonicwall','sophos']);
+  const VIP_REF_OBJ=new Set(['juniper','sophos','sonicwall']);
+  function _vipRefs(p, target){
+    const useExt=VIP_REF_EXT.has(target);
+    if(!useExt&&!VIP_REF_MAP.has(target)) return p;
+    const vips=(p.nat||[]).filter(n=>n&&n.type==='vip'&&n.name);
+    if(!vips.length||!(p.policies||[]).length) return p;
+    const objs=new Set((p.addresses||[]).map(a=>a.name));
+    const lit=v=>{ const x=String(v||'').trim().replace(/\/32$/,''); return x&&x!=='-'&&x!=='0.0.0.0'&&/^[0-9a-f.:\/-]+$/i.test(x)?x:''; };
+    const map=new Map(vips.filter(n=>!objs.has(n.name)).map(n=>[n.name,lit(useExt?n.extIp:n.mapIp)]).filter(e=>e[1]));
+    if(!map.size) return p;
+    // Juniper／Sophos／SonicWall 規則只能引用物件名稱：另建位址物件（名稱規則同 refObjects()：h_位址、r_起_迄）
+    const extra=[];
+    if(VIP_REF_OBJ.has(target)) map.forEach((ip,name)=>{
+      const r=ip.split('-'), ob=r.length===2?{ name:autoName('r',r[0],r[1]), type:'iprange', startIp:r[0], endIp:r[1], subnet:'-' }
+        :{ name:ip.includes('/')?autoName('n',ip.split('/')[0],ip.split('/')[1]):autoName('h',ip), type:'ipmask', subnet:ip.includes('/')?ip:ip+'/32', startIp:'-', endIp:'-' };
+      if(!objs.has(ob.name)){ objs.add(ob.name); extra.push(Object.assign({ category:'address', fqdn:'-', wildcard:'-', iface:'-', color:'0', comment:'VIP '+name, members:'-' },ob)); }
+      map.set(name,ob.name);
+    });
+    const fix=v=>{ const t=sl(v); return t.some(x=>map.has(x))?t.map(x=>map.get(x)||x).join(', '):v; };
+    return Object.assign({},p,{ addresses:[...(p.addresses||[]),...extra], policies:p.policies.map(r=>{ const s2=fix(r.srcAddr), d2=fix(r.dstAddr); return s2===r.srcAddr&&d2===r.dstAddr?r:Object.assign({},r,{srcAddr:s2,dstAddr:d2}); }) });
+  }
   function convert(parsed, targetVendor) {
-    parsed = _guardPolicies(_applyFamilies(_normListRefs(_nfApply(_normGroupMembers(parsed))), targetVendor));
+    parsed = _guardPolicies(_applyFamilies(_normListRefs(_nfApply(_normGroupMembers(_vipRefs(parsed, targetVendor)))), targetVendor));
     switch(targetVendor) {
       case 'fortigate':  return toFortigate(parsed);
       case 'sophos':     return toSophos(parsed);
