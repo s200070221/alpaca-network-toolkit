@@ -91,7 +91,7 @@ function htmlLangFor(code) {
 // 保留 data-i18n 讓各頁既有的語言重繪照常運作。新增或改名工具只改 TK_TOOLS。
 var TK_TOOLS = [
   ['network-analyzer.html', 'nav.tool_network'], ['switch-config-parser.html', 'nav.tool_switch'],
-  ['switch-config-generator.html', 'nav.tool_gen'], ['topology-designer.html', 'nav.tool_td'], ['firewall-analyzer-fixed.html', 'nav.tool_fw'],
+  ['switch-config-generator.html', 'nav.tool_gen'], ['topology-designer.html', 'nav.tool_td'], ['firewall-analyzer-fixed.html', 'nav.tool_fw'], ['firewall-config-generator.html', 'nav.tool_fwgen'],
   ['config-anonymizer.html', 'nav.tool_ca'], ['log-analyzer.html', 'nav.tool_log']
 ];
 function tkFillToolsNav(p) {

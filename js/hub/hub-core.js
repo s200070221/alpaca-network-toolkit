@@ -117,12 +117,13 @@ const EXTRA_TOOLS = [
   // 多台接線拓樸：交換器分析資產清冊裡的功能（?view=inventory 直接開到資產清冊）
   { id: 'cabling', icon: '🧵', color: '#a855f7', href: 'switch-config-parser.html?view=inventory', demo: 'switch-config-parser.html?demo=cabling', experimental: true },
   { id: 'designer', icon: '✏️', color: '#22c55e', href: 'topology-designer.html', demo: 'topology-designer.html?demo=1', experimental: true },
+  { id: 'fwgen', icon: '🧱', color: '#ef4444', href: 'firewall-config-generator.html', demo: 'firewall-config-generator.html?demo=1', experimental: true },
   { id: 'intel', icon: '🛰️', color: '#f97316', href: 'threat-intel-builder.html' },
 ];
 // 分組：tools＝TOOLS 的 id、extra＝EXTRA_TOOLS 的 id、views＝HUB_VIEWS 的 id（hub-views.js）；組名 key hg.<id>
 const HUB_GROUPS = [
   { id: 'analyze', tools: ['fw', 'sw', 'log'], extra: ['cabling'] },
-  { id: 'build', tools: ['gen'], extra: ['designer'] },
+  { id: 'build', tools: ['gen'], extra: ['designer', 'fwgen'] },
   { id: 'data', tools: ['ca'], extra: ['intel'] },
   { id: 'check', views: ['certcheck', 'devcheck'] },
   { id: 'mine', views: ['health', 'history', 'workspace'] },

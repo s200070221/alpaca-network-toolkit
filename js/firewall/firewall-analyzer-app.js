@@ -528,6 +528,23 @@ const App = (() => {
       });
       window.parent.postMessage({type:'_naStructResult',id:e.data.id,tool:'firewall',results},'*');
     });
+    // 防火牆設定產生器讀回驗證（XN260）：_naFwParse 送來產生的設定，依指定廠牌解析後只回傳
+    // FwGenModel.compareReadback() 用到的欄位（介面 IP、物件／服務名稱、規則數、路由目的、NAT 名稱與位址、帳號名稱）
+    window.addEventListener('message',e=>{
+      if(e.source!==window.parent||!e.data||e.data.type!=='_naFwParse')return;
+      const pick=(a,ks)=>(Array.isArray(a)?a:[]).map(x=>{const o={};ks.forEach(k=>{if(x&&x[k]!=null&&typeof x[k]!=='object')o[k]=String(x[k]);});return o;});
+      let r;
+      try{
+        const text=String(e.data.text||'').replace(/^﻿/,'').replace(/\r\n/g,'\n');
+        const vendor=FW_DIFF_PARSERS[e.data.vendor]?e.data.vendor:detectFwVendor(text);
+        if(!FW_DIFF_PARSERS[vendor])throw new Error('unknown vendor');
+        const p=FW_DIFF_PARSERS[vendor](text);
+        r={vendor,parsed:{interfaces:pick(p.interfaces,['name','ip']),addresses:pick(p.addresses,['name']),services:pick(p.services,['name']),
+          policies:pick(p.policies,['name']),routes:pick(p.routes,['type','dst']),users:pick(p.users,['name']),
+          nat:pick(p.nat,['name','mapIp','mappedIp','translated','internal','dst','mapped','translatedAddr','toAddresses'])}};
+      }catch(err){r={error:String(err&&err.message||err)};}
+      window.parent.postMessage({type:'_naFwParseResult',id:e.data.id,...r},'*');
+    });
     window.parent.postMessage({type:'_naStructReady'},'*');
   }
   let DIFF_OLD_FILE=null, DIFF_NEW_FILE=null, DIFF_RESULT=null, _diffInited=false;

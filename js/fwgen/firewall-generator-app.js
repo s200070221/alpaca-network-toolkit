@@ -1,0 +1,247 @@
+// 防火牆設定產生器（XN260）畫面：表單狀態 F 只存記憶體；產生時延後載入防火牆分析的 converter，
+// 產生後以隱藏 iframe（firewall-analyzer-fixed.html?structcheck=1，_naFwParse）讀回比對
+(function () {
+  const G = window.FwGenModel;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  let lang = loadLangPref();
+  const tr = k => tkTr(LANG_FG, lang, k);
+  window.tr = window.tr || tr;   // 頂端工具選單以 typeof tr 取翻譯
+  const T = (k, p) => { let s = tr(k); Object.keys(p || {}).forEach(n => { s = s.split('{' + n + '}').join(String(p[n])); }); return s; };
+
+  const empty = () => ({ hostname: 'FW-1', target: 'fortigate', model: '', interfaces: [], addresses: [], services: [], policies: [], routes: [], vips: [], admins: [] });
+  let F = empty(), OUT = '', OUT_TARGET = '', ERRS = [];
+
+  // 各表格的欄位：[鍵, 標題 key, 類型, 選項或 placeholder]
+  const SECS = {
+    interfaces: { title: 'fg.sec_intf', row: () => ({ port: '', vlan: '', name: '', role: 'lan', ip: '', alias: '' }),
+      cols: [['port', 'fg.c_port', 'port'], ['vlan', 'fg.c_vlan', 'text', '', 'w-s'], ['name', 'fg.c_ifname', 'text', 'fg.ph_ifname'], ['role', 'fg.c_role', 'sel', () => [['wan', 'WAN'], ['lan', 'LAN'], ['dmz', 'DMZ']]],
+        ['ip', 'fg.c_ip', 'text', '192.0.2.1/24'], ['alias', 'fg.c_alias', 'text']] },
+    addresses: { title: 'fg.sec_addr', row: () => ({ name: '', kind: 'subnet', value: '', members: '' }),
+      cols: [['name', 'fg.c_name', 'text'], ['kind', 'fg.c_kind', 'sel', () => ['subnet', 'range', 'fqdn', 'group'].map(k => [k, tr('fg.k_' + k)])],
+        ['value', 'fg.c_value', 'value']] },
+    services: { title: 'fg.sec_svc', note: 'fg.svc_note', row: () => ({ name: '', proto: 'TCP', ports: '' }),
+      cols: [['name', 'fg.c_name', 'text'], ['proto', 'fg.c_proto', 'sel', () => [['TCP', 'TCP'], ['UDP', 'UDP']]], ['ports', 'fg.c_ports', 'text', '443']] },
+    policies: { title: 'fg.sec_pol', row: () => ({ name: '', src: '', dst: '', srcAddr: 'all', dstAddr: 'all', service: 'ALL', action: 'accept', nat: false, log: true }),
+      cols: [['name', 'fg.c_name', 'text'], ['src', 'fg.c_src', 'intf'], ['dst', 'fg.c_dst', 'intf'], ['srcAddr', 'fg.c_saddr', 'list', 'addr'], ['dstAddr', 'fg.c_daddr', 'list', 'addr'],
+        ['service', 'fg.c_svc', 'list', 'svc'], ['action', 'fg.c_action', 'sel', () => [['accept', tr('fg.a_accept')], ['deny', tr('fg.a_deny')]]], ['nat', 'fg.c_nat', 'chk'], ['log', 'fg.c_log', 'chk']] },
+    routes: { title: 'fg.sec_route', row: () => ({ dst: '', gateway: '', device: '', distance: '10' }),
+      cols: [['dst', 'fg.c_rdst', 'text', '0.0.0.0/0'], ['gateway', 'fg.c_gw', 'text', '203.0.113.1'], ['device', 'fg.c_dev', 'intf'], ['distance', 'fg.c_dist', 'text', '', 'w-s']] },
+    vips: { title: 'fg.sec_vip', row: () => ({ name: '', extIntf: '', extIp: '', mapIp: '', proto: 'tcp', extPort: '', mapPort: '' }),
+      cols: [['name', 'fg.c_name', 'text'], ['extIntf', 'fg.c_extintf', 'intf'], ['extIp', 'fg.c_extip', 'text'], ['mapIp', 'fg.c_mapip', 'text'],
+        ['proto', 'fg.c_proto', 'sel', () => [['tcp', 'TCP'], ['udp', 'UDP']]], ['extPort', 'fg.c_extport', 'text', '', 'w-s'], ['mapPort', 'fg.c_mapport', 'text', '', 'w-s']] },
+    admins: { title: 'fg.sec_admin', note: 'fg.pwd_note', row: () => ({ name: '', level: 'read-only' }),
+      cols: [['name', 'fg.c_name', 'text'], ['level', 'fg.c_level', 'sel', () => [['super', tr('fg.l_super')], ['read-only', tr('fg.l_ro')]]]] },
+  };
+  const SEC_ORDER = ['interfaces', 'addresses', 'services', 'policies', 'routes', 'vips', 'admins'];
+  const ifNames = () => F.interfaces.map(r => String(r.name || '').trim() || (r.vlan ? `${r.port}.${r.vlan}` : r.port)).filter(Boolean);
+
+  function opts(list, cur, withAny) {
+    let h = withAny ? `<option value="">${esc(tr('fg.any'))}</option>` : '';
+    if (cur && !list.some(o => o[0] === cur)) h += `<option value="${esc(cur)}" selected>${esc(cur)}</option>`;
+    return h + list.map(o => `<option value="${esc(o[0])}"${o[0] === cur ? ' selected' : ''}>${esc(o[1])}</option>`).join('');
+  }
+  function cell(sec, i, c, r) {
+    const [k, lbl, type, extra, cls] = c, v = r[k], a = `data-sec="${sec}" data-row="${i}" data-k="${k}" aria-label="${esc(tr(lbl))}"`;
+    if (type === 'sel') return `<select class="txt" ${a}>${opts(extra(), v)}</select>`;
+    if (type === 'chk') return `<input type="checkbox" ${a}${v ? ' checked' : ''}>`;
+    if (type === 'intf') return `<select class="txt" ${a}>${opts(ifNames().map(n => [n, n]), v, true)}</select>`;
+    if (type === 'port') {
+      const ps = G.portChoices(F.target, F.model);
+      return ps.length ? `<select class="txt" ${a}><option value="">${esc(tr('fg.pick'))}</option>${opts(ps.map(p => [p, p]), v)}</select>` : `<input class="txt w-m" ${a} value="${esc(v)}">`;
+    }
+    if (type === 'list') return `<input class="txt" list="fg-dl-${extra}" ${a} value="${esc(v)}" placeholder="${esc(tr('fg.ph_list'))}">`;
+    if (type === 'value') {
+      const grp = r.kind === 'group', kk = grp ? 'members' : 'value';
+      return `<input class="txt w-l" ${grp ? 'list="fg-dl-addr" ' : ''}data-sec="${sec}" data-row="${i}" data-k="${kk}" aria-label="${esc(tr(lbl))}" value="${esc(r[kk])}" placeholder="${esc(tr(grp ? 'fg.ph_members' : 'fg.ph_value'))}">`;
+    }
+    return `<input class="txt ${cls || ''}" ${a} value="${esc(v)}" placeholder="${esc(extra && /^fg\./.test(extra) ? tr(extra) : extra || '')}">`;
+  }
+  function renderSec(sec) {
+    const S = SECS[sec], rows = F[sec], bad = new Set(ERRS.filter(e => e.sec === sec).map(e => e.row));
+    const head = S.cols.map(c => `<th>${esc(tr(c[1]))}</th>`).join('') + '<th></th>';
+    const body = rows.map((r, i) => `<tr data-r="${i}"${bad.has(i) ? ' class="bad"' : ''}>${S.cols.map(c => `<td>${cell(sec, i, c, r)}</td>`).join('')}<td><button type="button" class="btn btn-sm" data-del="${sec}" data-row="${i}" title="${esc(tr('fg.del'))}" aria-label="${esc(tr('fg.del'))}">✕</button></td></tr>`).join('');
+    $('fg-' + sec).innerHTML = `<h2>${esc(tr(S.title))} <span class="hint">(${rows.length})</span></h2>` + (S.note ? `<p class="hint">${esc(tr(S.note))}</p>` : '')
+      + (rows.length ? `<div class="tbl-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>` : '')
+      + `<button type="button" class="btn btn-sm" data-add="${sec}">${esc(tr('fg.add'))}</button>`;
+  }
+  function renderLists() {
+    const dl = (id, xs) => { $(id).innerHTML = xs.map(x => `<option value="${esc(x)}">`).join(''); };
+    dl('fg-dl-addr', ['all', ...F.addresses.map(a => a.name), ...F.vips.map(v => v.name)].filter(Boolean));
+    dl('fg-dl-svc', ['ALL', ...F.services.map(s => s.name)].filter(Boolean));
+  }
+  function renderBase() {
+    $('fg-host').value = F.hostname;
+    $('fg-target').innerHTML = opts(G.TARGETS.map(t => [t[0], t[1]]), F.target);
+    const ms = G.modelsFor(F.target);
+    $('fg-model').innerHTML = `<option value="">${esc(tr('fg.model_none'))}</option>` + ms.map(m => `<option value="${esc(m.id)}"${m.id === F.model ? ' selected' : ''}>${esc(tkModelLabel(m.label))}</option>`).join('');
+    $('fg-model').disabled = !ms.length;
+    const ps = G.portChoices(F.target, F.model), used = new Set(F.interfaces.map(r => r.port));
+    $('fg-ports').innerHTML = !ms.length ? esc(tr('fg.ports_none')) : ps.length
+      ? esc(T('fg.ports_title', { model: F.model })) + ' ' + ps.map(p => `<span class="chip${used.has(p) ? ' on' : ''}">${used.has(p) ? '✓ ' : ''}${esc(p)}</span>`).join(' ') : '';
+  }
+  function renderErrs() {
+    const box = $('fg-errs');
+    if (!ERRS.length) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = `<b>${esc(T('fg.errs_title', { n: ERRS.length }))}</b><ul>` + ERRS.map(e => `<li><a href="#" data-goto="${e.sec}" data-row="${e.row}">`
+      + (e.sec === 'base' ? '' : esc(T('fg.at', { sec: tr(SECS[e.sec].title), row: e.row + 1 }))) + esc(T('fg.err_' + e.code, { v: e.arg })) + '</a></li>').join('') + '</ul>';
+  }
+  function renderAll() { renderBase(); SEC_ORDER.forEach(renderSec); renderLists(); renderErrs(); }
+
+  function fillStatic() {
+    document.documentElement.lang = htmlLangFor(lang);
+    document.title = tr('fg.title');
+    document.querySelectorAll('[data-fg-i18n]').forEach(el => { el.textContent = tr(el.getAttribute('data-fg-i18n')); });
+    $('fg-lang-btns').innerHTML = TK_LANG_BTNS.slice(0, 3).map(b => `<button type="button" class="btn btn-sm${b[0] === lang ? ' active' : ''}" data-fg-lang="${b[0]}" aria-pressed="${b[0] === lang}">${esc(b[1])}</button>`).join(' ');
+    $('fg-lang-sel').innerHTML = '<option value="">🥚</option>' + TK_LANG_BTNS.slice(3).map(b => `<option value="${b[0]}"${b[0] === lang ? ' selected' : ''}>${esc(b[1])}</option>`).join('');
+    if (window.renderToolkitVersion) window.renderToolkitVersion(lang);
+  }
+  function setLang(l) { lang = l; saveLangPref(l); fillStatic(); renderAll(); renderOut(); refreshCaveats().then(renderOut); }
+
+  // ── 產生 ──
+  let LAST_RB = null, LAST_CAV = [], LAST_P = null;
+  function catName(k) { return tr(SECS[k].title); }
+  function renderOut() {
+    const has = !!OUT;
+    $('fg-out').textContent = has ? OUT : tr('fg.out_empty');
+    ['fg-copy', 'fg-dl', 'fg-send'].forEach(id => { $(id).disabled = !has; });
+    const rv = has ? (OUT.match(/UNRESOLVED|REVIEW/g) || []).length : 0;
+    $('fg-review').hidden = !rv; $('fg-review').textContent = rv ? T('fg.review', { n: rv }) : '';
+    $('fg-cav').hidden = !LAST_CAV.length;
+    $('fg-cav').innerHTML = LAST_CAV.length ? `<b>${esc(tr('fg.caveats'))}</b><ul>${LAST_CAV.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : '';
+    renderRb();
+  }
+  function renderRb() {
+    const el = $('fg-rb'), r = LAST_RB;
+    if (!r) { el.hidden = true; return; }
+    el.hidden = false;
+    if (r.run) { el.className = 'notice'; el.textContent = tr('fg.rb_run'); return; }
+    if (r.error) { el.className = 'notice bad'; el.textContent = T('fg.rb_fail', { e: r.error }); return; }
+    const ks = SEC_ORDER.filter(k => r.res[k] && r.res[k].want), ok = ks.filter(k => !r.res[k].missing.length);
+    const lim = ks.filter(k => r.res[k].limited), diff = ks.filter(k => r.res[k].missing.length && !r.res[k].limited);
+    const L = xs => xs.map(k => T('fg.cat_n', { cat: catName(k), got: r.res[k].got, want: r.res[k].want })).join(tr('fg.sep'));
+    el.className = diff.length ? 'notice bad' : 'notice ok';
+    el.innerHTML = `<b>${esc(tr('fg.rb_title'))}</b><br>` + (ok.length ? esc(T('fg.rb_ok', { list: L(ok) })) + '<br>' : '')
+      + (lim.length ? esc(T('fg.rb_limited', { list: L(lim) })) + '<br>' : '')
+      + (diff.length ? esc(T('fg.rb_diff', { list: diff.map(k => catName(k) + ' (' + r.res[k].missing.join(', ') + ')').join('; ') })) : '');
+  }
+  async function caveatTr() {
+    if (lang === 'zhTW' || TK_LANG_FALLBACK[lang] === 'zhTW' || lang === 'cat') return null;
+    try { await tkLoadScript('js/firewall/firewall-analyzer-i18n.js'); } catch (e) { return null; }
+    const L = window.LANG_FW || (typeof LANG_FW !== 'undefined' ? LANG_FW : null);
+    return L ? k => (L[lang === 'ja' ? 'ja' : 'en'] || {})[k] || null : null;
+  }
+  async function generate() {
+    ERRS = G.validateForm(F);
+    renderAll();
+    if (ERRS.length) { const a = $('fg-errs'); a.scrollIntoView({ block: 'nearest' }); say(''); return false; }
+    try { await tkLoadScript('js/firewall/firewall-analyzer-converter.js'); } catch (e) { say(String(e.message || e), true); return false; }
+    const p = G.formToParsed(F);
+    OUT = Converter.convert(p, F.target); OUT_TARGET = F.target;
+    LAST_P = p;
+    await refreshCaveats();
+    say(T('fg.gen_ok', { vendor: G.targetInfo(F.target)[1], n: OUT.split('\n').length }));
+    LAST_RB = { run: true }; renderOut();
+    readback(OUT, F.target, JSON.parse(JSON.stringify(F)));
+    return true;
+  }
+  // 轉換提醒依目前語言重算（切換語言時也呼叫）
+  async function refreshCaveats() {
+    if (!LAST_P || typeof Converter === 'undefined') return;
+    const trFn = await caveatTr();
+    try { LAST_CAV = Converter.getConversionCaveats(LAST_P, OUT_TARGET, null, trFn); } catch (e) { LAST_CAV = []; }
+  }
+  function say(t, bad) { const m = $('fg-msg'); m.textContent = t; m.className = bad ? 'msg bad' : 'msg'; }
+
+  // 讀回：隱藏 iframe 只建一次，訊息以 id 對應；15 秒逾時
+  let frame = null, frameReady = null, seq = 0;
+  const target = () => (location.protocol === 'file:' || location.origin === 'null') ? '*' : location.origin;
+  function analyzerFrame() {
+    if (frameReady) return frameReady;
+    frameReady = new Promise((res, rej) => {
+      frame = document.createElement('iframe');
+      frame.hidden = true; frame.title = 'readback'; frame.src = 'firewall-analyzer-fixed.html?structcheck=1';
+      const to = setTimeout(() => { frameReady = null; rej(new Error('timeout')); }, 15000);
+      const on = e => { if (e.source === frame.contentWindow && e.data && e.data.type === '_naStructReady') { clearTimeout(to); window.removeEventListener('message', on); res(frame); } };
+      window.addEventListener('message', on);
+      document.body.appendChild(frame);
+    });
+    return frameReady;
+  }
+  async function readback(text, vendor, form) {
+    let r;
+    try {
+      const fr = await analyzerFrame(), id = ++seq;
+      r = await new Promise((res, rej) => {
+        const to = setTimeout(() => { window.removeEventListener('message', on); rej(new Error('timeout')); }, 15000);
+        const on = e => { if (e.source === fr.contentWindow && e.data && e.data.type === '_naFwParseResult' && e.data.id === id) { clearTimeout(to); window.removeEventListener('message', on); res(e.data); } };
+        window.addEventListener('message', on);
+        fr.contentWindow.postMessage({ type: '_naFwParse', id, text, vendor }, target());
+      });
+    } catch (e) { r = { error: String(e.message || e) }; }
+    if (text !== OUT) return;   // 讀回期間又重新產生
+    LAST_RB = r.error ? { error: r.error } : { res: G.compareReadback(form, r.parsed) };
+    window._fgLastReadback = LAST_RB;
+    renderRb();
+  }
+
+  // ── 事件 ──
+  function onField(e) {
+    const t = e.target, sec = t.getAttribute('data-sec');
+    if (!sec) return;
+    const r = F[sec][+t.getAttribute('data-row')], k = t.getAttribute('data-k');
+    r[k] = t.type === 'checkbox' ? t.checked : t.value;
+    // 名稱、埠、類型改變會影響其他表格的選項，change 時重繪（input 時只更新資料，避免打字中失去焦點）
+    if (e.type === 'change') { renderAll(); }
+  }
+  function goto(sec, row) {
+    const el = sec === 'base' ? $('fg-host') : document.querySelector(`#fg-${sec} tr[data-r="${row}"] input, #fg-${sec} tr[data-r="${row}"] select`);
+    if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); }
+  }
+  function download() {
+    const ext = (G.targetInfo(OUT_TARGET) || [])[3] || 'txt', name = (F.hostname || 'firewall').replace(/[^\w.-]+/g, '_') + '_' + OUT_TARGET + '.' + ext;
+    dlTxt(OUT, name);
+  }
+  function sendToAnalyzer() {
+    const name = (F.hostname || 'firewall') + '_' + OUT_TARGET + '.' + ((G.targetInfo(OUT_TARGET) || [])[3] || 'txt');
+    let wrote = false;
+    try { localStorage.setItem('_netAnalyzer_pending', JSON.stringify({ name, text: OUT, ts: Date.now(), vendor: null })); wrote = true; } catch (e) { /* 太大時直接開頁 */ }
+    const w = window.open('firewall-analyzer-fixed.html', '_blank');
+    if (wrote && !w) { try { localStorage.removeItem('_netAnalyzer_pending'); } catch (e) {} say(tr('fg.send_blocked'), true); }
+  }
+  function loadForm(f) { F = f; ERRS = []; OUT = ''; LAST_RB = null; LAST_CAV = []; LAST_P = null; renderAll(); renderOut(); say(''); }
+
+  function init() {
+    fillStatic(); renderAll(); renderOut();
+    const main = $('fg-main');
+    main.addEventListener('input', onField);
+    main.addEventListener('change', onField);
+    main.addEventListener('click', e => {
+      const add = e.target.closest('[data-add]'), del = e.target.closest('[data-del]'), go = e.target.closest('[data-goto]');
+      if (add) { const s = add.getAttribute('data-add'); F[s].push(SECS[s].row()); renderAll(); const rows = document.querySelectorAll(`#fg-${s} tr[data-r]`); const last = rows[rows.length - 1]; if (last) { const f = last.querySelector('input,select'); if (f) f.focus(); } }
+      else if (del) { F[del.getAttribute('data-del')].splice(+del.getAttribute('data-row'), 1); ERRS = []; renderAll(); }
+      else if (go) { e.preventDefault(); goto(go.getAttribute('data-goto'), +go.getAttribute('data-row')); }
+    });
+    $('fg-host').addEventListener('input', e => { F.hostname = e.target.value; });
+    $('fg-target').addEventListener('change', e => { F.target = e.target.value; F.model = ''; renderAll(); });
+    $('fg-model').addEventListener('change', e => { F.model = e.target.value; renderAll(); });
+    $('fg-gen').addEventListener('click', generate);
+    $('fg-demo').addEventListener('click', () => loadForm(G.demoForm()));
+    $('fg-clear').addEventListener('click', () => { if (confirm(tr('fg.clear_confirm'))) loadForm(empty()); });
+    $('fg-copy').addEventListener('click', () => {
+      const b = $('fg-copy'), done = () => { b.textContent = tr('fg.copied'); setTimeout(() => { b.textContent = tr('fg.btn_copy'); }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(OUT).then(done, done); else done();
+    });
+    $('fg-dl').addEventListener('click', download);
+    $('fg-send').addEventListener('click', sendToAnalyzer);
+    $('fg-lang-btns').addEventListener('click', e => { const b = e.target.closest('[data-fg-lang]'); if (b) setLang(b.getAttribute('data-fg-lang')); });
+    $('fg-lang-sel').addEventListener('change', e => { if (e.target.value) setLang(e.target.value); });
+    $('tools-nav-btn').addEventListener('click', e => toggleToolsNav(e));
+    if (typeof tkShortcuts === 'function') tkShortcuts({ run: generate });
+    if (typeof tkHandoffScan === 'function') tkHandoffScan();   // 只清理過期的交接 key，本頁不消費
+    if (/[?&]demo=1(?:&|$)/.test(location.search)) { loadForm(G.demoForm()); generate(); }
+  }
+  window.FwGenApp = { redraw: () => { fillStatic(); renderAll(); renderOut(); }, generate, loadForm, getForm: () => F, getOutput: () => OUT, setLang };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();

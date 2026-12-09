@@ -29,6 +29,7 @@ Grouped the same way as the entry page cards:
 | | 🧵 Multi-device cabling topology 🧪 | A feature of the switch config parser's inventory: port-to-port cabling from LLDP/CDP and custom links (opens directly from the entry page card) |
 | Build and convert | 🛠️ [Switch Config Generator](#️-switch-config-generator) | Generate switch configs from a form, or import an existing config to edit |
 | | ✏️ [Topology Designer](#️-topology-designer-experimental) 🧪 | Choose models across vendors, drag switches around, set the linking ports, then send each switch to the generator |
+| | 🧱 [Firewall Config Generator](#-firewall-config-generator-experimental) 🧪 | Build configs for 13 firewall vendors from a form and read them back with the Firewall Analyzer |
 | Data handling | 🔒 [Config Anonymizer](#-config-anonymizer) | Mask IPs, user names, passwords and other sensitive data before sharing a config |
 | | 🛰️ Threat intel list builder (`threat-intel-builder.html`) | Build IP, domain, hash and ASN lists from public intel sources and send them to the log analyzer |
 | Quick checks | 🔐 Website certificate check, 🩺 device version check | Views inside the entry page; see [Entry Page](#-entry-page) |
@@ -130,6 +131,16 @@ Every feature view has a "Back to start" button and can be opened directly by UR
 - Warnings are graded by impact when the two ends differ: a different native VLAN, mode or access VLAN (VLANs get bridged or cut off) is red; different allowed VLANs (only some VLANs pass) is yellow and lists which VLANs actually pass and which are dropped.
 - The designer only sets the ports that link devices; "Send to generator" opens each switch in the switch config generator with its hostname, vendor, model, VLANs and link ports filled in, where access ports, SVIs, routing and other details are finished.
 - Designs can be downloaded and loaded back (JSON).
+
+## 🧱 Firewall Config Generator (experimental)
+
+`firewall-config-generator.html`
+
+- Pick the target vendor (FortiGate, Palo Alto, Cisco ASA / FTD, Juniper SRX, Check Point, SonicWall, Sophos, Zyxel, EdgeRouter, MikroTik, pfSense, OpenWrt) and model; interface ports are chosen from that model's port list, with ports already in use marked.
+- The form covers interfaces (including VLAN sub-interfaces), address objects and groups, services, rules, static routes, port forwarding (VIP / destination NAT) and admin accounts; interface fields in rules, routes and VIPs only offer interfaces you have created.
+- Names, addresses, ports and references are checked before generating; problems are listed, the row is highlighted, and clicking an item jumps to the field.
+- The output is read back with the Firewall Analyzer and compared by category (interfaces, objects, services, rules, routes, VIPs, accounts); categories a format does not keep (for example, MikroTik has no service objects) are labelled separately.
+- Copy, download, or send it straight to the Firewall Analyzer for a health check. Passwords are not written out.
 
 ## 🔒 Config Anonymizer
 
