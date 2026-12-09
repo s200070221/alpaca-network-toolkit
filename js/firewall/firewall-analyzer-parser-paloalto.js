@@ -1042,7 +1042,8 @@ const PaloAltoParser = (() => {
     if (isXml(text)) {
       // PAN NAT rules under <nat><rules>
       const natContent = vsysXml !== undefined ? vsysXml : text;
-      const natBlock = xv(natContent,'nat') || (vsysXml!==undefined?'':xv(text,'nat')) || natContent;
+      // 沒有 <nat> 區塊＝沒有 NAT 規則；不可退回整份設定，否則 zone、位址等 entry 都會被當成 NAT
+      const natBlock = xv(natContent,'nat') || (vsysXml!==undefined?'':xv(text,'nat')) || '';
       xblks(natBlock, 'entry').forEach((e, i) => {
         const inner = e._inner;
         const name  = xname(e) || `NAT-${i+1}`;

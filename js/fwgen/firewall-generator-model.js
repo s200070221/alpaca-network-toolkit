@@ -23,7 +23,7 @@
   // 可自動分配的資料埠：排除型號資料標 mgmt 的管理／HA 埠（使用者手動選仍可用）
   function dataPorts(target, modelId) {
     const m = modelsFor(target).find(x => x.id === modelId);
-    return m ? m.ports.filter(p => !p.mgmt).map(p => p.name) : [];
+    return m ? m.ports.filter(p => !p.mgmt && !p.ha).map(p => p.name) : [];   // 管理埠與 HA 埠不分配給資料介面
   }
 
   const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_.\-\/:]{0,62}$/;

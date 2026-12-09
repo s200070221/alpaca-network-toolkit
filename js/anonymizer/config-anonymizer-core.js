@@ -67,6 +67,7 @@ function setLang(code) {
     else el.textContent = tr(k);
   });
   document.querySelectorAll('[data-i18n-title]').forEach(function(el) { el.title = tr(el.dataset.i18nTitle); });
+  { const ac = document.getElementById('alpaca-corner'); if (ac) ac.title = tr('egg.alpaca_title'); }   // 羊駝角落在開頁時建立，切換語言要一起更新
   document.querySelectorAll('[data-tip-key]').forEach(function(el) { var t = tr(el.dataset.tipKey); if (t && t !== el.dataset.tipKey) el.dataset.tip = t; });
   // optgroup labels
   var fwGrp = document.getElementById('optgrp-fw');
