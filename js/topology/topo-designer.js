@@ -1914,7 +1914,7 @@
   function render() {
     $('td-canvas').innerHTML = D.devices.length ? canvasSvg(D, sel, T, viewOpts())
       : `<div class="hint">${esc(tr('td.empty_canvas'))}</div><div class="row" style="margin-top:6px"><button class="btn primary" type="button" data-td-empty="wiz">${esc(tr('td.wiz_open'))}</button><button class="btn" type="button" data-td-empty="add">${esc(tr('td.empty_add'))}</button><button class="btn" type="button" data-td-empty="demo-multi">${esc(tr('td.demo_multi'))}</button><button class="btn" type="button" data-td-empty="demo">${esc(tr('td.demo'))}</button></div>`;
-    $('td-demo').hidden = $('td-demo-multi').hidden = !D.devices.length;   // 空畫布時提示裡已有「載入範例設計」
+    $('td-demo').hidden = $('td-demo-multi').hidden = $('td-wiz-open').hidden = !D.devices.length;   // 空畫布時提示裡已有「載入範例設計」與「快速建立」（UX79）
     // 三步驟引導（UX63）：都完成後隱藏；點選捲到對應表單
     const steps = designSteps(D), se = $('td-steps');
     se.hidden = steps.every(Boolean);
@@ -2570,7 +2570,7 @@
     $('td-wiz-next').addEventListener('click', wizNext);
     // Enter 下一步（最後一步建立）、Esc 關閉（XN252）
     $('td-wiz').addEventListener('keydown', e => {
-      if (e.key === 'Escape') { e.preventDefault(); wizStep = 0; renderWizard(); $('td-wiz-open').focus(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); wizStep = 0; renderWizard(); ($('td-wiz-open').hidden ? document.querySelector('[data-td-empty="wiz"]') || $('td-wiz-open') : $('td-wiz-open')).focus(); return; }
       if (e.key !== 'Enter' || e.isComposing || !/^(INPUT|SELECT)$/.test(e.target.tagName)) return;
       e.preventDefault();
       if (wizStep < WIZ_STEPS) wizNext(); else if (!$('td-wiz-build').disabled) buildWizard();

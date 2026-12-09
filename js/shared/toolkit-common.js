@@ -543,3 +543,58 @@ function tkModelLabel(label) {
   do { prev = s; s = s.replace(/\s*[（(][^()（）]*[一-鿿][^()（）]*[)）]/g, ''); } while (s !== prev);
   return s.replace(/\s*[一-鿿]+/g, '').replace(/\s{2,}/g, ' ').trim() || String(label);
 }
+
+// ── 型號選單（UX79）─────────────────────────────────────────
+// 防火牆型號埠數摘要：資料埠依速度與介質分組（管理埠、HA 埠不算），例「8×1G + 2×10G SFP」
+function tkPortSummary(ports) {
+  var order = [], cnt = Object.create(null);
+  (ports || []).forEach(function (p) {
+    if (!p || p.mgmt || p.ha) return;
+    var k = (p.speed || '?') + (p.media === 'sfp' ? ' SFP' : '');
+    if (!(k in cnt)) { cnt[k] = 0; order.push(k); }
+    cnt[k]++;
+  });
+  return order.map(function (k) { return cnt[k] + '×' + k; }).join(' + ');
+}
+function tkFwModelLabel(m) {
+  var s = tkPortSummary(m && m.ports);
+  return String((m && (m.label || m.id)) || '') + (s ? ' (' + s + ')' : '');
+}
+// 長選單篩選：在 select 前加輸入框，只留標籤或值含輸入文字的選項（不分大小寫、忽略空白與 -_）；
+// 選項少於 minOptions、select 隱藏時輸入框一起隱藏；選單重繪時清掉篩選文字；Enter 選第一個相符的選項
+var TK_FILTER_TEXT = { zhTW: '篩選型號…', en: 'Filter models…', ja: '型番で絞り込み…' };
+function tkSelectFilter(sel, minOptions) {
+  if (!sel || sel._tkFilter || typeof MutationObserver === 'undefined') return null;
+  var inp = document.createElement('input');
+  inp.type = 'search'; inp.className = 'tk-sel-filter'; inp.autocomplete = 'off';
+  sel._tkFilter = inp;
+  var norm = function (v) { return String(v || '').toLowerCase().replace(/[\s\-_]/g, ''); };
+  var ph = function () {
+    var l = (document.documentElement && document.documentElement.lang) || '';
+    var t = /^ja/i.test(l) ? TK_FILTER_TEXT.ja : /^zh/i.test(l) ? TK_FILTER_TEXT.zhTW : TK_FILTER_TEXT.en;
+    inp.placeholder = t; inp.setAttribute('aria-label', t); inp.title = t;
+  };
+  var apply = function () {
+    var q = norm(inp.value);
+    Array.prototype.forEach.call(sel.options, function (o) {
+      o.hidden = !!q && !!o.value && norm(o.text).indexOf(q) < 0 && norm(o.value).indexOf(q) < 0 && !o.selected;
+    });
+    inp.hidden = sel.hidden || sel.style.display === 'none' || sel.options.length < (minOptions || 15);
+    inp.disabled = sel.disabled;
+  };
+  inp.addEventListener('input', apply);
+  inp.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    var q = norm(inp.value);
+    var hit = Array.prototype.find.call(sel.options, function (o) { return o.value && (norm(o.text).indexOf(q) >= 0 || norm(o.value).indexOf(q) >= 0); });
+    if (hit && sel.value !== hit.value) { sel.value = hit.value; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+  });
+  // 選項重繪（換廠牌、選定型號後重新產生選單）時清掉篩選文字，避免新清單全被藏起來
+  new MutationObserver(function (ms) { if (ms.some(function (m) { return m.type === 'childList'; })) inp.value = ''; apply(); })
+    .observe(sel, { childList: true, attributes: true, attributeFilter: ['style', 'hidden', 'disabled'] });
+  new MutationObserver(ph).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  sel.parentNode.insertBefore(inp, sel);
+  ph(); apply();
+  return inp;
+}

@@ -1405,7 +1405,7 @@ function buildConvPortMapHtml(o){
   if(o.srcModel) h+=`<div style="font-size:12px;margin-bottom:6px">${tr('pm.src_model').replace('{model}',esc(o.srcModel))}</div>`;
   if(!o.models.length) return h+`<div style="font-size:12px;color:var(--text-dim)">${tr('pm.no_models').replace('{vendor}',esc(o.targetName))}</div></div>`;
   h+=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><label style="font-size:12px">${tr('pm.model_label')}</label>
-    <select data-pm="model" style="${sel}"><option value="">${tr('pm.model_none')}</option>${o.models.map(m=>`<option value="${esc(m.id)}"${m.id===o.modelId?' selected':''}>${esc(m.label)}</option>`).join('')}</select>`;
+    <select data-pm="model" style="${sel}"><option value="">${tr('pm.model_none')}</option>${o.models.map(m=>`<option value="${esc(m.id)}"${m.id===o.modelId?' selected':''}>${esc(tkFwModelLabel(m))}</option>`).join('')}</select>`;
   if(o.sug) h+=`<button type="button" class="btn btn-sm" data-pm="apply">${tr('pm.apply')}</button>
     <button type="button" class="btn btn-ghost btn-sm" data-pm="reset">${tr('pm.reset')}</button>
     <button type="button" class="btn btn-ghost btn-sm" data-pm="clear">${tr('pm.clear')}</button>

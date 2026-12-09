@@ -77,7 +77,7 @@
     $('fg-host').value = F.hostname;
     $('fg-target').innerHTML = opts(G.TARGETS.map(t => [t[0], t[1]]), F.target);
     const ms = G.modelsFor(F.target);
-    $('fg-model').innerHTML = `<option value="">${esc(tr('fg.model_none'))}</option>` + ms.map(m => `<option value="${esc(m.id)}"${m.id === F.model ? ' selected' : ''}>${esc(tkModelLabel(m.label))}</option>`).join('');
+    $('fg-model').innerHTML = `<option value="">${esc(tr('fg.model_none'))}</option>` + ms.map(m => `<option value="${esc(m.id)}"${m.id === F.model ? ' selected' : ''}>${esc(tkFwModelLabel(m))}</option>`).join('');
     $('fg-model').disabled = !ms.length;
     const ps = G.portChoices(F.target, F.model), used = new Set(F.interfaces.map(r => r.port));
     const off = ps.length ? [...new Set(F.interfaces.map(r => r.port).filter(p => p && !ps.includes(p)))] : [];
@@ -336,6 +336,7 @@
     $('fg-host').addEventListener('input', e => { F.hostname = e.target.value; markDirty(); });
     // 換廠牌時自動選第一個型號，不在新型號的埠標紅並提供「依順序對應」
     $('fg-target').addEventListener('change', e => { F.target = e.target.value; F.model = (G.modelsFor(F.target)[0] || {}).id || ''; markDirty(); renderAll(); });
+    if (typeof tkSelectFilter === 'function') tkSelectFilter($('fg-model'));   // 型號多時可輸入篩選（UX79）
     $('fg-model').addEventListener('change', e => { F.model = e.target.value; markDirty(); renderAll(); });
     $('fg-gen').addEventListener('click', generate);
     $('fg-demo').addEventListener('click', () => loadForm(G.demoForm()));

@@ -93,3 +93,6 @@
 #tk-keys td:first-child{white-space:nowrap;width:1%}
 #tk-keys kbd{font-family:ui-monospace,Consolas,monospace;font-size:12px;padding:1px 6px;border:1px solid var(--border,#ccc);border-bottom-width:2px;border-radius:4px}
 #tk-keys .tk-keys-close{margin-top:12px;float:right;padding:5px 14px;border-radius:6px;border:1px solid var(--border,#ccc);background:transparent;color:inherit;cursor:pointer;font-size:12px}
+/* 型號選單篩選（UX79，tkSelectFilter） */
+.tk-sel-filter{width:150px;max-width:100%;margin:0 6px 4px 0;padding:4px 8px;font-size:12px;border:1px solid var(--border,#ccc);border-radius:6px;background:transparent;color:inherit;box-sizing:border-box}
+.tk-sel-filter[hidden]{display:none}

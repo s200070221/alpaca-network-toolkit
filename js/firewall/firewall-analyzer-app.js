@@ -2461,7 +2461,8 @@ function onParsed(){
     const models=_wz.target?FwPortMap.modelsOf(_wz.target):[];
     const cur=st.converted?_pm.model:_wz.model;
     const mSel=$('conv-wz-model');
-    mSel.innerHTML=`<option value="">${tr('wz.model_none')}</option>`+models.map(m=>`<option value="${esc(m.id)}"${m.id===cur?' selected':''}>${esc(m.label)}</option>`).join('');
+    mSel.innerHTML=`<option value="">${tr('wz.model_none')}</option>`+models.map(m=>`<option value="${esc(m.id)}"${m.id===cur?' selected':''}>${esc(tkFwModelLabel(m))}</option>`).join('');
+    if(typeof tkSelectFilter==='function')tkSelectFilter(mSel);   // 型號多時可輸入篩選（UX79）
     mSel.style.display=$('conv-wz-model-lbl').style.display=models.length?'':'none';
     $('conv-wz-go').disabled=!st.srcOk||!_wz.target;
     $('conv-wz-dl').style.display=st.converted?'inline-flex':'none';
