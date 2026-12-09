@@ -711,6 +711,7 @@ function buildQuerySectionHtml(qvdoms, isFortiGate, qintfs, wiRules){
         </div>
         <div id="batch-result" style="margin-top:14px"></div>
         <div id="tighten-result"></div>
+        <div id="loghits-result"></div>
       </div>
       ${buildWhatIfHtml(wiRules||[])}
       ${isFortiGate ? buildAllowRequestHtml(qvdoms) : ''}
@@ -1006,6 +1007,27 @@ function buildObservedTrafficHtml(items, isFortiGate){
   return h+'</tbody></table></div></div>';
 }
 window.buildObservedTrafficHtml=buildObservedTrafficHtml;
+
+// log 流量標到規則（XN257）：h 為 fwPolicyLogHits() 結果；命中最多的前 20 條與這批 log 沒有流量的放行規則
+function buildLogHitsHtml(h){
+  if(!h||!h.rows) return '';
+  const MAX=20;
+  const idCell=p=>`<span class="clickable-cell mono" data-jump-policy="${esc(String(p.id))}">${esc(String(p.id))}</span>${p.name?' '+esc(p.name):''}${p._vdom?` <span style="color:var(--text-dim)">[${esc(p._vdom)}]</span>`:''}`;
+  let x=`<div id="loghits-card" style="margin-top:14px;border:1px solid var(--border);border-radius:6px;padding:10px 12px">
+    <div style="font-size:14px;font-weight:600;margin-bottom:4px">🧮 ${esc(tr('lh.title'))}</div>
+    <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">${esc(tr('lh.hint'))}</div>`;
+  if(h.hits.length){
+    x+=`<div class="tbl-wrap"><table class="data-tbl"><thead><tr><th>${esc(tr('batch.col_policy'))}</th><th>${esc(tr('batch.col_count'))}</th><th>${esc(tr('tighten.col_rows'))}</th></tr></thead><tbody>`;
+    h.hits.slice(0,MAX).forEach(e=>{x+=`<tr><td>${idCell(e.policy)}</td><td class="mono">${e.total}</td><td class="mono">${e.rows}</td></tr>`;});
+    x+='</tbody></table></div>';
+    if(h.hits.length>MAX) x+=`<div style="font-size:11px;color:var(--text-dim)">${esc(tr('tighten.more').replace('{n}',h.hits.length-MAX))}</div>`;
+  }
+  if(h.unassigned) x+=`<div style="font-size:11px;color:var(--text-dim);margin-top:6px">${esc(tr('lh.unassigned').replace('{n}',h.unassigned))}</div>`;
+  x+=`<div data-lh-idle="${h.idle.length}" style="font-size:13px;font-weight:600;margin-top:10px">${esc(tr('lh.idle').replace('{n}',h.idle.length))}</div>`;
+  if(h.idle.length) x+=`<div style="font-size:12px;line-height:1.9">${h.idle.slice(0,50).map(idCell).join('<span style="color:var(--text-dim)"> · </span>')}${h.idle.length>50?` <span style="color:var(--text-dim)">${esc(tr('tighten.more').replace('{n}',h.idle.length-50))}</span>`:''}</div>`;
+  return x+'</div>';
+}
+window.buildLogHitsHtml=buildLogHitsHtml;
 
 // WiFi Analysis Renderer（原封不動從 app.js 搬移，本來就是零 PARSED/ST/document. 依賴的
 // 純函式，只需要 tr/esc/pill 即可安全獨立成檔案）

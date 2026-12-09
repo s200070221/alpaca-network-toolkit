@@ -34,6 +34,12 @@
     localStorage.removeItem('_netAnalyzer_fwWwanEvents');
     if (window._fwSetWwanEvents) window._fwSetWwanEvents(ev);
   }
+  // 情資整理頁 → 防火牆（XN256）：情資位址清單只存記憶體，載入設定後在稽核頁比對
+  var it = parsed['_netAnalyzer_intelFw'];
+  if (it) {
+    localStorage.removeItem('_netAnalyzer_intelFw');
+    if (window._fwSetIntelList) window._fwSetIntelList(it);
+  }
 })();
 
 // 初始化語言

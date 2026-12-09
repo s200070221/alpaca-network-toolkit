@@ -218,6 +218,8 @@ const CloudSGParser = (() => {
       utm: { av: '-', ips: '-', webfilter: '-', appctrl: '-' }, status: 'enable',
       users: '-', groups: '-', comments: o.comment || '', _vdom: o.vdom, chain: o.chain, ruleNum: String(o.ruleNum),
       srcPort: o.srcPort || '',
+      // Azure NSG 預設規則（XN259）：只給跨群組重複判斷略過，其他稽核照舊
+      ...(o.cloudDefault ? { cloudDefault: true } : {}),
     };
   }
   // 解析器自己產生的說明依介面語言組字（UX72）：K(key, vars) 為翻譯片段、字串為設定原文，N(parts, sep) 記下片段；
@@ -336,7 +338,7 @@ const CloudSGParser = (() => {
           src: azAddr(r.sourceAddressPrefix, r.sourceAddressPrefixes, r.sourceApplicationSecurityGroups, vdom, out),
           dst: azAddr(r.destinationAddressPrefix, r.destinationAddressPrefixes, r.destinationApplicationSecurityGroups, vdom, out),
           service: azService(r), action: allow ? 'accept' : 'deny', actionRaw: r.access || '',
-          comment: N([r.def && K('cl.def'), r.description || ''], 'colon'), srcPort: srcPorts.join(','),
+          comment: N([r.def && K('cl.def'), r.description || ''], 'colon'), srcPort: srcPorts.join(','), cloudDefault: r.def,
         }));
       });
       out.groups.push({ name: vdom, id: n.id || '-', vpc: n.location || '-', desc: '', tag: '' });

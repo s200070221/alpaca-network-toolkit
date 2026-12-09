@@ -33,6 +33,8 @@ const App = (() => {
   // 批次查詢結果快取（2026-09-29 新增），供匯出按鈕使用；重新解析新檔案時清除
   let LAST_BATCH_RESULTS = null;
   let LAST_TIGHTEN = [];  // 依實際流量收斂建議（第二十六輪 SA），隨批次查詢更新
+  let LAST_LOG_HITS = null;  // log 流量標到規則（XN257）：fwPolicyLogHits() 結果，規則表名稱格依此加小標
+  let _fwIntel = null;        // 情資清單（XN256）：fwIntelSanitize() 結果，只存記憶體
   // 無法解析設定檔回報（2026-09-29 新增）：上傳檢查時未命中任何廠牌簽章的欄位廠牌（如 'fortigate'）
   // 與本次上傳的第一個欄位廠牌，供 renderReportBar()／_sendReportToAnonymizer() 使用
   let REPORT_UNKNOWN_SLOTS = [], REPORT_FIRST_SLOT_VENDOR = '';
@@ -726,7 +728,7 @@ const App = (() => {
       // 開過 Query 分頁，切換到新檔案後直接按「查詢追蹤結果」CSV 匯出按鈕會拿到
       // 舊檔案的過期查詢結果（唯讀稽核發現的既有 bug）
       LAST_QUERY_TRACE = null;
-      LAST_BATCH_RESULTS = null; LAST_TIGHTEN = [];
+      LAST_BATCH_RESULTS = null; LAST_TIGHTEN = []; LAST_LOG_HITS = null;
       _whatIf = []; LAST_WHATIF = null;
       // WiFi analysis（2026-08-19 擴大：原僅 FortiGate，對外查證後新增 mikrotik/openwrt/
       // pfsense 三家「自身即為 AP」架構的廠牌，合併各自 vaps 並重新計算共用 summary；
@@ -1052,7 +1054,9 @@ function onParsed(){
     showSection(_onlyWlcUpload()&&WIFI_DATA?'wifi':'summary');
     _applyPendingFwQuery();
     if(_fwWwanEvents&&!_fwPendingQuery)showSection('wwan');
+    if(_fwIntel&&!_fwPendingQuery&&!_fwWwanEvents)showSection('audit');
     if(window._fwRenderFwwwBar)window._fwRenderFwwwBar();
+    if(window._fwRenderIntelBar)window._fwRenderIntelBar();
     renderNextBar();
   }
 
@@ -1287,7 +1291,7 @@ function onParsed(){
           return `<tr>
             <td class="mono" style="color:var(--text-dim);text-align:center">${evalOrderDisplay}</td>
             <td class="mono" style="color:var(--accent)">${esc(r.id)}</td>
-            <td style="font-weight:500">${esc(r.name)}${_reverseShadow[r.id]?`<span class="pill p-deny" style="font-size:9px;padding:1px 5px;margin-left:5px;cursor:help" title="${tr('policy.shadow_by').replace('{0}',_reverseShadow[r.id])}">&#x1F534; ${tr('policy.shadowed')}</span>`:''}</td>
+            <td style="font-weight:500">${esc(r.name)}${_fwLogBadge(r)}${_reverseShadow[r.id]?`<span class="pill p-deny" style="font-size:9px;padding:1px 5px;margin-left:5px;cursor:help" title="${tr('policy.shadow_by').replace('{0}',_reverseShadow[r.id])}">&#x1F534; ${tr('policy.shadowed')}</span>`:''}</td>
             <td class="mono" style="color:var(--text-dim)">${esc(r.srcIntf)}</td>
             <td class="mono" style="color:var(--text-dim)">${esc(r.dstIntf)}</td>
             ${addrCell(r.srcAddr)}
@@ -1646,6 +1650,8 @@ function onParsed(){
         const _nm = analyzeNamingConvention(PARSED, _loadNamingRules()), _ex = analyzeExpiredRules(PARSED, { keywords: _loadExpiryKeywords() });
         const _blocks = [
           [buildShadowHtml(_sh), _sh.length], [buildDenyBlockHtml(_db), _db.length], [buildMergeHtml(_mg), _mg.length],
+          // 情資位址比對（XN256）：收到情資整理頁的清單才有這一塊，放在最前面
+          ...(_fwIntel ? (() => { const _ie = analyzeIntelExposure(PARSED, _fwIntel); return [[buildIntelExposureHtml(_ie, _fwIntel), _ie.hits.length]]; })() : []),
           [buildDuplicateHtml(_dup), _dup.length], [buildUnusedHtml(_un), _un.unusedAddrs.length + _un.unusedSvcs.length], [buildDuplicateObjectsHtml(_do), _do.length],
           [buildComplianceHtml(_co, buildFirewallAuditEvidence(_fwEvidenceSources(), _co), PARSED.vendor, _fwAuditMarks(), _fwAuditReviewer()), 1],
           [buildExposedServicesHtml(_exp), (_exp.items || []).length],
@@ -1669,6 +1675,8 @@ function onParsed(){
           [buildDisabledPoliciesHtml(_dis), _dis.length], [buildCrossVdomHtml(_xv), _xv.length], [buildMissingCommentsHtml(_mc), _mc.length],
           [buildOversizedGroupsHtml(_og), _og.length], [buildNamingConventionHtml(_nm, _loadNamingRules()), (_nm.results || []).length + (_nm.errors || []).length],
           [buildExpiredRulesHtml(_ex, _loadExpiryKeywords()), (_ex.results || []).length],
+          // 雲端規則跨群組重複（XN259）：只有雲端設定才有這一塊，屬建議、不計入稽核總數
+          ...(window.fwIsCloudOnly(PARSED) ? (() => { const _cg = analyzeCloudGroupDup(PARSED); return [[buildCloudGroupDupHtml(_cg), _cg.rules.length + _cg.sameGroups.length]]; })() : []),
         ];
         const _clean = _blocks.filter(b => !b[1]);
         const _cleanHtml = (_zoneHtml || _clean.length)
@@ -1903,7 +1911,8 @@ function onParsed(){
   function _jumpToPolicy(id) {
     showSection('policies');
     setTimeout(() => {
-      const tds = document.querySelectorAll('#tbl-wrap tbody tr td:first-child');
+      // 第 1 欄是評估順序、第 2 欄才是規則 ID（XN259 修正：原本比對第 1 欄，規則編號與順序不同時跳錯列）
+      const tds = document.querySelectorAll('#tbl-wrap tbody tr td:nth-child(2)');
       for (const td of tds) {
         if (td.textContent.trim() === String(id)) {
           const row = td.closest('tr');
@@ -1916,6 +1925,20 @@ function onParsed(){
     }, 120);
   }
   window._jumpToPolicy = _jumpToPolicy;
+  // 規則表名稱格的 log 小標（XN257）：批次查詢帶 log 筆數時，命中的規則標「log ×N」、沒有流量的放行規則標灰色「log 0」
+  function _fwLogBadge(p) {
+    const h = LAST_LOG_HITS;
+    if (!h || !h.rows) return '';
+    if (!h._map) { h._map = new Map(h.hits.map(e => [e.policy, e.total])); h._idle = new Set(h.idle); }
+    if (h._map.has(p)) return `<span class="pill p-info" data-log-hit="${h._map.get(p)}" style="font-size:9px;padding:1px 5px;margin-left:5px" title="${esc(tr('lh.badge_tip'))}">log ×${h._map.get(p)}</span>`;
+    if (h._idle.has(p)) return `<span class="pill" data-log-hit="0" style="font-size:9px;padding:1px 5px;margin-left:5px;opacity:.6" title="${esc(tr('lh.badge_idle'))}">log 0</span>`;
+    return '';
+  }
+  // 新區塊（XN256／XN257／XN259）以 data-jump-policy 帶規則 ID，事件代理跳到規則表
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('[data-jump-policy]');
+    if (t) _jumpToPolicy(t.dataset.jumpPolicy);
+  });
 
   // 接受風險標記（2026-09-24 新增）：localStorage 'fw_accepted_risks' = {[hostname]: [key,...]}，
   // key 為 computeFirewallHealth() issues[].key。依裝置 hostname 分開保存，換分析另一台裝置不會
@@ -3217,6 +3240,8 @@ function onParsed(){
     LAST_TIGHTEN = analyzeObservedTraffic(LAST_BATCH_RESULTS, PARSED);
     el.innerHTML = buildBatchQueryResultHtml(LAST_BATCH_RESULTS, errors, { parsed: PARSED, vdom });
     const tg = $('tighten-result'); if (tg) tg.innerHTML = buildObservedTrafficHtml(LAST_TIGHTEN, PARSED.vendor === 'FortiGate');
+    LAST_LOG_HITS = LAST_BATCH_RESULTS.some(r => r.count != null) ? fwPolicyLogHits(LAST_BATCH_RESULTS, PARSED.policies) : null;
+    const lh = $('loghits-result'); if (lh) lh.innerHTML = buildLogHitsHtml(LAST_LOG_HITS);
     _fwReplyBatchToLog(el);
   };
   // 把批次查詢的判斷結果回傳給開啟本頁的 log 分析（XN131）：只送連線與 accept／deny／mixed／unknown，
@@ -4057,6 +4082,26 @@ function onParsed(){
       + ` <button type="button" class="btn btn-ghost btn-sm" data-fwww-cancel>${esc(tr('fwq.cancel'))}</button>`;
   }
   window._fwRenderFwwwBar = renderFwwwBar;
+  // 情資整理頁 → 防火牆（XN256）：eggs.js 取出 `_netAnalyzer_intelFw` 後呼叫，驗證後只存記憶體；
+  // 還沒載入設定時顯示提示列，載入後在稽核頁加「情資位址比對」區塊並切到稽核頁
+  window._fwSetIntelList = function(obj) {
+    const v = fwIntelSanitize(obj); if (!v) return;
+    _fwIntel = v;
+    renderFwIntelBar();
+    if (PARSED) showSection('audit');
+  };
+  function renderFwIntelBar() {
+    const b = $('fwintel-bar'); if (!b) return;
+    if (!_fwIntel || PARSED) { b.style.display = 'none'; b.innerHTML = ''; return; }
+    b.style.display = 'block';
+    b.innerHTML = esc(tr('fwi.pending').replace('{n}', _fwIntel.n).replace('{page}', tr('nav.audit')))
+      + ` <button type="button" class="btn btn-ghost btn-sm" data-fwintel-cancel>${esc(tr('fwq.cancel'))}</button>`;
+  }
+  window._fwRenderIntelBar = renderFwIntelBar;
+  $('fwintel-bar').addEventListener('click', e => {
+    if (!(e.target.closest && e.target.closest('[data-fwintel-cancel]'))) return;
+    _fwIntel = null; renderFwIntelBar();
+  });
   $('fwww-bar').addEventListener('click', e => {
     if (!(e.target.closest && e.target.closest('[data-fwww-cancel]'))) return;
     _fwWwanEvents = null; renderFwwwBar();

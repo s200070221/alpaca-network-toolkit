@@ -834,6 +834,24 @@ function runBatchPolicyQuery(rows, vdomFilter, PARSED, opts) {
       hasFqdn: results.some(x => x.hasFqdn), svcUnknown: results.some(x => x.svcUnknown), combos: results.length, acceptCount, check, nat, policyRef: single, ...(qDst ? { qDst, qPort } : {}) };
   });
 }
+// log 流量標到規則（XN257）：results 為 runBatchPolicyQuery() 結果，只看帶 count 的列（log 分析批次送來）。
+// 命中單一規則的列依規則累加 log 筆數（total）與連線組數（rows）；多規則或沒有命中規則的列計入 unassigned。
+// idle：啟用、非平台內建、沒有任何一列命中的放行規則——只代表這批 log 涵蓋的時間與設備
+function fwPolicyLogHits(results, policies) {
+  const rows = (results || []).filter(r => r && r.count != null);
+  const by = new Map();
+  let unassigned = 0;
+  rows.forEach(r => {
+    const n = Number(r.count) > 0 ? Number(r.count) : 0;
+    if (!r.policyRef) { unassigned += n; return; }
+    const e = by.get(r.policyRef) || { policy: r.policyRef, total: 0, rows: 0 };
+    e.total += n; e.rows++;
+    by.set(r.policyRef, e);
+  });
+  const hits = [...by.values()].sort((a, b) => b.total - a.total);
+  const idle = rows.length ? (policies || []).filter(p => p && !p.platformRule && !/^disable$/i.test(p.status || '') && p.action === 'accept' && !by.has(p)) : [];
+  return { hits, idle, unassigned, rows: rows.length };
+}
 // 規則變更模擬（2026-10-06，第十二輪 MD）：在 parsed 的副本上套用變更，不動原物件。
 // changes：[{op, idx, target?}]，idx／target 為原始 policies 陣列的索引（多 VDOM 時規則 ID 可能重複，以索引
 // 指定才不會混淆）；op：disable／enable／delete／accept／deny（改動作）／move（移到 target 之前，target 為

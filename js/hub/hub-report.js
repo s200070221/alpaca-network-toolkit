@@ -130,14 +130,32 @@ function _hsEggs(list) {
     if (up && !seen('_hsEggComeback_' + up.ts)) showEggToast(tr('egg.comeback').replace('{name}', _hsName(up)).replace('{old}', up.history[0].score).replace('{new}', up.score));
   } catch (e) { /* sessionStorage 不可用時略過 */ }
 }
-function buildHubHealthReport(list, now, unstable, design) {
+// 情資清單更新時間（XN258）：情資整理頁在 `_netAnalyzer_intelLastCounts` 記下整理日期（at）與各來源日期（src）；
+// 取最新的一個，超過 HS_INTEL_STALE_DAYS 天回傳 {at, days}，否則（含沒用過情資整理頁）回傳 null
+const HS_INTEL_KEY = '_netAnalyzer_intelLastCounts', HS_INTEL_STALE_DAYS = 7;
+function _readIntelFreshness(now) {
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(HS_INTEL_KEY) || 'null'); } catch (e) { o = null; }
+  if (!o || typeof o !== 'object') return null;
+  const ok = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) && Number.isFinite(Date.parse(v.slice(0, 10) + 'T00:00:00Z'));
+  const dates = [];
+  if (ok(o.at)) dates.push(o.at.slice(0, 10));
+  if (o.src && typeof o.src === 'object') Object.keys(o.src).slice(0, 200).forEach(k => { const v = o.src[k]; if (v && ok(v.at)) dates.push(v.at.slice(0, 10)); });
+  if (!dates.length) return null;
+  const at = dates.sort().pop();
+  const days = Math.floor(((now || Date.now()) - Date.parse(at + 'T00:00:00Z')) / 86400000);
+  return days > HS_INTEL_STALE_DAYS ? { at, days } : null;
+}
+const _hsIntelText = i => tr('hs.intel_stale').replace('{d}', i.days).replace('{date}', i.at);
+function buildHubHealthReport(list, now, unstable, design, intel) {
   const devs = list.filter(x => x.tool !== 'log_analyzer');
   const logs = list.filter(x => x.tool === 'log_analyzer');
   const L = [`# ${tr('hs.report_title')}`, '', `- ${tr('hs.generated')}: ${(now || new Date()).toISOString()}`, ''];
   L.push(`## ${tr('hs.overview')}`, '');
   const uOver = unstable ? '- ' + tr('hs.unstable').replace('{n}', unstable.links.length).replace('{list}', unstable.links.slice(0, 5).map(l => `${_hsLinkText(l)} (${_hsLinkEv(l)})`).join(tr('hs.sep'))) : '';
   const dOver = design ? '- ' + _hsDesignOver(design) : '';
-  if (!list.length) { L.push(...[uOver, dOver].filter(Boolean)); if (!unstable && !design) L.push(tr('hs.empty')); return L.concat(_hsUnstableLines(unstable), _hsDesignLines(design), ['']).join('\n'); }
+  const iOver = intel ? '- ' + _hsIntelText(intel) : '';
+  if (!list.length) { L.push(...[uOver, dOver, iOver].filter(Boolean)); if (!unstable && !design && !intel) L.push(tr('hs.empty')); return L.concat(_hsUnstableLines(unstable), _hsDesignLines(design), ['']).join('\n'); }
   L.push('- ' + tr('hs.count').replace('{sw}', devs.filter(x => x.tool === 'switch_analyzer').length).replace('{fw}', devs.filter(x => x.tool === 'firewall_analyzer').length).replace('{log}', logs.length));
   if (devs.length) {
     const dist = HS_GRADE_ORDER.slice().reverse().map(g => `${g} ${devs.filter(x => x.grade === g).length}`).join(tr('hs.sep'));
@@ -164,6 +182,7 @@ function buildHubHealthReport(list, now, unstable, design) {
   const common = Object.keys(freq).filter(k => freq[k].length > 1).sort((a, b) => freq[b].length - freq[a].length);
   if (uOver) L.push(uOver);
   if (dOver) L.push(dOver);
+  if (iOver) L.push(iOver);
   if (common.length) L.push('- ' + tr('hs.common').replace('{list}', common.slice(0, 5).map(k => `${k} (${freq[k].length})`).join(tr('hs.sep'))));
   L.push('', `## ${tr('hs.detail')}`, '',
     `| ${tr('hs.col_tool')} | ${tr('hs.col_name')} | ${tr('hs.col_time')} | ${tr('hs.col_grade')} | ${tr('hs.col_trend')} | ${tr('hs.col_history')} | ${tr('hs.col_risk')} | ${tr('hs.col_top')} | ${tr('hs.col_note')} |`,
@@ -214,7 +233,16 @@ function renderHealthSummary() {
     row.textContent = '🧩 ' + _hsDesignOver(g) + (g.stpMix ? ' | ' + tr('hs.design_mix_short') : '');
     box.appendChild(row);
   }
+  // 情資清單過期（XN258）：只是提醒，不影響下載／清除按鈕
+  const it = _readIntelFreshness();
+  if (it) {
+    const row = document.createElement('div');
+    row.className = 'recent-anon-item'; row.setAttribute('data-hs-intel', String(it.days));
+    row.textContent = '🛰 ' + _hsIntelText(it);
+    box.appendChild(row);
+  }
   if (!list.length && !u && !g) {
+    if (it) return;
     const e = document.createElement('div'); e.className = 'recent-anon-empty'; e.textContent = tr('hs.empty'); box.appendChild(e); return;
   }
   // 名稱與項目來自設定檔／log 內容，一律用 textContent 建構（比照 renderActivityTimeline 的 XSS 防護慣例）
@@ -235,7 +263,7 @@ function renderHealthSummary() {
   _hsEggs(list);
 }
 function downloadHubHealthReport() {
-  const blob = new Blob([buildHubHealthReport(_readToolSummaries(), null, _readUnstableLinks(), _readDesignSummary())], { type: 'text/markdown;charset=utf-8' });
+  const blob = new Blob([buildHubHealthReport(_readToolSummaries(), null, _readUnstableLinks(), _readDesignSummary(), _readIntelFreshness())], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = 'network_health_report_' + Date.now() + '.md';

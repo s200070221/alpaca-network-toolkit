@@ -3516,3 +3516,128 @@ function buildFwEolHtml(parsed, text) {
       (st.row.daysLeft == null ? '' : '／' + tr('eol.col_days') + ' ' + st.row.daysLeft) + '／' + tr('eol.match_line').replace('{n}', m.line) + (m.note ? '：' + m.note : '')) : '') + '</div>';
   return h + '</div>';
 }
+
+// ── 雲端規則跨群組重複（XN259）──────────────────────────────────────────
+// 安全群組／NSG 等雲端設定：同一條規則（方向、對端位址、服務、來源埠、動作）出現在 2 個以上群組時列出，
+// 規則集合完全相同的群組列為可合併。平台內建（platformRule）、Azure 預設規則（cloudDefault）與對外全放行不列
+function analyzeCloudGroupDup(parsed) {
+  const out = { rules: [], sameGroups: [] };
+  // fwIsCloudOnly 在 sections.js 的 IIFE 內，以 window 掛出
+  const cloudOnly = typeof window !== 'undefined' && window.fwIsCloudOnly;
+  if (!parsed || typeof cloudOnly !== 'function' || !cloudOnly(parsed)) return out;
+  const anyRe = /^(any|all|\*|0\.0\.0\.0\/0|::\/0|0\.0\.0\.0\/0, ::\/0)$/i;
+  const byKey = new Map(), byGroup = new Map();
+  (parsed.policies || []).forEach(p => {
+    if (!p || p.platformRule || p.cloudDefault || /^disable$/i.test(p.status || '')) return;
+    const g = String(p._vdom || ''); if (!g) return;
+    const out_ = /^(out|egress)/i.test(String(p.chain || ''));
+    const peer = String((out_ ? p.dstAddr : p.srcAddr) || '-');
+    if (out_ && p.action === 'accept' && anyRe.test(peer) && /^(ALL|any)$/i.test(String(p.service || ''))) return;
+    const key = [out_ ? 'out' : 'in', peer, p.service || '-', p.srcPort || '', p.action || '-'].join('|');
+    if (!byKey.has(key)) byKey.set(key, { chain: out_ ? 'out' : 'in', peer, service: p.service || '-', action: p.action || '-', groups: [], ids: [] });
+    const e = byKey.get(key);
+    if (!e.groups.includes(g)) e.groups.push(g);
+    e.ids.push(p.id);
+    if (!byGroup.has(g)) byGroup.set(g, new Set());
+    byGroup.get(g).add(key);
+  });
+  if (byGroup.size < 2) return out;
+  byKey.forEach(e => { if (e.groups.length >= 2) out.rules.push(e); });
+  const sig = new Map();
+  byGroup.forEach((set, g) => { const s = [...set].sort().join('\n'); if (!sig.has(s)) sig.set(s, []); sig.get(s).push(g); });
+  sig.forEach(gs => { if (gs.length >= 2) out.sameGroups.push(gs); });
+  out.rules.sort((a, b) => b.groups.length - a.groups.length);
+  return out;
+}
+function buildCloudGroupDupHtml(r) {
+  const n = r.rules.length + r.sameGroups.length;
+  let h = '<div id="cloud-dup-card" style="margin-bottom:24px"><div style="font-size:13px;font-weight:600;color:var(--teal);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)">' + esc(tr('cgd.title')) + '</div>';
+  h += '<div style="font-size:11px;color:var(--text-dim);margin-bottom:10px;padding:6px 10px;background:var(--bg2);border-radius:4px;border-left:3px solid var(--teal)">' + esc(tr('cgd.hint')) + '</div>';
+  if (!n) return h + '<div class="nodata" style="padding:14px 0;color:var(--green)">' + esc(tr('cgd.none')) + '</div></div>';
+  const ids = list => list.map(id => `<span class="clickable-cell" data-jump-policy="${esc(String(id))}" style="margin-right:6px">${esc(String(id))}</span>`).join('');
+  if (r.sameGroups.length) h += '<div style="font-size:12px;margin-bottom:10px">' + r.sameGroups.map(gs => '🔗 ' + esc(tr('cgd.same').replace('{list}', gs.join(', ')))).join('<br>') + '</div>';
+  if (r.rules.length) {
+    h += '<div style="overflow-x:auto"><table class="data-tbl"><thead><tr><th>' + esc(tr('cgd.col_dir')) + '</th><th>' + esc(tr('cgd.col_peer')) + '</th><th>' + esc(tr('col.service')) + '</th><th>' + esc(tr('col.action')) + '</th><th>' + esc(tr('cgd.col_groups')) + '</th><th>ID</th></tr></thead><tbody>';
+    r.rules.forEach(e => {
+      h += `<tr><td>${esc(tr(e.chain === 'out' ? 'cgd.dir_out' : 'cgd.dir_in'))}</td><td class="mono" style="font-size:11px">${esc(e.peer)}</td><td class="mono" style="font-size:11px">${esc(e.service)}</td><td>${pill(e.action, 'p-info')}</td><td style="font-size:11px">${esc(e.groups.join(', '))}</td><td class="mono">${ids(e.ids)}</td></tr>`;
+    });
+    h += '</tbody></table></div>';
+  }
+  return h + '</div>';
+}
+
+// ── 情資清單比對放行規則（XN256）────────────────────────────────────────
+// 情資整理頁以一次性 key `_netAnalyzer_intelFw` 交來 {ts, items:[IP／CIDR…]}；逐筆以 _rangeOfLiteral() 驗證，
+// 不合格與 0.0.0.0/0、::/0 這類全範圍項目略過，合併成不重疊的排序範圍（每段記前 5 筆原始值與筆數），只存記憶體
+const FW_INTEL_MAX = 50000;
+function fwIntelSanitize(obj) {
+  if (!obj || typeof obj !== 'object' || !Array.isArray(obj.items)) return null;
+  const list = [];
+  obj.items.slice(0, FW_INTEL_MAX).forEach(v => {
+    if (typeof v !== 'string' || !v || v.length > 64) return;
+    const t = v.trim(), r = _rangeOfLiteral(t);
+    if (!r || (r.lo === 0n && r.hi === (r.f === 4 ? _V4_FULL.hi : _V6_FULL.hi))) return;
+    list.push({ f: r.f, lo: r.lo, hi: r.hi, v: t });
+  });
+  if (!list.length) return null;
+  list.sort((a, b) => (a.f - b.f) || (a.lo < b.lo ? -1 : a.lo > b.lo ? 1 : 0));
+  const ranges = [];
+  list.forEach(x => {
+    const last = ranges[ranges.length - 1];
+    if (last && last.f === x.f && x.lo <= last.hi + 1n) {
+      if (x.hi > last.hi) last.hi = x.hi;
+      last.n++; if (last.labels.length < 5) last.labels.push(x.v);
+    } else ranges.push({ f: x.f, lo: x.lo, hi: x.hi, n: 1, labels: [x.v] });
+  });
+  return { ranges, n: list.length, dropped: obj.items.length - list.length };
+}
+// 啟用的放行規則：來源或目的展開後與情資範圍重疊者列出；欄位為 any 的規則只計數（anyRules），
+// FQDN 等無法展開的欄位計入 unresolved。情資範圍已排序且不重疊，以二分搜尋找第一段 hi ≥ 查詢 lo
+function analyzeIntelExposure(parsed, intel) {
+  const out = { hits: [], anyRules: 0, unresolved: 0, total: 0 };
+  if (!parsed || !intel || !intel.ranges || !intel.ranges.length) return out;
+  const R = intel.ranges;
+  const find = q => {
+    let a = 0, b = R.length;
+    while (a < b) { const m = (a + b) >> 1, x = R[m]; if (x.f < q.f || (x.f === q.f && x.hi < q.lo)) a = m + 1; else b = m; }
+    const res = [];
+    for (let i = a; i < R.length && R[i].f === q.f && R[i].lo <= q.hi; i++) res.push(R[i]);
+    return res;
+  };
+  const isFull = r => r.lo === 0n && r.hi === (r.f === 4 ? _V4_FULL.hi : _V6_FULL.hi);
+  (parsed.policies || []).forEach(p => {
+    if (!p || p.platformRule || _isDisabledStatus(p) || p.action !== 'accept') return;
+    out.total++;
+    let any = false;
+    [['src', p.srcAddr], ['dst', p.dstAddr]].forEach(([side, str]) => {
+      const rs = _shadowAddrRanges(str, parsed.addresses || [], p._vdom);
+      if (!rs) { if (str && str !== '-') out.unresolved++; return; }
+      if (rs.some(isFull)) { any = true; return; }
+      const m = new Set();
+      rs.forEach(q => find(q).forEach(x => m.add(x)));
+      if (!m.size) return;
+      const seg = [...m];
+      out.hits.push({ policy: p, side, addr: String(str), sample: [...new Set(seg.flatMap(x => x.labels))].slice(0, 5), n: seg.reduce((s, x) => s + x.n, 0) });
+    });
+    if (any) out.anyRules++;
+  });
+  return out;
+}
+function buildIntelExposureHtml(r, intel) {
+  let h = '<div id="intel-exposure-card" style="margin-bottom:24px"><div style="font-size:13px;font-weight:600;color:var(--red);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)">🛰 ' + esc(tr('fwi.title').replace('{n}', intel ? intel.n : 0)) + '</div>';
+  h += '<div style="font-size:11px;color:var(--text-dim);margin-bottom:10px;padding:6px 10px;background:var(--bg2);border-radius:4px;border-left:3px solid var(--red)">' + esc(tr('fwi.hint')) + '</div>';
+  if (!r.hits.length) h += '<div class="nodata" style="padding:14px 0;color:var(--green)">' + esc(tr('fwi.none').replace('{n}', r.total)) + '</div>';
+  else {
+    h += '<div style="overflow-x:auto"><table class="data-tbl"><thead><tr><th>ID</th><th>' + esc(tr('col.name')) + '</th><th>' + esc(tr('fwi.col_side')) + '</th><th>' + esc(tr('fwi.col_addr')) + '</th><th>' + esc(tr('fwi.col_intel')) + '</th></tr></thead><tbody>';
+    r.hits.forEach(x => {
+      const p = x.policy;
+      h += `<tr><td class="mono"><span class="clickable-cell" data-jump-policy="${esc(String(p.id))}">${esc(String(p.id))}</span></td><td>${esc(p.name || '-')}${p._vdom ? ` <span style="color:var(--text-dim)">[${esc(p._vdom)}]</span>` : ''}</td>`
+        + `<td>${esc(tr(x.side === 'src' ? 'fwi.side_src' : 'fwi.side_dst'))}</td><td class="mono" style="font-size:11px">${esc(x.addr)}</td>`
+        + `<td class="mono" style="font-size:11px">${esc(x.sample.join(', '))}${x.n > x.sample.length ? ' <span style="color:var(--text-dim)">' + esc(tr('fwi.more').replace('{n}', x.n)) + '</span>' : ''}</td></tr>`;
+    });
+    h += '</tbody></table></div>';
+  }
+  const notes = [r.anyRules ? tr('fwi.any_note').replace('{n}', r.anyRules) : '', r.unresolved ? tr('fwi.unresolved').replace('{n}', r.unresolved) : '', intel && intel.dropped ? tr('fwi.dropped').replace('{n}', intel.dropped) : ''].filter(Boolean);
+  if (notes.length) h += '<div style="font-size:11px;color:var(--text-dim);margin-top:8px">' + notes.map(esc).join('<br>') + '</div>';
+  return h + '</div>';
+}
