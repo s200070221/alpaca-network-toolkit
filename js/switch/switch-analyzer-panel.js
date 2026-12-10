@@ -162,8 +162,8 @@
     const o = ov && typeof epNormIface === 'function' ? ov.get(epNormIface(name)) : null;
     if (!o) return spec;
     const extra = [];
-    if (o.phy.length) extra.push(T('swp.ov_phy', { list: o.phy.map(f => T('ep.phy_' + f)).join('、') }));
-    if (o.opt.length) extra.push(T('swp.ov_opt', { list: o.opt.map(m => T('ep.opt_m_' + m)).join('、') }));
+    if (o.phy.length) extra.push(T('swp.ov_phy', { list: o.phy.map(f => T('ep.phy_' + f)).join(tkSep()) }));
+    if (o.opt.length) extra.push(T('swp.ov_opt', { list: o.opt.map(m => T('ep.opt_m_' + m)).join(tkSep()) }));
     if (o.macs) extra.push(T('swp.ov_macs', { n: o.macs }));
     return Object.assign(spec, { alert: o.sev === 'high' || o.sev === 'medium' ? o.sev : '', count: o.macs || '', tip: [spec.tip].concat(extra).join(' · ') });
   }

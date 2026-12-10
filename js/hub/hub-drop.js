@@ -104,7 +104,7 @@ function _showDropMultiResult(items) {
       row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border,#334155)';
       const nm = document.createElement('span');
       nm.style.cssText = 'flex:1;word-break:break-all;font-size:13px';
-      nm.textContent = it.name + (it.detected && it.detected.vendor ? `（${VENDOR_NAMES[it.detected.vendor] || it.detected.vendor}）` : '')
+      nm.textContent = it.name + (it.detected && it.detected.vendor ? `${tkParen(VENDOR_NAMES[it.detected.vendor] || it.detected.vendor)}` : '')
         + (!it.detected && window.FileHowto ? ' — ' + FileHowto.explain(_dropKind(it), _lang) : '');
       const btn = document.createElement('button');
       btn.className = 'da-secondary';

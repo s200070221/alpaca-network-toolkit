@@ -295,7 +295,7 @@
     const ls = [...new Set((idxs || []).map(Number))].map(i => d.links[i]).filter(Boolean);
     const host = id => (devById(d, id) || {}).hostname || '', uName = u => { const p = (d.pairs || []).find(x => x.id === u); return p ? host(p.a) + '＋' + host(p.b) : host(u); };
     const inLag = ls.filter(l => l.lag);
-    if (inLag.length) { const names = inLag.map(l => host(l.a.dev) + ' ' + l.a.port + ' ↔ ' + host(l.b.dev) + ' ' + l.b.port); return { code: 'in_lag', p: { links: names.join('、'), names } }; }
+    if (inLag.length) { const names = inLag.map(l => host(l.a.dev) + ' ' + l.a.port + ' ↔ ' + host(l.b.dev) + ' ' + l.b.port); return { code: 'in_lag', p: { links: names.join(tkSep()), names } }; }
     if (!ls.length) return null;
     const ends = l => [unitOf(d, l.a.dev), unitOf(d, l.b.dev)];
     const near = ends(ls[0]).find(u => ls.every(l => ends(l).includes(u)));
@@ -304,7 +304,7 @@
     if (far.length < 2) return null;
     const devs = far.map(u => devById(d, u)).filter(Boolean);
     const pairOk = far.length === 2 && devs.length === 2 && devs[0].vendor === devs[1].vendor && PAIR_VENDORS.includes(devs[0].vendor);
-    return { code: 'far', p: { near: uName(near), list: far.map(uName).join('、'), names: far.map(uName), n: far.length, vendor: pairOk ? vendorName(devs[0].vendor) : '' }, hint: pairOk ? 'pair' : 'stack' };
+    return { code: 'far', p: { near: uName(near), list: far.map(uName).join(tkSep()), names: far.map(uName), n: far.length, vendor: pairOk ? vendorName(devs[0].vendor) : '' }, hint: pairOk ? 'pair' : 'stack' };
   }
   function removeLag(d, id) {
     if (!lagById(d, id)) return { ok: false, code: 'lag_links' };
@@ -1816,7 +1816,7 @@
       return ` <button class="btn btn-sm" type="button" data-td-l2-fix="${k}" aria-expanded="${l2Fix === k}">${esc(T('td.l2_fix', { vlan: v }))}</button>${pv}`;
     };
     const linkTxt = id => { const e = g.edges[id]; return nameOfId(e.a.node) + ' ' + e.a.port + ' ↔ ' + nameOfId(e.b.node) + ' ' + e.b.port; };
-    r.splits.forEach(x => out.push(`<div data-td-l2="split" style="color:var(--red)">${esc(T('td.l2_split', { vlan: x.vlan, groups: x.groups.map(gr => gr.join('、')).join(' ｜ ') }))}`
+    r.splits.forEach(x => out.push(`<div data-td-l2="split" style="color:var(--red)">${esc(T('td.l2_split', { vlan: x.vlan, groups: x.groups.map(gr => gr.join(tkSep())).join(' ｜ ') }))}`
       + x.breaks.map(b => `<div style="margin-left:14px">${esc(T('td.l2_break', { node: b.node, port: b.port, link: linkTxt(b.edge) }))}${fixHtml(b, x.vlan)}</div>`).join('') + '</div>'));
     // 只有兩台之間的迴圈（平行線）：直接提供合成聚合（UX67）
     r.loops.forEach(x => out.push(`<div data-td-l2="loop" style="color:var(--yellow)">${esc(T('td.l2_loop', { nodes: x.nodes.join(tr('td.list_sep')), n: x.edges.length }))}${x.nodes.length === 2 ? qlagBtn(x.edges.map(id => g.edges[id].refs[0]).find(i => quickLagPlan(D, i).ok) ?? -1) : ''}</div>`));
@@ -1866,7 +1866,7 @@
     };
     const so = $('td-spof-out');
     if (so) so.innerHTML = !D.links.length ? `<div class="hint">${esc(tr('td.no_links'))}</div>` : spofList.length ? spofList.map((f, i) => {
-      const name = nameOfId(f.node), cutTxt = f.cut.map(nameOfId).join('、');
+      const name = nameOfId(f.node), cutTxt = f.cut.map(nameOfId).join(tkSep());
       const l = f.kind === 'link' ? D.links[f.cable] : null, link = l ? nameOfId(l.a.dev) + ' ' + l.a.port + ' ↔ ' + nameOfId(l.b.dev) + ' ' + l.b.port : '';
       return `<div data-td-spof-item="${f.kind}" style="display:flex;gap:6px;align-items:baseline;flex-wrap:wrap">${f.ev ? `<b data-td-spof-ev style="color:#f59e0b">${esc(tr('td.ev_badge'))}</b>` : ''}<span style="color:${f.cut.length > 1 ? 'var(--red)' : 'var(--yellow)'}">${esc(T('td.spof_' + f.kind, { name, member: f.member || '', link, cut: cutTxt, n: f.cut.length }))}</span>`
         + `<button class="btn btn-sm" data-td-spof="${i}">${esc(tr(spofSel === i ? 'td.spof_hide' : 'td.spof_show'))}</button>`

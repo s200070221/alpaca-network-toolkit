@@ -3516,7 +3516,7 @@ function buildFwEolHtml(parsed, text) {
       (st.row.daysLeft == null ? '' : '／' + tr('eol.col_days') + ' ' + st.row.daysLeft) + '／' + tr('eol.match_line').replace('{n}', m.line) + (m.note ? '：' + m.note : '')) : '') + '</div>';
   // 已終止／即將終止／停售時接汰換建議（XN276）
   const rp = /^(expired|soon|eos)$/.test(st.row.status) && typeof window !== 'undefined' && typeof window._fwReplLabels === 'function' ? window._fwReplLabels(parsed) : null;
-  if (rp) h += '<div data-fw-repl-list style="font-size:12px;margin-top:6px">' + esc(tr('eol.repl').replace('{list}', rp.list.join('、')).replace('{n}', rp.n)) +
+  if (rp) h += '<div data-fw-repl-list style="font-size:12px;margin-top:6px">' + esc(tr('eol.repl').replace('{list}', rp.list.join(tkSep())).replace('{n}', rp.n)) +
     ' <button type="button" class="btn btn-ghost btn-sm" data-fw-repl>' + esc(tr('eol.repl_btn')) + '</button></div>';
   return h + '</div>';
 }

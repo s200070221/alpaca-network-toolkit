@@ -206,13 +206,18 @@
       .sort((a, b) => (b.fit - a.fit) || (a.data - b.data) || (a.fast - b.fast) || String(a.model.id).localeCompare(String(b.model.id)));
   }
   // 汰換建議：每個有型號資料的廠牌取放得下的最小型號（同廠牌另取前 3 個，排除目前型號）
-  function replacementPlan(parsed) {
+  // skip(vendorKey, modelId)：回傳 true 的型號不列入（UX82：使用者支援期限清單上已停售或即將終止的型號），skipped 為略過的放得下型號數
+  function replacementPlan(parsed, skip) {
     const need = portNeed(parsed), srcV = vendorKey(parsed), cur = need.source ? need.source.id : '';
-    const same = srcV ? fitModels(parsed, srcV, need).filter(x => x.fit && x.model.id !== cur).slice(0, 3) : [];
-    const other = Object.keys(MODELS()).filter(v => v !== srcV).map(v => { const f = fitModels(parsed, v, need)[0]; return f && f.fit ? Object.assign({ vendor: v }, f) : null; }).filter(Boolean)
+    let skipped = 0;
+    const keep = v => x => { if (!x.fit) return false; if (skip && skip(v, x.model.id)) { skipped++; return false; } return true; };
+    const same = srcV ? fitModels(parsed, srcV, need).filter(x => x.model.id !== cur).filter(keep(srcV)).slice(0, 3) : [];
+    const other = Object.keys(MODELS()).filter(v => v !== srcV).map(v => { const f = fitModels(parsed, v, need).filter(keep(v))[0]; return f ? Object.assign({ vendor: v }, f) : null; }).filter(Boolean)
       .sort((a, b) => (a.data - b.data) || a.vendor.localeCompare(b.vendor));
-    return { need, vendor: srcV, same: same.map(x => Object.assign({ vendor: srcV }, x)), other };
+    return { need, vendor: srcV, same: same.map(x => Object.assign({ vendor: srcV }, x)), other, skipped };
   }
+  // 型號資料廠牌鍵 → parser 的廠牌字串（比對支援期限清單用）
+  function vendorName(key) { return Object.keys(VENDOR_KEY).find(k => VENDOR_KEY[k] === key) || key; }
   // 汰換建議的匯出列（XN275）：同廠牌在前，欄位只有廠牌 key、型號、資料埠數、速率組成與是否放得下
   function replacementRows(plan) {
     if (!plan) return [];
@@ -433,7 +438,7 @@
   // 埠對應表 CSV（XN44）與轉換前後稽核比對（XN45）在共用 toolkit-data.js
   const { buildMapCsv, parseMapCsv, applyMapRows, compareAudit } = ToolkitData;
 
-  const api = { portNeed, fitModels, replacementPlan, replacementRows, natEntries, compareNat, vendorKey, modelsOf, getModel, sourcePorts, portUsage, detectSourceModel, reservedOf, suggestMap, portMapWarnings, applyMap, verifyConversion, sampleIp, sampleSvc, VERIFY_MAX, buildMapCsv, parseMapCsv, applyMapRows, compareAudit };
+  const api = { portNeed, fitModels, replacementPlan, replacementRows, vendorName, natEntries, compareNat, vendorKey, modelsOf, getModel, sourcePorts, portUsage, detectSourceModel, reservedOf, suggestMap, portMapWarnings, applyMap, verifyConversion, sampleIp, sampleSvc, VERIFY_MAX, buildMapCsv, parseMapCsv, applyMapRows, compareAudit };
   if (typeof window !== 'undefined') window.FwPortMap = api;
   return api;
 })();

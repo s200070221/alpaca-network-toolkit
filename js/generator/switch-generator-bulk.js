@@ -482,7 +482,7 @@ function processBulkCSV(){
           goldFail=failed.length;
           window.bulkGold[fname]={fail:goldFail,total:goldRules.length,labels:failed};
         }
-        const goldNote=()=>goldRules.length?' — '+tr('genGold.bulk_note').replace('{fail}',goldFail).replace('{total}',goldRules.length)+(goldFail?'：'+failed.join('、'):''):'';
+        const goldNote=()=>goldRules.length?' — '+tr('genGold.bulk_note').replace('{fail}',goldFail).replace('{total}',goldRules.length)+(goldFail?'：'+failed.join(tkSep()):''):'';
         results.push({
           name:row.devicename,
           status:()=>`✅ ${row.hostname} (${row.vendor})${goldNote()}`,

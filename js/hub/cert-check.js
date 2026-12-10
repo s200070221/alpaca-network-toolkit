@@ -452,8 +452,8 @@
       const family = new Set([...path, ...cross].flatMap(c => [c.subjectHex, c.issuerHex]).concat(anchorSubject ? [anchorSubject] : []));
       const extraRoots = unused.filter(c => !dup.includes(c) && c.selfIssued && family.has(c.subjectHex));
       const unrelated = unused.filter(c => !dup.includes(c) && !cross.includes(c) && !extraRoots.includes(c));
-      const names = list => [...new Set(list.map(cn))].join('、');
-      if (cross.length) add('cross-signed', 'info', { name: names(cross), issuer: [...new Set(cross.map(c => nameGet(c.issuer, 'CN') || nameStr(c.issuer)))].join('、') });
+      const names = list => [...new Set(list.map(cn))].join(tkSep());
+      if (cross.length) add('cross-signed', 'info', { name: names(cross), issuer: [...new Set(cross.map(c => nameGet(c.issuer, 'CN') || nameStr(c.issuer)))].join(tkSep()) });
       if (extraRoots.length) add('extra-root', 'info', { names: names(extraRoots) });
       if (dup.length) add('dup-certs', 'info', { n: dup.length });
       if (unrelated.length) add('unused-certs', 'info', { n: unrelated.length });
@@ -515,7 +515,7 @@
     // TLS（有資料才判斷）
     const tls = entry.tls || {};
     const old = ['1.0', '1.1'].filter(k => tls[k] === 'yes');
-    if (old.length) add('old-tls', 'medium', { list: old.map(k => 'TLS ' + k).join('、') });
+    if (old.length) add('old-tls', 'medium', { list: old.map(k => 'TLS ' + k).join(tkSep()) });
     if (tls['1.3'] === 'no') add('no-tls13', 'info');
     if (entry.negotiated && WEAK_CIPHER_RE.test(entry.negotiated.cipher)) add('weak-cipher', 'high', { cipher: entry.negotiated.cipher });
     if (entry.osTrust && !entry.osTrust.ok) add('os-untrusted', 'info', { status: entry.osTrust.status.join(', ') });

@@ -999,7 +999,7 @@ function exportCustomRulesSigma() {
   const d = new Date();
   const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const res = customRulesToSigmaDoc(customDetectRules, date);
-  const skippedText = res.skipped.length ? ' ' + tr('sigma.export_skipped').replace('{n}', res.skipped.length).replace('{list}', res.skipped.map(s => s.name || '-').join('、')) : '';
+  const skippedText = res.skipped.length ? ' ' + tr('sigma.export_skipped').replace('{n}', res.skipped.length).replace('{list}', res.skipped.map(s => s.name || '-').join(tkSep())) : '';
   if (!res.exported) { if (box) box.textContent = tr('sigma.export_none') + skippedText; return; }
   const blob = new Blob([res.text], { type: 'application/x-yaml' });
   const url = URL.createObjectURL(blob);
@@ -1266,7 +1266,7 @@ function showActorProfile(actor) {
   }
   setActorExportProfile(p);
   const summary = tr('actor.summary').replace('{events}', p.events.length).replace('{issues}', p.issues.length).replace('{chains}', p.chains.length);
-  const range = p.firstSeen ? ` （${esc(fmtTime(new Date(p.firstSeen)))} ～ ${esc(fmtTime(new Date(p.lastSeen)))}）` : '';
+  const range = p.firstSeen ? `${tkParen(`${esc(fmtTime(new Date(p.firstSeen)))} ～ ${esc(fmtTime(new Date(p.lastSeen)))}`)}` : '';
   const issueRows = p.issues.map(is => `<tr><td>${esc(issueCategoryLabel(is.category))}</td><td><span class="badge ${sevClass(is.severityNorm)}">${esc(tr(SEV_KEY_MAP[is.severityNorm]))}</span></td><td>${is.count}</td><td>${esc(issueStatusLabel(_baselineDiffKey(is)))}</td></tr>`).join('');
   const chainRows = p.chains.map(c => `<tr><td><span class="badge ${sevClass(c.severityNorm)}">${esc(tr(SEV_KEY_MAP[c.severityNorm]))}</span></td><td>${c.stages.map(st => esc(tr(CHAIN_STAGE_KEY_MAP[st.stage]))).join(' → ')}</td><td>${esc(fmtTime(c.firstSeen))}</td><td>${esc(fmtTime(c.lastSeen))}</td></tr>`).join('');
   const evSorted = [...p.events].sort((x, y) => effectiveTime(x) - effectiveTime(y));
@@ -1344,7 +1344,7 @@ function renderCompanions() {
   if (!EVENTS.length) return;
   const srcs = companionSourcesOf(EVENTS), recs = companionRecsFor(srcs, companionCoveredOf(EVENTS));
   const srcLabel = id => tr('compsrc.' + id);
-  let h = `<div style="font-size:12px;margin-bottom:6px">${esc(tr('companion.detected'))}${esc(srcs.length ? srcs.map(srcLabel).join('、') : '-')}</div>`;
+  let h = `<div style="font-size:12px;margin-bottom:6px">${esc(tr('companion.detected'))}${esc(srcs.length ? srcs.map(srcLabel).join(tkSep()) : '-')}</div>`;
   h += recs.length ? '<ul style="font-size:12px;margin:4px 0 0 18px">' + recs.map(r => `<li><b>${esc(srcLabel(r.source))}</b><ul style="margin:2px 0 6px 16px">${r.recs.map(c => `<li>${esc(tr('comp.' + c))}</li>`).join('')}</ul></li>`).join('') + '</ul>'
     : `<div class="hint">${esc(tr('companion.none'))}</div>`;
   // 逐問題建議（XN79）：服務類的已在服務狀態卡列出，這裡只列其他帶 companions 的問題（如 Appsmith）
@@ -1353,7 +1353,7 @@ function renderCompanions() {
   const groups = new Map();
   adv.forEach(is => { const k = is.companions.join('|'); if (!groups.has(k)) groups.set(k, { comps: is.companions, cats: new Set() }); groups.get(k).cats.add(is.category); });
   if (groups.size) h += `<div style="font-size:12px;font-weight:600;margin:10px 0 4px">${esc(tr('companion.issue_title'))}</div><ul style="font-size:12px;margin:4px 0 0 18px">`
-    + [...groups.values()].map(g => `<li><b>${[...g.cats].map(c => esc(issueCategoryLabel(c))).join('、')}</b><ul style="margin:2px 0 6px 16px">${g.comps.map(c => `<li>${esc(tr('comp.' + c))}</li>`).join('')}</ul></li>`).join('') + '</ul>';
+    + [...groups.values()].map(g => `<li><b>${[...g.cats].map(c => esc(issueCategoryLabel(c))).join(tkSep())}</b><ul style="margin:2px 0 6px 16px">${g.comps.map(c => `<li>${esc(tr('comp.' + c))}</li>`).join('')}</ul></li>`).join('') + '</ul>';
   document.getElementById('companion-body').innerHTML = h;
   document.querySelector('#companion-all-table thead').innerHTML = `<tr><th>${esc(tr('companion.col_source'))}</th><th>${esc(tr('companion.col_recs'))}</th></tr>`;
   document.querySelector('#companion-all-table tbody').innerHTML = COMPANION_SOURCES.map(([id, , list]) => `<tr><td>${esc(srcLabel(id))}</td><td>${list.map(c => esc(tr('comp.' + c))).join('<br>')}</td></tr>`).join('');
@@ -1616,7 +1616,7 @@ function renderAsnRiskChecks() {
     } else {
       checked = prevChecked.has(it.asn);
     }
-    const label = `${it.asn}${it.asName ? '（' + it.asName + '）' : ''}`;
+    const label = `${it.asn}${it.asName ? tkParen(it.asName) : ''}`;
     return `<label class="geo-risk-item"><input type="checkbox" class="asn-risk-check" value="${esc(it.asn)}"${checked ? ' checked' : ''}> ${esc(label)}</label>`;
   }).join('');
 }
@@ -1654,7 +1654,7 @@ function renderRmmList() {
   if (!IMPORTED_RMM.length) { box.innerHTML = `<div class="empty">${esc(tr('rmm.empty'))}</div>`; return; }
   openOptionalSources();
   const tools = new Set(IMPORTED_RMM.map(x => x.tool).filter(Boolean)).size;
-  box.innerHTML = `<div class="intel-row"><span class="n">${IMPORTED_RMM.length} ${tr('intel.count_label')}（${esc(tr('rmm.tools').replace('{n}', tools))}）</span>
+  box.innerHTML = `<div class="intel-row"><span class="n">${IMPORTED_RMM.length} ${tr('intel.count_label')}${tkParen(`${esc(tr('rmm.tools').replace('{n}', tools))}`)}</span>
     <button class="btn" id="btn-rmm-clear">${tr('intel.remove_btn')}</button></div>`;
   document.getElementById('btn-rmm-clear').onclick = () => { IMPORTED_RMM = []; renderRmmList(); };
 }

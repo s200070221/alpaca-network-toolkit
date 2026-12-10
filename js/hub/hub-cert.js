@@ -121,7 +121,7 @@
         + '</div>' + (r.negotiated && (r.negotiated.protocol || r.negotiated.cipher) ? `<div class="cert-hint">${esc(fmt('cert.negotiated', r.negotiated))}</div>` : '');
     }
     const urls = r.leaf ? r.leaf.ocsp.concat(r.leaf.crl) : [];
-    if (urls.length) h += `<div class="cert-hint">${esc(fmt('cert.revocation', { urls: urls.join('、') }))}</div>`;
+    if (urls.length) h += `<div class="cert-hint">${esc(fmt('cert.revocation', { urls: urls.join(tkSep()) }))}</div>`;
     return h;
   }
   function renderResults() {

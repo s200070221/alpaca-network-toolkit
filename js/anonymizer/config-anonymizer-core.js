@@ -3613,7 +3613,7 @@ function buildLeakInventoryCSV(inv, label, advice, headers, lineLabel) {
 function buildLeakInventoryMarkdown(inv, label, advice, title, lineLabel) {
   const md = ['# ' + title, ''];
   inv.cats.forEach(c => {
-    md.push(`## ${label(c)}（${inv.byCat[c].count}）`, '', advice(c), '');
+    md.push(`## ${label(c)}${tkParen(inv.byCat[c].count)}`, '', advice(c), '');
     inv.items.filter(it => it.cat === c).forEach(it => md.push(`- [ ] ${lineLabel(it.line)}: \`${it.text.replace(/`/g, "'")}\``));
     md.push('');
   });

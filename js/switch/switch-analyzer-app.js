@@ -300,7 +300,7 @@ function renderSwqBar(){
     const loc=epModel?epLookup(epModel,q.mac,null).locations:[];
     if(!epModel)html+=`<div style="margin-top:4px;color:var(--text-dim)">${esc(tr('swq.mac_need_ep').replace('{mac}',q.mac))}</div>`;
     else if(!loc.length)html+=`<div style="margin-top:4px">${esc(tr('swq.mac_not_seen').replace('{mac}',q.mac))}</div>`;
-    else html+=`<div style="margin-top:4px">${esc(tr('swq.mac_seen').replace('{mac}',q.mac))} `+loc.map(l=>`<span class="mono">${esc(`${l.device} ${l.port} vlan ${l.vlan||'-'}${l.uplink?' ('+tr('swq.uplink')+')':''}`)}</span>`).join('、')+'</div>';
+    else html+=`<div style="margin-top:4px">${esc(tr('swq.mac_seen').replace('{mac}',q.mac))} `+loc.map(l=>`<span class="mono">${esc(`${l.device} ${l.port} vlan ${l.vlan||'-'}${l.uplink?' ('+tr('swq.uplink')+')':''}`)}</span>`).join(tkSep())+'</div>';
   }
   b.innerHTML=html+`<div style="margin-top:6px"><button class="btn btn-ghost btn-sm" onclick="navGo('cabling')">${esc(tr('swq.goto_cabling'))}</button>${close}</div>`;
 }

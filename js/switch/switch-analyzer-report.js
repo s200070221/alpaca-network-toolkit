@@ -454,7 +454,7 @@ function renderChangeImpact(oldParsed,newParsed){
   let h=`<div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin:0 0 10px">
     <div style="font-size:13px;font-weight:600;margin-bottom:4px">🛡 ${esc(tr('ci.title'))}</div>
     <div style="font-size:11px;color:var(--text-dim);margin-bottom:6px">${esc(tr('ci.note'))}</div>
-    <div style="font-size:12px;margin-bottom:6px">${esc(tr('ci.health'))}：${esc(String(ho.score))}（${esc(ho.grade)}） → ${esc(String(hw.score))}（${esc(hw.grade)}）</div>`;
+    <div style="font-size:12px;margin-bottom:6px">${esc(tr('ci.health'))}：${esc(String(ho.score))}${tkParen(esc(ho.grade))} → ${esc(String(hw.score))}${tkParen(esc(hw.grade))}</div>`;
   if(!rows.length)return h+`<div style="font-size:12px;color:var(--green)">✓ ${esc(tr('ci.none'))}</div></div>`;
   return h+swAuditDiffTable(rows)+'</div>';
 }
@@ -1086,7 +1086,7 @@ ${(p.lacp&&p.lacp.length)?`<div class="card" id="sec-lacp">
 
 ${((p.ospf&&p.ospf.length)||(p.bgp&&p.bgp.length)||(p.rip&&p.rip.length))?`<div class="card" id="sec-routing">
   <h2>${tr('rpt.dyn_routing')}</h2>
-  ${p.ospf&&p.ospf.length?`<h3>${tr('rpt.ospf_section')}（${p.ospf.length} ${tr('rt.n_process')}）</h3>
+  ${p.ospf&&p.ospf.length?`<h3>${tr('rpt.ospf_section')}${tkParen(`${p.ospf.length} ${tr('rt.n_process')}`)}</h3>
   <table><thead><tr><th>PID</th><th>Router-ID</th><th>Area</th><th>${tr('rpt.col_networks')}</th></tr></thead><tbody>
   ${p.ospf.flatMap(o=>o.areas&&o.areas.length?o.areas.map(a=>`<tr><td class="mono">${esc(o.pid)}</td><td class="mono">${esc(o.routerId||'—')}</td><td class="mono">${esc(a.area)}</td><td class="mono">${(a.networks||[]).map(n=>esc(n.network||n)).join(', ')||'—'}</td></tr>`):
     [`<tr><td class="mono">${esc(o.pid)}</td><td class="mono">${esc(o.routerId||'—')}</td><td colspan="2" style="color:#aaa">${tr('rpt.no_area')}</td></tr>`]).join('')}
@@ -1130,7 +1130,7 @@ ${(p.vxlan&&p.vxlan.vnis&&p.vxlan.vnis.length)?`<div class="card" id="sec-vxlan"
   </tr>`).join('')}
   </tbody></table>
   ${p.vxlan.evpn&&p.vxlan.evpn.length?`
-  <h3 style="margin-top:16px;font-size:14px;color:#2c3e50;border-left:3px solid #3498db;padding-left:8px">${tr('rpt.evpn_instances')}（${p.vxlan.evpn.length}）</h3>
+  <h3 style="margin-top:16px;font-size:14px;color:#2c3e50;border-left:3px solid #3498db;padding-left:8px">${tr('rpt.evpn_instances')}${tkParen(p.vxlan.evpn.length)}</h3>
   <table style="margin-top:6px"><thead><tr><th>${tr('rpt.col_inst_name')}</th><th>${tr('vxlan.col_rd')}</th><th>${tr('vxlan.col_rt_import')}</th><th>${tr('vxlan.col_rt_export')}</th></tr></thead><tbody>
   ${p.vxlan.evpn.map(e=>`<tr>
     <td style="font-weight:700">${esc(e.name)}</td>

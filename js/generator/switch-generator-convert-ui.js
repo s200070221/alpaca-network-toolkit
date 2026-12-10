@@ -14,7 +14,7 @@ function swcAuditHtml(s,plain){
   let h=`<div style="margin-top:12px"><div style="font-weight:600;font-size:13px;margin-bottom:4px">🛡 ${esc(tr('swac.title'))}</div>`;
   if(s.auditRunning)return h+`<div style="font-size:12px;opacity:.7">${esc(tr('swac.running'))}</div></div>`;
   if(!s.audit)return h+`<div style="font-size:12px;opacity:.7">${esc(tr('swac.unavailable'))}${s.auditError?' '+esc(s.auditError):''}</div></div>`;
-  const a=s.audit, hs=x=>x?`${esc(String(x.score))}（${esc(String(x.grade))}）`:'-';
+  const a=s.audit, hs=x=>x?`${esc(String(x.score))}${tkParen(esc(String(x.grade)))}`:'-';
   h+=`<div style="font-size:11px;opacity:.75;margin-bottom:6px">${esc(tr('swac.note'))}</div><div style="font-size:13px;margin-bottom:6px">${esc(tr('swac.health'))}：${hs(a.health.before)} → ${hs(a.health.after)}</div>`;
   // 目標不評估的項目不計入轉換後健康度，分數變高可能只是少檢查幾項
   const ne=a.rows.filter(r=>r.status==='noeval').length;
@@ -200,7 +200,7 @@ function swcImportCsv(text){
   _swc.map=Object.assign(Object.create(null),_swc.map||sg.map,res.map);
   const parts=[tr('swpm.csv_done').replace('{n}',res.applied)];
   if(pr.meta.target_model&&pr.meta.target_model!==_swc.model)parts.push(tr('swpm.csv_model_diff').replace('{model}',pr.meta.target_model));
-  if(res.skipped.length)parts.push(tr('swpm.csv_skipped').replace('{n}',res.skipped.length)+' '+res.skipped.slice(0,8).map(x=>`#${x.line} ${x.port}（${tr('swpm.csv_skip_'+x.code)}）`).join('、'));
+  if(res.skipped.length)parts.push(tr('swpm.csv_skipped').replace('{n}',res.skipped.length)+' '+res.skipped.slice(0,8).map(x=>`#${x.line} ${x.port}${tkParen(tr('swpm.csv_skip_'+x.code))}`).join(tkSep()));
   _swc.csvMsg=parts.join(' ');
   swcRender();
 }

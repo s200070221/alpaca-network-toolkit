@@ -154,13 +154,17 @@
   // 帶入後的變更清單（XN280）：產生後才列，與帶入時的表單比較
   function changesText(ch) {
     const L = [], key = (sec, r) => sec === 'interfaces' ? rowIfName(r) : sec === 'routes' ? r.dst : (r.name || '');
-    if (ch.base.length) L.push('[' + tr('fg.chg_base') + ']', ...ch.base.map(b => `~ ${b.k}: ${b.old} → ${b.neu}`));
+    // 欄位名稱用表單欄位標題（UX82），找不到的沿用鍵名；是／否用 ✓／✗
+    const BASE = { hostname: 'fg.hostname', target: 'fg.target', model: 'fg.model' };
+    const fld = (sec, k) => { const c = SECS[sec] && SECS[sec].cols.find(x => x[0] === k); return c ? tr(c[1]) : k; };
+    const val = v => v === true ? '✓' : v === false ? '✗' : v || '-';
+    if (ch.base.length) L.push('[' + tr('fg.chg_base') + ']', ...ch.base.map(b => `~ ${BASE[b.k] ? tr(BASE[b.k]) : b.k}: ${b.old} → ${b.neu}`));
     Object.keys(ch.secs).forEach(sec => {
       const d = ch.secs[sec];
       L.push('[' + catName(sec) + ']');
       d.added.forEach(r => L.push('+ ' + key(sec, r)));
       d.removed.forEach(r => L.push('- ' + key(sec, r)));
-      d.changed.forEach(c => L.push(`~ ${c.key} (${c.diffFields.map(k => `${k}: ${c.old[k] === true ? 'yes' : c.old[k] === false ? 'no' : c.old[k] || '-'} → ${c.new[k] === true ? 'yes' : c.new[k] === false ? 'no' : c.new[k] || '-'}`).join('; ')})`));
+      d.changed.forEach(c => L.push(`~ ${c.key} (${c.diffFields.map(k => `${fld(sec, k)}: ${val(c.old[k])} → ${val(c.new[k])}`).join('; ')})`));
     });
     return L.join('\n');
   }
@@ -184,7 +188,8 @@
   }
   function renderRb() {
     const el = $('fg-rb'), r = LAST_RB;
-    if (!r) { el.hidden = true; return; }
+    // 表單改過（STALE）時上一次的讀回結果已不代表目前表單，與健檢、變更清單一樣隱藏（UX82）
+    if (!r || STALE) { el.hidden = true; return; }
     el.hidden = false;
     if (r.run) { el.className = 'notice'; el.textContent = tr('fg.rb_run'); return; }
     if (r.error) { el.className = 'notice bad'; el.textContent = T('fg.rb_fail', { e: r.error }); return; }
@@ -422,8 +427,17 @@
       }
     });
     $('fg-host').addEventListener('input', e => { F.hostname = e.target.value; markDirty(); });
-    // 換廠牌時自動選第一個型號，不在新型號的埠標紅並提供「依順序對應」
-    $('fg-target').addEventListener('change', e => { F.target = e.target.value; F.model = (G.modelsFor(F.target)[0] || {}).id || ''; markDirty(); renderAll(); });
+    // 換廠牌時自動選第一個型號；不在新型號的埠自動依順序對應（UX82，與「依順序對應」按鈕同一個函式，規則／路由／VIP 參照一起改）
+    $('fg-target').addEventListener('change', e => {
+      F.target = e.target.value; F.model = (G.modelsFor(F.target)[0] || {}).id || '';
+      markDirty();   // 先標過期（會清掉訊息），再顯示對應結果
+      const ports = G.portChoices(F.target, F.model), ok = new Set(ports);
+      if (ports.length && F.interfaces.some(r => r.port && !ok.has(r.port))) {
+        const r = G.remapPorts(F, ports, G.dataPorts(F.target, F.model));
+        F = r.form; ERRS = []; say(r.left ? 'fg.remapped_left' : 'fg.remapped', { n: r.moved, left: r.left });
+      }
+      renderAll();
+    });
     if (typeof tkSelectFilter === 'function') tkSelectFilter($('fg-model'));   // 型號多時可輸入篩選（UX79）
     if (typeof tkModelCompare === 'function') tkModelCompare($('fg-model'), v => G.modelsFor(F.target).find(m => m.id === v), null, (av, bv, T) => {
       // 目前介面的埠有幾個不在兩個型號（XN274）

@@ -433,7 +433,7 @@ const App = (() => {
   function setSlotFile(v,f){ ST[v]=f; ST.raw[v]=''; $(nameMap[v]).textContent=`${f.name} (${sz(f.size)})`; $(chipMap[v]).style.display='flex'; }
   function renderAutoMsg(placed){
     const el=$('auto-msg'); if(!el)return;
-    let h=placed.length?`<div style="color:var(--green)">✓ ${esc(tr('upload.auto_placed'))}${placed.map(x=>esc(`${FW_SLOT_NAMES[x.v]}（${x.name}）`)).join('、')}</div>`:'';
+    let h=placed.length?`<div style="color:var(--green)">✓ ${esc(tr('upload.auto_placed'))}${placed.map(x=>esc(`${FW_SLOT_NAMES[x.v]}${tkParen(x.name)}`)).join(tkSep())}</div>`:'';
     const opts=Object.keys(FW_SLOT_NAMES).map(v=>`<option value="${v}">${esc(FW_SLOT_NAMES[v])}</option>`).join('');
     AUTO_UNKNOWN.forEach((f,i)=>{
       h+=`<div style="color:var(--yellow);margin-top:4px">⚠ ${esc(tr('upload.auto_unknown').replace('{name}',f.name))} <select id="auto-sel-${i}" aria-label="${esc(tr('upload.auto_unknown').replace('{name}',f.name))}">${opts}</select> <button class="btn-sm" onclick="_autoAssign(${i})">${esc(tr('upload.auto_assign'))}</button></div>`;
@@ -1795,7 +1795,7 @@ function onParsed(){
 
   function rebuildSumForFiltered(sec, filtered, total) {
     const pct = Math.round(filtered.length/total*100);
-    const notice = `<div class="vdom-filter-notice">${tr('vdom.filter_prefix')} <b>${filtered.length}</b> / ${total}${tr('unit.records_short')}（${pct}%）</div>`;
+    const notice = `<div class="vdom-filter-notice">${tr('vdom.filter_prefix')} <b>${filtered.length}</b> / ${total}${tr('unit.records_short')}${tkParen(pct+"%")}</div>`;
     $('sum-wrap').insertAdjacentHTML('afterbegin', notice);
   }
 
@@ -2512,10 +2512,20 @@ function onParsed(){
     else t=tr('wz.fit_need').replace('{n}',n);
     return {t:t+fx, warn};
   }
+  // 汰換建議略過使用者支援期限清單（fw_eol_list）上已終止、即將終止或已停售的型號（UX82）；
+  // 清單的廠牌欄可寫 parser 廠牌字串（fortigate、cisco asa）或畫面上的名稱（Palo Alto）
+  function _fwReplPlan(p){
+    let skip=null;
+    if(typeof invParseEolCsv==='function'){
+      const ents=invParseEolCsv(_fwEolText()).entries;
+      if(ents.length){ const now=new Date(); skip=(v,id)=>[FwPortMap.vendorName(v),_CONV_NAMES[v]].filter(Boolean).some(vn=>{const r=invEolCheck([{vendor:vn,model:id,version:''}],ents,now)[0];return r&&/^(expired|soon|eos)$/.test(r.status);}); }
+    }
+    return FwPortMap.replacementPlan(p,skip);
+  }
   // 汰換型號建議（XN270）：同廠牌放得下的較小型號＋其他廠牌各一個放得下的最小型號，可直接帶到精靈或防火牆設定產生器
   function _repRender(st){
     const box=$('conv-replace'), body=$('conv-replace-body'); if(!box||!body)return;
-    const plan=st.srcOk&&typeof FwPortMap.replacementPlan==='function'?FwPortMap.replacementPlan(PARSED):null;
+    const plan=st.srcOk&&typeof FwPortMap.replacementPlan==='function'?_fwReplPlan(PARSED):null;
     box.hidden=!plan||!plan.need.ports||(!plan.same.length&&!plan.other.length);
     if(box.hidden){ body.innerHTML=''; return; }
     const need=plan.need, fx=need.fast?tr('wz.fit_fast').replace('{n}',need.fast):'';
@@ -2528,12 +2538,12 @@ function onParsed(){
     };
     const tbl=(title,xs)=>xs.length?`<div class="conv-rep-sub">${esc(title)}</div><div class="table-wrap"><table class="conv-rep-tbl"><thead><tr><th>${esc(tr('rep.col_vendor'))}</th><th>${esc(tr('rep.col_model'))}</th><th></th></tr></thead><tbody>${xs.map(row).join('')}</tbody></table></div>`:'';
     body.innerHTML=`<div class="conv-wz-hint" style="margin-top:4px">${esc(tr('rep.need').replace('{n}',need.ports)+fx)}${src?' · '+esc(tr('rep.current').replace('{m}',tkFwModelLabel(src))):''}</div>`+
-      tbl(tr('rep.same'),plan.same)+tbl(tr('rep.other'),plan.other)+`<div class="conv-wz-hint">${esc(tr('rep.note'))}</div>`+
+      tbl(tr('rep.same'),plan.same)+tbl(tr('rep.other'),plan.other)+(plan.skipped?`<div class="conv-wz-hint" data-rep-skipped="${plan.skipped}">${esc(tr('rep.skipped').replace('{n}',plan.skipped))}</div>`:'')+`<div class="conv-wz-hint">${esc(tr('rep.note'))}</div>`+
       `<div class="conv-rep-exp"><button type="button" class="btn btn-ghost btn-sm" data-rep-export="csv">${esc(tr('rep.export_csv'))}</button> <button type="button" class="btn btn-ghost btn-sm" data-rep-export="md">${esc(tr('rep.export_md'))}</button></div>`;
   }
   // 汰換建議匯出（XN275）：需求說明＋各候選型號（CSV 儲存格經 tkCsvCell、Markdown 經 _mdCell）
   function _repExport(kind){
-    const plan=PARSED&&FwPortMap.replacementPlan(PARSED); if(!plan)return;
+    const plan=PARSED&&_fwReplPlan(PARSED); if(!plan)return;
     const need=plan.need, src=need.source?FwPortMap.getModel(need.source.vendor,need.source.id):null;
     const head=tr('rep.need').replace('{n}',need.ports)+(need.fast?tr('wz.fit_fast').replace('{n}',need.fast):'')+(src?' · '+tr('rep.current').replace('{m}',tkFwModelLabel(src)):'');
     const cols=[tr('rep.col_group'),tr('rep.col_vendor'),tr('rep.col_model'),tr('rep.col_ports'),tr('rep.col_summary')];
@@ -2546,7 +2556,7 @@ function onParsed(){
   // 支援期限連到汰換建議（XN276）：同廠牌放得下的型號優先，不足 3 個補其他廠牌（標廠牌名稱）；回傳 {list, n}
   window._fwReplLabels=function(p){
     if(!p||typeof FwPortMap.replacementPlan!=='function')return null;
-    const plan=FwPortMap.replacementPlan(p); if(!plan.need.ports)return null;
+    const plan=_fwReplPlan(p); if(!plan.need.ports)return null;
     const list=FwPortMap.replacementRows(plan).slice(0,3).map(r=>r.group==='same'?r.model:`${_CONV_NAMES[r.vendor]||r.vendor} ${r.model}`);
     return list.length?{list,n:plan.need.ports}:null;
   };
@@ -2711,7 +2721,7 @@ function onParsed(){
     _pm.map=Object.assign(Object.create(null),_pm.map||{},res.map);
     const parts=[tr('pm.csv_done').replace('{n}',res.applied)];
     if(pr.meta.target_model&&pr.meta.target_model!==_pm.model)parts.push(tr('pm.csv_model_diff').replace('{model}',pr.meta.target_model));
-    if(res.skipped.length)parts.push(tr('pm.csv_skipped').replace('{n}',res.skipped.length)+' '+res.skipped.slice(0,8).map(x=>`#${x.line} ${x.port}（${tr('pm.csv_skip_'+x.code)}）`).join('、'));
+    if(res.skipped.length)parts.push(tr('pm.csv_skipped').replace('{n}',res.skipped.length)+' '+res.skipped.slice(0,8).map(x=>`#${x.line} ${x.port}${tkParen(tr('pm.csv_skip_'+x.code))}`).join(tkSep()));
     _pm.csvMsg=parts.join(' ');
     _pmRender(_pm.target);
   }

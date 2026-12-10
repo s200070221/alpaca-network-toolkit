@@ -632,7 +632,16 @@ function tkMisfitPorts(used, has) {
   (used || []).forEach(function (p) { p = String(p || '').trim(); if (!p || seen[p]) return; seen[p] = 1; if (!has(p)) bad.push(p); });
   return { n: bad.length, sample: bad.slice(0, 3) };
 }
-function tkMisfitText(r) { return r.n ? r.n + '（' + r.sample.join('、') + (r.n > r.sample.length ? '…' : '') + '）' : '0'; }
+// 清單與括號依介面語言（UX82）：中文、日文用「、」「（）」，其餘用 ", " 與 " ()"；
+// 依各工具 setLang 設定的 <html lang> 判斷，沒有 document（Node 測試）時沿用中文標點
+function tkCjkUi() {
+  const l = typeof document !== 'undefined' && document.documentElement ? document.documentElement.lang : '';
+  return typeof l !== 'string' || !l || /^(zh|ja)/i.test(l);   // 測試用假 DOM 的 lang 不是字串，視同中文
+}
+function tkSep() { return tkCjkUi() ? '、' : ', '; }
+function tkJoin(arr) { return (arr || []).join(tkSep()); }
+function tkParen(s) { return tkCjkUi() ? '（' + s + '）' : ' (' + s + ')'; }
+function tkMisfitText(r) { return r.n ? r.n + tkParen(tkJoin(r.sample) + (r.n > r.sample.length ? '…' : '')) : '0'; }
 // extra(aValue, bValue, T)（XN274）：頁面另外提供的比較列 [{label,a,b,diff}]，接在型號規格之後
 function tkModelCompare(sel, resolve, willReset, extra) {
   if (!sel || sel._tkCompare || typeof MutationObserver === 'undefined') return null;

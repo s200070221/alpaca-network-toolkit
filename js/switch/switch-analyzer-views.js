@@ -118,7 +118,7 @@ function renderOverview(){
   if(vrrpGroups.length){
     const proto=p.vendor==='cisco'?'HSRP':'VRRP';
     ovCards+=`<div class="ov-card">
-      <div class="ov-card-title">🔄 ${proto} ${tr('ov.groups')}（${vrrpGroups.length}）</div>
+      <div class="ov-card-title">🔄 ${proto} ${tr('ov.groups')}${tkParen(vrrpGroups.length)}</div>
       ${vrrpGroups.slice(0,8).map(g=>`<div class="ov-row">
         <span class="ov-key">${pill('p-stack',proto+' '+g.vrid)}</span>
         <span class="ov-val"><span class="mono" style="font-size:11px">${esc(g.interface.replace('Vlan-interface','VLAN'))}</span> ${g.vip?pill('p-route','VIP '+g.vip):''} ${pill('p-info','prio '+g.priority)}</span>

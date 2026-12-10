@@ -20,12 +20,12 @@ function renderInventoryCard(){
       <button style="${btn2}" onclick="invLoadCablingDemo()" title="${esc(tr('inv.demo_cabling_tip'))}">${esc(tr('inv.demo_cabling'))}</button>
       ${invRows.length?`<button style="${btn2}" onclick="invExportCSV()">${esc(tr('inv.csv_btn'))}</button><button style="${btn2}" onclick="invRows=[];invTexts=[];invFails=[];invParsed=[];invNbOnly=[];invReplaced=[];goldResult=null;if(window.SwCabling)SwCabling.reset();navGo('inventory')">${esc(tr('inv.clear_btn'))}</button>`:''}
     </div>`;
-  if(invFails.length)h+=`<div style="font-size:12px;color:var(--red);margin-bottom:8px">${esc(tr('inv.parse_fail').replace('{file}',invFails.join('、')))}</div>`;
-  if(invReplaced.length)h+=`<div data-inv-replaced="${invReplaced.length}" style="font-size:12px;color:var(--text-dim);margin-bottom:8px">${esc(tr('inv.replaced').replace('{file}',invReplaced.join('、')))}</div>`;
-  if(invNbOnly.length)h+=`<div data-inv-nbonly="${invNbOnly.length}" style="font-size:12px;color:var(--yellow);margin-bottom:8px">${esc(tr('inv.nb_only').replace('{file}',invNbOnly.join('、')))}</div>`;
+  if(invFails.length)h+=`<div style="font-size:12px;color:var(--red);margin-bottom:8px">${esc(tr('inv.parse_fail').replace('{file}',invFails.join(tkSep())))}</div>`;
+  if(invReplaced.length)h+=`<div data-inv-replaced="${invReplaced.length}" style="font-size:12px;color:var(--text-dim);margin-bottom:8px">${esc(tr('inv.replaced').replace('{file}',invReplaced.join(tkSep())))}</div>`;
+  if(invNbOnly.length)h+=`<div data-inv-nbonly="${invNbOnly.length}" style="font-size:12px;color:var(--yellow);margin-bottom:8px">${esc(tr('inv.nb_only').replace('{file}',invNbOnly.join(tkSep())))}</div>`;
   if(!invRows.length)return h+(window.SwCabling?window.SwCabling.portEventsNote():'')+`<div class="nodata">${esc(tr('inv.empty'))}</div></div>`;
   const dup=invDuplicateHosts(invRows);
-  if(dup.length)h+=`<div style="font-size:12px;color:var(--yellow);margin-bottom:8px">${esc(tr('inv.dup_warn').replace('{list}',dup.join('、')))}</div>`;
+  if(dup.length)h+=`<div style="font-size:12px;color:var(--yellow);margin-bottom:8px">${esc(tr('inv.dup_warn').replace('{list}',dup.join(tkSep())))}</div>`;
   const none=`<span style="color:var(--text-muted)">${esc(tr('inv.none_set'))}</span>`;
   const list=a=>a.length?esc(a.join(', ')):none;
   h+=`<div class="tbl-wrap" style="overflow-x:auto"><table class="data-tbl"><thead><tr>
@@ -266,15 +266,15 @@ function renderConsistencyCard(){
   const sub=t=>`<div style="font-size:13px;font-weight:600;margin:10px 0 4px">${esc(t)}</div>`;
   if(r.vlanNames.length){
     h+=sub(tr('wh.vlan_title')+' ('+r.vlanNames.length+')')+`<table class="data-tbl"><thead><tr><th>VLAN</th><th>${esc(tr('wh.col_names'))}</th></tr></thead><tbody>`+
-      r.vlanNames.map(v=>`<tr><td>${esc(v.id)}</td><td>${v.names.map(n=>`<b>${esc(n.name)}</b>：${esc(n.hosts.join('、'))}`).join('<br>')}</td></tr>`).join('')+'</tbody></table>';
+      r.vlanNames.map(v=>`<tr><td>${esc(v.id)}</td><td>${v.names.map(n=>`<b>${esc(n.name)}</b>：${esc(n.hosts.join(tkSep()))}`).join('<br>')}</td></tr>`).join('')+'</tbody></table>';
   }
   if(r.dupIps.length){
     h+=sub(tr('wh.dup_title')+' ('+r.dupIps.length+')')+`<table class="data-tbl"><thead><tr><th>IP</th><th>${esc(tr('wh.col_where'))}</th></tr></thead><tbody>`+
-      r.dupIps.map(d=>`<tr><td class="mono">${esc(d.ip)}</td><td>${esc(d.where.map(w=>w.host+' '+w.iface).join('、'))}</td></tr>`).join('')+'</tbody></table>';
+      r.dupIps.map(d=>`<tr><td class="mono">${esc(d.ip)}</td><td>${esc(d.where.map(w=>w.host+' '+w.iface).join(tkSep()))}</td></tr>`).join('')+'</tbody></table>';
   }
   if(r.versions.length){
     h+=sub(tr('wh.ver_title')+' ('+r.versions.length+')')+`<div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">${esc(tr('wh.ver_hint'))}</div><table class="data-tbl"><thead><tr><th>${esc(tr('wh.col_model'))}</th><th>${esc(tr('wh.col_versions'))}</th></tr></thead><tbody>`+
-      r.versions.map(g=>`<tr><td>${esc(g.model)} <span style="color:var(--text-muted)">${esc(g.vendor)}</span></td><td>${g.versions.map(v=>`<span class="mono">${esc(v.version)}</span>${v.majority?' <span style="color:var(--text-muted)">'+esc(tr('wh.ver_majority'))+'</span>':''}：${esc(v.hosts.join('、'))}`).join('<br>')}</td></tr>`).join('')+'</tbody></table>';
+      r.versions.map(g=>`<tr><td>${esc(g.model)} <span style="color:var(--text-muted)">${esc(g.vendor)}</span></td><td>${g.versions.map(v=>`<span class="mono">${esc(v.version)}</span>${v.majority?' <span style="color:var(--text-muted)">'+esc(tr('wh.ver_majority'))+'</span>':''}：${esc(v.hosts.join(tkSep()))}`).join('<br>')}</td></tr>`).join('')+'</tbody></table>';
   }
   if(r.overlaps.length){
     h+=sub(tr('wh.overlap_title')+' ('+r.overlaps.length+')')+`<table class="data-tbl"><thead><tr><th>${esc(tr('wh.col_big'))}</th><th>${esc(tr('wh.col_small'))}</th></tr></thead><tbody>`+

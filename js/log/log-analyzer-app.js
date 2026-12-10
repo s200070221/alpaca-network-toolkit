@@ -767,14 +767,14 @@ function rotationTableHtml(list, report) {
   if (!list.length) return '';
   const rows = list.map(r => `<tr><td>${esc(tr('rot.kind_' + r.kind))}</td><td class="mono">${esc(r.id)}</td><td>${esc(tr('rot.where_' + r.kind))}</td><td>${esc(issueCategoryLabel(r.cat))}</td></tr>`).join('');
   const tbl = `<p class="hint">${esc(tr('rot.hint'))}</p><div class="tbl-wrap"><table><thead><tr><th>${esc(tr('rot.col_kind'))}</th><th>${esc(tr('rot.col_id'))}</th><th>${esc(tr('rot.col_where'))}</th><th>${esc(tr('rot.col_source'))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-  return report ? `<div class="card" style="border-left:4px solid #d97706"><h2>${esc(tr('rot.title'))}（${list.length}）</h2>${tbl}</div>` : tbl;
+  return report ? `<div class="card" style="border-left:4px solid #d97706"><h2>${esc(tr('rot.title'))}${tkParen(list.length)}</h2>${tbl}</div>` : tbl;
 }
 function renderRotation() {
   const card = document.getElementById('rotation-card');
   if (!card) return;
   const list = buildRotationList(ISSUES);
   card.style.display = list.length ? '' : 'none';
-  document.getElementById('t-rotation-title').textContent = tr('rot.title') + (list.length ? `（${list.length}）` : '');
+  document.getElementById('t-rotation-title').textContent = tr('rot.title') + (list.length ? `${tkParen(list.length)}` : '');
   document.getElementById('rotation-body').innerHTML = rotationTableHtml(list, false);
 }
 function doExportIssuesMarkdown() {
@@ -788,7 +788,7 @@ function doExportIssuesMarkdown() {
 function sortActorEvents(events) { return [...events].sort((x, y) => effectiveTime(x) - effectiveTime(y)); }
 function buildActorProfileMarkdown(p) {
   const summary = tr('actor.summary').replace('{events}', p.events.length).replace('{issues}', p.issues.length).replace('{chains}', p.chains.length);
-  const range = p.firstSeen ? `（${fmtTime(p.firstSeen)} ～ ${fmtTime(p.lastSeen)}）` : '';
+  const range = p.firstSeen ? `${tkParen(`${fmtTime(p.firstSeen)} ～ ${fmtTime(p.lastSeen)}`)}` : '';
   const L = [`# ${tr('actor.title')} — ${p.actor}`, '', summary + range, ''];
   if (p.owners && p.owners.length) L.push(tr('actor.owners') + p.owners.join(', '), '');
   if (p.hours && p.events.some(e => e.timestamp)) {
@@ -914,7 +914,7 @@ function exportLogReport(mode) {
   // 防火牆設定對照（XN131）：有對照結果時列出各問題的放行／阻擋組數
   const fwvRows = FW_VERDICTS.size ? ISSUES.map(is => ({ is, v: fwVerdictSummary(is.relatedEvents, FW_VERDICTS) })).filter(x => x.v.accept + x.v.deny + x.v.unknown) : [];
   const fwvReportHtml = fwvRows.length ? `<div class="card"><h2>${esc(tr('fwv.report_title'))}</h2><p style="font-size:12px;color:#555">${esc(tr('fwv.report_note'))}</p><ul style="padding-left:20px">${fwvRows.map(x =>
-    `<li style="margin:4px 0">${esc(issueCategoryLabel(x.is.category))}：${esc([x.v.accept ? tr('fwv.allow').replace('{n}', x.v.accept) : '', x.v.deny ? tr('fwv.deny').replace('{n}', x.v.deny) : '', x.v.unknown ? tr('fwv.unknown').replace('{n}', x.v.unknown) : ''].filter(Boolean).join('、'))}${x.v.reachable ? ' — ' + esc(tr('fwv.reachable').replace('{n}', x.v.reachable)) : ''}${x.v.mismatch ? ' — ' + esc(tr('fwv.mismatch').replace('{n}', x.v.mismatch)) : ''}</li>`).join('')}</ul></div>` : '';
+    `<li style="margin:4px 0">${esc(issueCategoryLabel(x.is.category))}：${esc([x.v.accept ? tr('fwv.allow').replace('{n}', x.v.accept) : '', x.v.deny ? tr('fwv.deny').replace('{n}', x.v.deny) : '', x.v.unknown ? tr('fwv.unknown').replace('{n}', x.v.unknown) : ''].filter(Boolean).join(tkSep()))}${x.v.reachable ? ' — ' + esc(tr('fwv.reachable').replace('{n}', x.v.reachable)) : ''}${x.v.mismatch ? ' — ' + esc(tr('fwv.mismatch').replace('{n}', x.v.mismatch)) : ''}</li>`).join('')}</ul></div>` : '';
 
   let reportHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(tr('app.title'))} — ${esc(tr('report.title'))}</title>
 <style>${REPORT_CSS}</style></head><body><div class="wrap">
@@ -928,7 +928,7 @@ ${rotationTableHtml(buildRotationList(ISSUES), true)}
 <div class="card"><h2>${esc(tr('results.timeline_label'))}</h2>${buildReportTimelineSVG(EVENTS)}</div>
 <div class="card"><h2>${esc(tr('issues.title').replace(/^[\u2460-\u2473]\s*/, ''))}</h2><table><thead><tr><th>${esc(tr('issues.col_category'))}</th><th>${esc(tr('issues.col_severity'))}</th><th>${esc(tr('issues.col_count'))}</th><th>${esc(tr('issues.col_confidence'))}</th><th>${esc(tr('issues.col_source'))}</th><th>${esc(tr('issues.col_basis'))}</th><th>${esc(tr('issues.col_sample'))}</th><th>${esc(tr('issues.col_note'))}</th><th>${esc(tr('issues.col_status'))}</th></tr></thead><tbody>${issuesRows}</tbody></table></div>
 <div class="card"><h2>${esc(tr('chain.title'))}</h2><table><thead><tr><th>${esc(tr('chain.col_actor'))}</th><th>${esc(tr('issues.col_severity'))}</th><th>${esc(tr('chain.col_stages'))}</th><th>${esc(tr('chain.col_first'))}</th><th>${esc(tr('chain.col_last'))}</th><th>${esc(tr('chain.col_span'))}</th></tr></thead><tbody>${chainsRows}</tbody></table></div>
-<div class="card"><h2>${esc(tr('report.sample_events'))}（${sampleEvents.length}/${EVENTS.length}）</h2><table><thead><tr><th>${esc(tr('results.col_severity'))}</th><th>${esc(tr('results.col_time'))}</th><th>${esc(tr('results.col_host'))}</th><th>${esc(tr('results.col_format'))}</th><th>${esc(tr('results.col_category'))}</th><th>${esc(tr('results.col_msg'))}</th></tr></thead><tbody>${eventsRows}</tbody></table></div>
+<div class="card"><h2>${esc(tr('report.sample_events'))}${tkParen(`${sampleEvents.length}/${EVENTS.length}`)}</h2><table><thead><tr><th>${esc(tr('results.col_severity'))}</th><th>${esc(tr('results.col_time'))}</th><th>${esc(tr('results.col_host'))}</th><th>${esc(tr('results.col_format'))}</th><th>${esc(tr('results.col_category'))}</th><th>${esc(tr('results.col_msg'))}</th></tr></thead><tbody>${eventsRows}</tbody></table></div>
 </div></body></html>`;
 
   // 表格包進可橫向捲動的容器（UX54），手機開報告時頁面本身不超出螢幕

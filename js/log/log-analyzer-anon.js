@@ -1398,9 +1398,9 @@ function buildCasePackHtml(m) {
   const iocRows = (m.iocs || []).map(x => `<tr>${td(x.kind)}<td class="mono">${esc(x.value)}</td>${td(x.cats)}${td(x.sevLabel)}</tr>`).join('');
   // 憑證處置清單（XN91）：去識別化模式下識別碼已是假值，不附
   const rotRows = (m.rotation || []).map(r => `<tr><td>${esc(r.kind)}</td><td class="mono">${esc(r.id)}</td><td>${esc(r.where)}</td><td>${esc(r.cat)}</td></tr>`).join('');
-  const rotSec = rotRows ? `<h2>${esc(L.rotTitle || '')}（${m.rotation.length}）</h2><p class="note">${esc(L.rotHint || '')}</p><table><thead><tr><th>${esc(L.rotKind || '')}</th><th>${esc(L.rotId || '')}</th><th>${esc(L.rotWhere || '')}</th><th>${esc(L.rotSource || '')}</th></tr></thead><tbody>${rotRows}</tbody></table>` : '';
+  const rotSec = rotRows ? `<h2>${esc(L.rotTitle || '')}${tkParen(m.rotation.length)}</h2><p class="note">${esc(L.rotHint || '')}</p><table><thead><tr><th>${esc(L.rotKind || '')}</th><th>${esc(L.rotId || '')}</th><th>${esc(L.rotWhere || '')}</th><th>${esc(L.rotSource || '')}</th></tr></thead><tbody>${rotRows}</tbody></table>` : '';
   const iocSec = m.iocDeid ? `<h2>${esc(L.iocs)}</h2><p class="note">${esc(L.iocDeid || '')}</p>`
-    : iocRows ? `<h2>${esc(L.iocs)}（${m.iocs.length}）</h2><p class="note">${esc(L.iocNote || '')}</p><table><thead><tr><th>${esc(L.colKind)}</th><th>${esc(L.colValue)}</th><th>${esc(L.colCategory)}</th><th>${esc(L.colSeverity)}</th></tr></thead><tbody>${iocRows}</tbody></table>` +
+    : iocRows ? `<h2>${esc(L.iocs)}${tkParen(m.iocs.length)}</h2><p class="note">${esc(L.iocNote || '')}</p><table><thead><tr><th>${esc(L.colKind)}</th><th>${esc(L.colValue)}</th><th>${esc(L.colCategory)}</th><th>${esc(L.colSeverity)}</th></tr></thead><tbody>${iocRows}</tbody></table>` +
       `<pre class="mono" style="background:#f8fafc;border:1px solid #cbd5e1;padding:8px;font-size:12px;white-space:pre-wrap">${esc(m.iocs.map(x => x.value).join('\n'))}</pre>` : '';
   const more = m.totalEvents > (m.events || []).length ? `<p class="note">${esc(String(L.truncated || '').replace('{n}', (m.events || []).length).replace('{total}', m.totalEvents))}</p>` : '';
   return `<!doctype html>
@@ -1418,12 +1418,12 @@ table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid 
 <p class="note">${esc(L.disclaimer || '')}</p>
 ${L.untrusted ? `<p class="note">${esc(L.untrusted)}</p>` : ''}
 ${m.summary ? `<h2>${esc(L.summary)}</h2><div class="summary">${esc(m.summary)}</div>` : ''}
-<h2>${esc(L.issues)}（${(m.issues || []).length}）</h2>
+<h2>${esc(L.issues)}${tkParen((m.issues || []).length)}</h2>
 ${issues ? `<table><thead><tr><th>${esc(L.colCategory)}</th><th>${esc(L.colSeverity)}</th><th>${esc(L.colCount)}</th><th>${esc(L.colFirst)}</th><th>${esc(L.colLast)}</th><th>${esc(L.colBasis)}</th><th>${esc(L.colSample)}</th><th>${esc(L.colStatus)}</th><th>${esc(L.colNote)}</th></tr></thead><tbody>${issues}</tbody></table>` : `<p class="note">-</p>`}
-${actors ? `<h2>${esc(L.actors)}（${(m.actors || []).length}）</h2><table><thead><tr><th>${esc(L.colActor)}</th><th>${esc(L.colEvents)}</th><th>${esc(L.colFirst)}</th><th>${esc(L.colLast)}</th></tr></thead><tbody>${actors}</tbody></table>` : ''}
+${actors ? `<h2>${esc(L.actors)}${tkParen((m.actors || []).length)}</h2><table><thead><tr><th>${esc(L.colActor)}</th><th>${esc(L.colEvents)}</th><th>${esc(L.colFirst)}</th><th>${esc(L.colLast)}</th></tr></thead><tbody>${actors}</tbody></table>` : ''}
 ${rotSec}
 ${iocSec}
-<h2>${esc(L.timeline)}（${m.totalEvents || 0}）</h2>
+<h2>${esc(L.timeline)}${tkParen(m.totalEvents || 0)}</h2>
 ${more}
 ${events ? `<table><thead><tr><th>${esc(L.colTime)}</th><th>${esc(L.colHost)}</th><th>${esc(L.colCategory)}</th><th>${esc(L.colMessage)}</th></tr></thead><tbody>${events}</tbody></table>` : `<p class="note">-</p>`}
 </body></html>

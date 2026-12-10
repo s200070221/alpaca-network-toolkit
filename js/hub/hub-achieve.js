@@ -117,7 +117,7 @@ function renderActivityTimeline() {
     const when = h.ts ? new Date(h.ts).toLocaleString(tkLocale()) : '';
     const toolLabel = tr('activity.tool_' + h.tool);
     let text = meta.icon + ' ' + when + ' — ' + toolLabel;
-    if (h.vendor) text += '（' + h.vendor + '）';
+    if (h.vendor) text += tkParen(h.vendor);
     if (h.name) text += ' — ' + h.name;
     row.textContent = text;
     box.appendChild(row);

@@ -778,7 +778,7 @@ function compareStructCounts(a, b) {
 // 回傳 null 代表分析工具沒回傳結論（不顯示這一段）
 function compareStructAnalysis(ra, rb) {
   if (!ra || !rb || !ra.health || !rb.health) return null;
-  const rows = [{ key: 'health', label: tr('struct.health_row'), orig: `${ra.health.score}（${ra.health.grade}）`, anon: `${rb.health.score}（${rb.health.grade}）`, ok: ra.health.score === rb.health.score }];
+  const rows = [{ key: 'health', label: tr('struct.health_row'), orig: `${ra.health.score}${tkParen(ra.health.grade)}`, anon: `${rb.health.score}${tkParen(rb.health.grade)}`, ok: ra.health.score === rb.health.score }];
   const a = ra.audit || {}, b = rb.audit || {};
   [...new Set([...Object.keys(a), ...Object.keys(b)])].forEach(id => {
     const x = a[id], y = b[id];
@@ -984,7 +984,7 @@ function renderReportSection(resetConfirm) {
   const m = currentReportMeta();
   const st = _reportStatsText(m.stats);
   document.getElementById('report-meta').textContent = tr('report.meta').replace('{tool}', m.tool)
-    .replace('{trigger}', tr('report.trigger_' + m.trigger)).replace('{vendor}', m.vendor) + (st ? '（' + st + '）' : '')
+    .replace('{trigger}', tr('report.trigger_' + m.trigger)).replace('{vendor}', m.vendor) + (st ? tkParen(st) : '')
     + (m.hash ? '　#' + m.hash.slice(0, 8) : '');
   updateReportState();
 }

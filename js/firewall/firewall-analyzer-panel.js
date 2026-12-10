@@ -178,7 +178,7 @@
     let h = `<div id="pc-panel" style="margin-top:12px"><div style="font-size:13px;font-weight:600">${esc2(T('pc.panel_title'))}</div><div style="font-size:11px;color:var(--text-dim);margin:2px 0 6px">${esc2(T('pc.panel_hint'))}</div>`
       + `<div style="font-size:11px;margin-bottom:4px">${sw(PATH_COLORS.in, T('pc.panel_in'))}${sw(PATH_COLORS.out, T('pc.panel_out'))}${sw(PATH_COLORS.bad, T('pc.panel_bad'))}</div>`
       + `<div style="overflow-x:auto" data-pc-panel-svg>${pp.svg}</div>`;
-    if (pp.unmapped.length) h += `<div style="font-size:11px;color:var(--text-dim);margin-top:4px" data-pc-panel-unmapped="${pp.unmapped.length}">${esc2(T('pc.panel_unmapped', { list: pp.unmapped.map(u => u.device + ' ' + u.iface).join('、') }))}</div>`;
+    if (pp.unmapped.length) h += `<div style="font-size:11px;color:var(--text-dim);margin-top:4px" data-pc-panel-unmapped="${pp.unmapped.length}">${esc2(T('pc.panel_unmapped', { list: pp.unmapped.map(u => u.device + ' ' + u.iface).join(tkSep()) }))}</div>`;
     return h + `<div style="display:flex;gap:8px;align-items:center;margin-top:6px"><button style="${btn}" data-pc-panel-dl>${esc2(T('pc.panel_dl'))}</button><label style="font-size:11px"><input type="checkbox" id="pc-panel-mask" checked> ${esc2(T('pnl.mask'))}</label></div></div>`;
   }
 
@@ -213,11 +213,11 @@
     h += ` <label style="font-size:12px;white-space:nowrap"><input type="checkbox" data-fw-panel-compact${_compact ? ' checked' : ''}> ${esc2(T('pnl.compact'))}</label>`;
     h += `<div style="overflow-x:auto" data-fw-panel="${pn.source}">${panelSvg(pn, { compact: _compact })}</div>${legendHtml(pn)}`;
     const kindTxt = k => T('pnl.kind_' + (GROUP_KINDS.includes(k) ? k : 'other'));
-    if (pn.groups.length) h += `<div style="font-size:11px;margin:4px 0">${pn.groups.map(g => `<b>${esc2(g.name)}</b>（${esc2(kindTxt(g.kind))}${g.bridged ? '，' + esc2(T('pnl.bridged')) : ''}）：${esc2(g.members.join(', '))}`).join('<br>')}</div>`;
+    if (pn.groups.length) h += `<div style="font-size:11px;margin:4px 0">${pn.groups.map(g => `<b>${esc2(g.name)}</b>${tkParen(`${esc2(kindTxt(g.kind))}${g.bridged ? '，' + esc2(T('pnl.bridged')) : ''}`)}：${esc2(g.members.join(', '))}`).join('<br>')}</div>`;
     if (pn.extra.length) h += `<div style="font-size:11px;color:var(--orange,#f59e0b);margin:4px 0">${esc2(T('pnl.extra', { list: pn.extra.map(p => p.name).join(', ') }))}</div>`;
     const rowsHtml = pn.ports.concat(pn.extra).filter(p => p.used || p.wan || p.role).map(p => {
       const role = p.wan ? 'WAN' : p.role ? p.role.toUpperCase() : p.fortilink ? 'FortiLink' : '';
-      const refs = Object.keys(p.refs).filter(k => p.refs[k]).map(k => T('pnl.ref_' + k) + ' ' + p.refs[k]).join('、');
+      const refs = Object.keys(p.refs).filter(k => p.refs[k]).map(k => T('pnl.ref_' + k) + ' ' + p.refs[k]).join(tkSep());
       return `<tr><td class="mono">${esc2(p.name)}</td><td>${esc2(role)}</td><td class="mono">${esc2(p.ips.join(', '))}</td><td>${esc2(p.zones.join(', '))}</td>${pn.vdoms.length ? `<td>${esc2(p.vdom)}</td>` : ''}<td>${esc2(p.group)}</td><td class="mono">${esc2(p.vlans.join(', '))}</td><td>${esc2(refs)}</td></tr>`;
     }).join('');
     if (rowsHtml) h += `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px">${esc2(T('pnl.detail'))}</summary><div style="overflow-x:auto"><table class="data-tbl"><thead><tr><th>${esc2(T('pnl.col_port'))}</th><th>${esc2(T('pnl.col_role'))}</th><th>${esc2(T('pnl.col_addr'))}</th><th>${esc2(T('pnl.col_zone'))}</th>${pn.vdoms.length ? '<th>VDOM</th>' : ''}<th>${esc2(T('pnl.col_group'))}</th><th>${esc2(T('pnl.col_vlan'))}</th><th>${esc2(T('pnl.col_refs'))}</th></tr></thead><tbody>${rowsHtml}</tbody></table></div></details>`;

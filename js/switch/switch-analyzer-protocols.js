@@ -237,7 +237,7 @@ function renderRoutingProtocols(){
   let h='';
   // OSPF section
   if(ospf.length){
-    h+=`<div style="padding:12px 18px 0"><div class="sec-title">OSPF（${ospf.length} ${tr('rt.n_process')}）</div></div>`;
+    h+=`<div style="padding:12px 18px 0"><div class="sec-title">OSPF${tkParen(`${ospf.length} ${tr('rt.n_process')}`)}</div></div>`;
     if(OSPF_IPV6_UNCONFIRMED_VENDORS.includes(parsed.vendor))
       h+=`<div class="hint" style="padding:8px 18px;color:var(--text-dim);font-size:11px;border-bottom:1px solid var(--border)">⚠️ ${tr('ospf.ipv6_unconfirmed_note')}</div>`;
     ospf.forEach(p=>{
@@ -258,7 +258,7 @@ function renderRoutingProtocols(){
   // OSPFv3 section（2026-08-18 新增，area 成員關係是逐介面 enable 而非 network+wildcard，
   // 故用介面清單 pill 而非網段清單；沿用既有 "OSPF" 標題不翻譯字面詞慣例，不新增 i18n key）
   if(ospf6.length){
-    h+=`<div style="padding:12px 18px 0"><div class="sec-title">OSPFv3（${ospf6.length} ${tr('rt.n_process')}）</div></div>`;
+    h+=`<div style="padding:12px 18px 0"><div class="sec-title">OSPFv3${tkParen(`${ospf6.length} ${tr('rt.n_process')}`)}</div></div>`;
     ospf6.forEach(p=>{
       const totalIf=p.areas.reduce((s,a)=>s+a.interfaces.length,0);
       h+=`<div style="padding:4px 18px 10px"><div class="ov-card">
@@ -275,7 +275,7 @@ function renderRoutingProtocols(){
   }
   // RIP section
   if(rip.length){
-    h+=`<div style="padding:12px 18px 0"><div class="sec-title">RIP / RIPv2（${rip.length} ${tr('rt.n_process')}）</div></div>`;
+    h+=`<div style="padding:12px 18px 0"><div class="sec-title">RIP / RIPv2${tkParen(`${rip.length} ${tr('rt.n_process')}`)}</div></div>`;
     if(RIP_IPV6_UNCONFIRMED_VENDORS.includes(parsed.vendor))
       h+=`<div class="hint" style="padding:8px 18px;color:var(--text-dim);font-size:11px;border-bottom:1px solid var(--border)">⚠️ ${tr('rip.ipv6_unconfirmed_note')}</div>`;
     rip.forEach(r=>{
@@ -298,7 +298,7 @@ function renderRoutingProtocols(){
   // RIPng section（2026-08-18 新增，link-based 機制，逐介面 enable 非 network 陳述式，
   // pid 對 Cisco 系是名稱字串非數字）
   if(rip6.length){
-    h+=`<div style="padding:12px 18px 0"><div class="sec-title">RIPng（${rip6.length} ${tr('rt.n_process')}）</div></div>`;
+    h+=`<div style="padding:12px 18px 0"><div class="sec-title">RIPng${tkParen(`${rip6.length} ${tr('rt.n_process')}`)}</div></div>`;
     rip6.forEach(r=>{
       h+=`<div style="padding:4px 18px 10px"><div class="ov-card">
         <div class="ov-card-title">🛰️ RIPng ${tr('col.process_id')} ${esc(r.pid)}</div>
@@ -314,7 +314,7 @@ function renderRoutingProtocols(){
   }
   // BGP section
   if(bgp.length){
-    h+=`<div style="padding:12px 18px 0"><div class="sec-title">BGP（${bgp.length} ${tr('rt.n_as')}）</div></div>`;
+    h+=`<div style="padding:12px 18px 0"><div class="sec-title">BGP${tkParen(`${bgp.length} ${tr('rt.n_as')}`)}</div></div>`;
     if(BGP_IPV6_UNCONFIRMED_VENDORS.includes(parsed.vendor))
       h+=`<div class="hint" style="padding:8px 18px;color:var(--text-dim);font-size:11px;border-bottom:1px solid var(--border)">⚠️ ${tr('bgp.ipv6_unconfirmed_note')}</div>`;
     else if(BGP_NETWORKS6_UNCONFIRMED_VENDORS.includes(parsed.vendor))
@@ -459,7 +459,7 @@ function renderVXLAN(){
   // VNI table
   if(vx.vnis.length){
     h+=`<div style="padding:4px 18px 10px">
-    <div class="sec-title">${tr('vxlan.vni_list')}（${vx.vnis.length}）</div>
+    <div class="sec-title">${tr('vxlan.vni_list')}${tkParen(vx.vnis.length)}</div>
     <div class="ov-card" style="padding:0;overflow:hidden">
     <table class="data-tbl">
       <thead><tr><th>VNI</th><th>${tr('col.vxlan_name')}</th><th>${tr('vxlan.col_vlan')}</th><th>${tr('vxlan.fwd_mode')}</th><th>${tr('col.vxlan_encap')}</th><th>${tr('col.vxlan_gw')}</th><th>${tr('col.vxlan_peers')}</th></tr></thead>
@@ -479,7 +479,7 @@ function renderVXLAN(){
   // EVPN instances
   if(vx.evpn?.length){
     h+=`<div style="padding:4px 18px 10px">
-    <div class="sec-title">${tr('vxlan.evpn_list')}（${vx.evpn.length}）</div>
+    <div class="sec-title">${tr('vxlan.evpn_list')}${tkParen(vx.evpn.length)}</div>
     <div class="ov-card" style="padding:0;overflow:hidden">
     <table class="data-tbl">
       <thead><tr><th>${tr('vxlan.col_inst_name')}</th><th>${tr('vxlan.col_rd')}</th><th>${tr('vxlan.col_rt_import')}</th><th>${tr('vxlan.col_rt_export')}</th></tr></thead>
@@ -512,7 +512,7 @@ function exportVXLANCSV(){
 function renderDNS(){
   const servers=parsed.dns||[];
   if(!servers.length)return'';
-  return`<div style="padding:12px 18px 0"><div class="sec-title">🌐 ${tr('dns.title')}（${servers.length}）</div></div>
+  return`<div style="padding:12px 18px 0"><div class="sec-title">🌐 ${tr('dns.title')}${tkParen(servers.length)}</div></div>
   <div style="padding:4px 18px 14px"><div class="ov-card">
     <table class="data-tbl">
       <thead><tr><th>#</th><th>${tr('dns.col_server')}</th></tr></thead>
@@ -590,7 +590,7 @@ function renderDHCP(){
       <td style="font-size:11px;color:var(--text-dim)">${esc(r.extra)}</td>
     </tr>`).join('');
 
-    h+=`<div style="padding:12px 18px 0"><div class="sec-title">🔌 ${tr('dhcp.server_title')}（${servers.length}）</div></div>
+    h+=`<div style="padding:12px 18px 0"><div class="sec-title">🔌 ${tr('dhcp.server_title')}${tkParen(servers.length)}</div></div>
     <div style="padding:4px 18px 10px">
     <div class="tbar" style="margin-bottom:6px">
       <div class="search-wrap"><span class="search-ico">🔍</span>
@@ -608,7 +608,7 @@ function renderDHCP(){
 
   // ── Relay entries ─────────────────────────────────────────
   if(relays.length){
-    h+=`<div style="padding:12px 18px 0"><div class="sec-title">🔀 DHCP Relay（${relays.length}）</div></div>
+    h+=`<div style="padding:12px 18px 0"><div class="sec-title">🔀 DHCP Relay${tkParen(relays.length)}</div></div>
     <div style="padding:4px 18px 14px"><div class="ov-card">
       <table class="data-tbl">
         <thead><tr><th>${tr('dhcp.col_group')}</th><th>${tr('dhcp.col_relay_if')}</th><th>${tr('dhcp.col_relay_server')}</th><th>${tr('dhcp.col_option82')}</th></tr></thead>
