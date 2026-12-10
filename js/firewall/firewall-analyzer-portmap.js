@@ -227,6 +227,7 @@
     return plan.same.map(row('same')).concat(plan.other.map(row('other')));
   }
   // 汰換工單（XN285）：目標型號的建議埠對應，只列使用中的埠；reviewRefs 為有警示或未對應埠的參照數加總
+  // 沒有對應的 FortiLink 專用埠不列（UX84，警示 fortilinkSrc 已說明）
   function replacementWorkOrder(parsed, target, modelId) {
     const s = suggestMap(parsed, target, modelId);
     if (!s) return null;
@@ -237,6 +238,7 @@
       const u = s.usage[p.name];
       if (u && !u.used) return;
       const dst = s.map[p.name] || '';
+      if (p.fortilink && !dst) return;
       const refs = u ? u.refs : { policy: 0, nat: 0, route: 0, vpn: 0 };
       if (!dst) unmapped.push(p.name);
       if (!dst || flagged.has(p.name)) reviewRefs += (refs.policy || 0) + (refs.nat || 0) + (refs.route || 0) + (refs.vpn || 0);

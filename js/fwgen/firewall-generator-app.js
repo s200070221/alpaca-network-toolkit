@@ -156,7 +156,7 @@
     if (el.hidden) return;
     el.className = h.items.some(x => x.risk === 'high') ? 'notice bad' : h.items.length ? 'notice' : 'notice ok';
     el.innerHTML = `<b>${esc(tr('fg.health_title'))}</b> ${esc(T('fg.health_score', { score: h.score, grade: h.grade }))}`
-      + (h.items.length ? `<ul>${h.items.map(x => `<li>[${esc(tr('fg.risk_' + x.risk))}] ${esc(x.label)} (${x.v})</li>`).join('')}</ul>` : '<br>' + esc(tr('fg.health_none')))
+      + (h.items.length ? `<ul>${h.items.map(x => `<li>[${esc(tr('fg.risk_' + x.risk))}] ${esc(x.label)}${esc(tkParen(x.v))}</li>`).join('')}</ul>` : '<br>' + esc(tr('fg.health_none')))
       + `<br><span class="hint">${esc(tr('fg.health_more'))}</span>`;
   }
   // 帶入後的變更清單（XN280）：產生後才列，與帶入時的表單比較
@@ -172,7 +172,7 @@
       L.push('[' + catName(sec) + ']');
       d.added.forEach(r => L.push('+ ' + key(sec, r)));
       d.removed.forEach(r => L.push('- ' + key(sec, r)));
-      d.changed.forEach(c => L.push(`~ ${c.key} (${c.diffFields.map(k => `${fld(sec, k)}: ${val(c.old[k])} → ${val(c.new[k])}`).join('; ')})`));
+      d.changed.forEach(c => L.push(`~ ${c.key}` + tkParen(tkJoin(c.diffFields.map(k => `${fld(sec, k)}: ${val(c.old[k])} → ${val(c.new[k])}`)))));
     });
     return L.join('\n');
   }
@@ -207,7 +207,7 @@
     el.className = diff.length ? 'notice bad' : 'notice ok';
     el.innerHTML = `<b>${esc(tr('fg.rb_title'))}</b><br>` + (ok.length ? esc(T('fg.rb_ok', { list: L(ok) })) + '<br>' : '')
       + (lim.length ? esc(T('fg.rb_limited', { list: L(lim) })) + '<br>' : '')
-      + (diff.length ? esc(T('fg.rb_diff', { list: diff.map(k => catName(k) + ' (' + r.res[k].missing.join(', ') + ')').join('; ') })) : '');
+      + (diff.length ? esc(T('fg.rb_diff', { list: tkJoin(diff.map(k => catName(k) + tkParen(tkJoin(r.res[k].missing)))) })) : '');
   }
   // 防火牆分析的翻譯（轉換提醒 cvt.*、匯入順序包 imp.*）：只查 zhTW／en／ja，不經 tkTr（避免觸發該檔的彩蛋重繪）
   const fwPick = () => lang === 'ja' ? 'ja' : (lang === 'zhTW' || lang === 'cat' || TK_LANG_FALLBACK[lang] === 'zhTW') ? 'zhTW' : 'en';

@@ -2589,11 +2589,12 @@ function onParsed(){
     const need=wo.need, src=need.source?FwPortMap.getModel(need.source.vendor,need.source.id):null;
     const host=String((PARSED.deviceInfo&&PARSED.deviceInfo.hostname)||'firewall');
     const vn=_CONV_NAMES[target]||target, eolOf=_fwReplEolOf(), e=eolOf?eolOf(target,modelId):null;
+    const colon=tkCjkUi()?'：':': '; // UX84：欄名冒號依介面語言
     const md=[`# ${tr('rep.wo_title')}`,'',
-      `- ${tr('rep.wo_device')}: ${host}`+(src?` (${tkFwModelLabel(src)})`:''),
-      `- ${tr('rep.wo_target')}: ${vn} ${tkFwModelLabel(wo.model)}`+(typeof tkPortSummary==='function'?` · ${tkPortSummary(wo.model.ports)}`:''),
+      `- ${tr('rep.wo_device')}${colon}${host}`+(src?tkParen(src.id):''),
+      `- ${tr('rep.wo_target')}${colon}${vn} ${tkFwModelLabel(wo.model)}`,
       `- ${tr('rep.need').replace('{n}',need.ports)}`+(need.fast?tr('wz.fit_fast').replace('{n}',need.fast):'')];
-    if(e&&(e.eos||e.eol))md.push(`- ${tr('rep.col_eol')}: ${_fwEolCell(e)}`);
+    if(e&&(e.eos||e.eol))md.push(`- ${tr('rep.col_eol')}${colon}${_fwEolCell(e)}`);
     const refTxt=r=>['policy','nat','route','vpn'].filter(k=>r[k]).map(k=>tr('pm.ref_'+k).replace('{n}',r[k])).join(tkSep());
     const cols=[tr('pm.col_src'),tr('pm.col_addr'),tr('pm.col_refs'),tr('pm.col_dst')];
     md.push('',`## ${tr('rep.wo_map')}`,'',`| ${cols.map(_mdCell).join(' | ')} |`,`|${cols.map(()=>'---').join('|')}|`);

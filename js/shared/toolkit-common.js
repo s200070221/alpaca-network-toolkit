@@ -560,7 +560,7 @@ function tkPortSummary(ports) {
 }
 function tkFwModelLabel(m) {
   var s = tkPortSummary(m && m.ports);
-  return String((m && (m.label || m.id)) || '') + (s ? ' (' + s + ')' : '');
+  return String((m && (m.label || m.id)) || '') + (s ? tkParen(s) : '');
 }
 // 長選單篩選：在 select 前加輸入框，只留標籤或值含輸入文字的選項（不分大小寫、忽略空白與 -_）；
 // 選項少於 minOptions、select 隱藏時輸入框一起隱藏；選單重繪時清掉篩選文字；Enter 選第一個相符的選項
