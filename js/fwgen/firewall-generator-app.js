@@ -137,7 +137,7 @@
     const el = $('fg-lost');
     el.hidden = !LOST;
     if (!LOST) return;
-    el.innerHTML = `${esc(T('fg.from_fw', { host: LOST.host, vendor: LOST.vendor }))}`
+    el.innerHTML = `${esc(LOST.design ? T('fg.from_design', { n: F.interfaces.length }) : T('fg.from_fw', { host: LOST.host, vendor: LOST.vendor }))}`
       + (LOST.items.length ? `<br><b>${esc(tr('fg.lost_title'))}</b><ul>${LOST.items.map(x => `<li>${esc(T('fg.lost_' + x.k, { n: x.n, names: x.names.join(', ') + (x.n > x.names.length ? ' …' : '') }))}</li>`).join('')}</ul>` : '');
   }
   function renderRb() {
@@ -301,7 +301,7 @@
     if (!d || !d.parsed || typeof d.parsed !== 'object') return false;
     const r = G.parsedToForm(d.parsed, String(d.target || ''), String(d.model || ''));
     loadForm(r.form);
-    LOST = { host: r.form.hostname, vendor: G.targetInfo(r.form.target)[1], items: r.lost };
+    LOST = { host: r.form.hostname, vendor: G.targetInfo(r.form.target)[1], items: r.lost, design: d.from === 'design' };
     renderLost();
     return true;
   }
@@ -337,6 +337,7 @@
     // 換廠牌時自動選第一個型號，不在新型號的埠標紅並提供「依順序對應」
     $('fg-target').addEventListener('change', e => { F.target = e.target.value; F.model = (G.modelsFor(F.target)[0] || {}).id || ''; markDirty(); renderAll(); });
     if (typeof tkSelectFilter === 'function') tkSelectFilter($('fg-model'));   // 型號多時可輸入篩選（UX79）
+    if (typeof tkModelCompare === 'function') tkModelCompare($('fg-model'), v => G.modelsFor(F.target).find(m => m.id === v));   // 型號並排比較（XN272）
     $('fg-model').addEventListener('change', e => { F.model = e.target.value; markDirty(); renderAll(); });
     $('fg-gen').addEventListener('click', generate);
     $('fg-demo').addEventListener('click', () => loadForm(G.demoForm()));

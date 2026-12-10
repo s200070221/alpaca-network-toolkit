@@ -1568,7 +1568,24 @@
     return out.sort((x, y) => y.count - x.count).slice(0, UNSTABLE_MAX);
   }
 
+  // VLAN 送到防火牆設定產生器（XN273）：每個 VLAN 一個子介面（掛在 FW_PORT，閘道 10.<id 高位>.<id 低位>.1/24 為範例，
+  // 產生器改成實際值）＋一個網段位址物件；沿用防火牆分析的交接 key 與 parsed 形狀（FwGenModel.parsedToForm 讀取）
+  const FW_PORT = 'port1';
+  function fwGenHandoff(d) {
+    if (!d || !d.vlans || !d.vlans.length) return null;
+    const used = Object.create(null), uniq = n => { let x = n, k = 2; while (used[x.toLowerCase()]) x = n + '_' + k++; used[x.toLowerCase()] = 1; return x; };
+    const interfaces = [], addresses = [];
+    d.vlans.forEach(v => {
+      const id = +v.id, net = `10.${id >> 8}.${id & 255}`;
+      const nm = String(v.name || '').replace(/[^A-Za-z0-9_.\-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 40);
+      interfaces.push({ name: 'vlan' + id, type: 'vlan', interface: FW_PORT, vlanId: String(id), ip: net + '.1/24', mask: '', role: 'LAN', alias: String(v.name || '') });
+      addresses.push({ name: uniq('NET_' + (nm || 'VLAN' + id)), category: 'address', type: 'ipmask', subnet: net + '.0/24' });
+    });
+    return { from: 'design', target: 'fortigate', model: '', parsed: { deviceInfo: { hostname: 'FW-1', model: '' }, interfaces, addresses, services: [], policies: [], routes: [], nat: [], users: [] } };
+  }
+  const FW_GEN_KEY = '_netAnalyzer_fwParsedModel';
   const api = {
+    fwGenHandoff, FW_PORT,
     cleanEvents, linkEvents, EV_KINDS, designEol, unstableOf,
     addPair, removePair, setPeer, pairIssues, PAIR_VENDORS, PAIR_ISSUE_TYPES, unitOf,
     readDesignRaw, changeDevice, canStack, devPortObjs, normMemberModels, isMixedStack, STACK_VENDORS, MAX_MEMBERS, parallelOffsets, l2Graph, carries, edgeCarries, l2Analyze, l2Path, L2P_REASONS, failureImpact, designFailures, FAIL_KINDS, setStpPri, stpTree, designStp, stpAdvice, STP_DEFAULTS, STP_MODES, stpModeMix, designSummary, vlanFixPlan, applyVlanFix, secondUplinkPlan, joinLag, applySecondUplink, demoDesign, demoDesignMulti, stpCost, speedBps, STP_PRI_DEFAULT, autoLayout, makeHistory, designToSvg, designToDrawio, designToMermaid,
@@ -1932,6 +1949,7 @@
       ? `<table><thead><tr><th>${esc(tr('td.col_vlan_id'))}</th><th>${esc(tr('td.col_vlan_name'))}</th><th></th></tr></thead><tbody>`
         + D.vlans.map(v => `<tr><td>${v.id}</td><td>${esc(v.name)}</td><td><button class="btn btn-sm" data-td-rm-vlan="${v.id}">${esc(tr('td.rm'))}</button></td></tr>`).join('') + '</tbody></table>'
       : `<div class="hint">${esc(tr('td.no_vlans'))}</div>`;
+    $('td-vlan-fw').hidden = !D.vlans.length;
     const hostOf = id => (devById(D, id) || {}).hostname || '';
     const ups = D.devices.length ? uplinkStats(D) : new Map();
     $('td-list-tools').hidden = !D.devices.length;
@@ -2205,6 +2223,16 @@
       return it && op ? Object.assign(it, { oldParsed: op }) : null;
     }).filter(Boolean), Object.assign(diffWorkOrder(diffOld, D), { unstable: unstableOf(D, portEvs, diffOld) }));
   }
+  function sendVlansToFwGen() {
+    const h = fwGenHandoff(D);
+    if (!h) return false;
+    try { localStorage.setItem(FW_GEN_KEY, JSON.stringify(Object.assign({ ts: Date.now() }, h))); } catch (e) { return false; }
+    const w = window.open('firewall-config-generator.html', '_blank');
+    if (!w) { try { localStorage.removeItem(FW_GEN_KEY); } catch (e) { /* 略過 */ } say(tr('td.send_blocked'), true); return false; }
+    try { w.opener = null; } catch (e) { /* 略過 */ }
+    say(T('td.vlan_fw_sent', { n: h.parsed.interfaces.length, port: FW_PORT }));
+    return true;
+  }
   function sendItemsToGenerator(items, workOrder) {
     if (!items.length) return false;
     // 施工包附設計檔（XN234）：目前設計（buildDesign 的格式，與「存檔」相同），產生器放進 ZIP 的 topology-design.json
@@ -2392,6 +2420,7 @@
       changed();
       say(T('td.added_dev', { host: r.dev.hostname }));
     });
+    $('td-vlan-fw').addEventListener('click', sendVlansToFwGen);
     $('td-vlan-add').addEventListener('click', () => {
       const r = addVlan(D, { id: $('td-vlan-id').value, name: $('td-vlan-name').value });
       if (!r.ok) { say(tr('td.err_' + r.code), true); return; }
@@ -2607,6 +2636,7 @@
   api.render = () => render();
   api.loadText = loadText;
   api.send = sendToGenerator;
+  api.sendVlansToFwGen = sendVlansToFwGen;
   api.sendAll = sendAllToGenerator;
   api.bomCsv = () => bomCsv(cableBom(D));
   api.portPlanCsv = () => portPlanCsv(portPlan(D, genOpts()));

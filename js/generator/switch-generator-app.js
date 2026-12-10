@@ -392,6 +392,7 @@ if(!vendorSel.value) vendorSel.value='comware';
 // 第三步：填充 device-model 下拉（applyI18n 後立即調用）
 updateDeviceModelOptions();
 if(typeof tkSelectFilter==='function')tkSelectFilter(deviceModelSel);   // 型號多時可輸入篩選（UX79）
+if(typeof tkModelCompare==='function')tkModelCompare(deviceModelSel,v=>findDeviceModel(currentVendor(),v));   // 型號並排比較（XN272）
 
 // 第四步：其餘初始化
 updateModeOptions();

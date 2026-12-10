@@ -96,3 +96,15 @@
 /* 型號選單篩選（UX79，tkSelectFilter） */
 .tk-sel-filter{width:150px;max-width:100%;margin:0 6px 4px 0;padding:4px 8px;font-size:12px;border:1px solid var(--border,#ccc);border-radius:6px;background:transparent;color:inherit;box-sizing:border-box}
 .tk-sel-filter[hidden]{display:none}
+/* 型號並排比較（XN272） */
+.tk-cmp-btn{margin:0 6px 4px 0;padding:4px 10px;font-size:12px;border:1px solid var(--border,#ccc);border-radius:6px;background:transparent;color:inherit;cursor:pointer;align-self:flex-end}
+.tk-cmp-btn[hidden],.tk-cmp[hidden]{display:none}
+.tk-cmp{flex-basis:100%;width:100%;max-width:640px;margin:4px 0 8px;padding:8px 10px;border:1px solid var(--border,#ccc);border-radius:8px;font-size:13px;box-sizing:border-box}
+.tk-cmp-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}
+.tk-cmp-head select{max-width:100%}
+.tk-cmp-close,.tk-cmp-use{padding:3px 10px;font-size:12px;border:1px solid var(--border,#ccc);border-radius:6px;background:transparent;color:inherit;cursor:pointer}
+.tk-cmp-use{margin-top:6px}
+.tk-cmp-tbl{width:100%;border-collapse:collapse;margin-top:6px;table-layout:fixed}
+.tk-cmp-tbl th,.tk-cmp-tbl td{padding:3px 6px;border-bottom:1px solid var(--border,#ddd);text-align:left;overflow-wrap:anywhere}
+.tk-cmp-tbl thead th:first-child,.tk-cmp-tbl tbody th{width:28%}
+.tk-cmp-diff td{font-weight:600;color:var(--orange,#c26a00)}

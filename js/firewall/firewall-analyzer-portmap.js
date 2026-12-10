@@ -184,6 +184,35 @@
   }
 
   const mbps = s => { const m = String(s || '').match(/^([\d.]+)([GM])$/); return m ? parseFloat(m[1]) * (m[2] === 'G' ? 1000 : 1) : 0; };
+
+  // 型號是否放得下目前設定（XN270／XN271）：需求＝使用中的一般埠數（不含管理、HA、FortiLink 成員），
+  // 其中來源型號已知且速率 ≥10G 的埠數為 fast；可用＝目標型號非管理／非 HA 的埠
+  function portNeed(parsed) {
+    const usage = portUsage(parsed);
+    const src = sourcePorts(parsed).filter(s => (!usage[s.name] || usage[s.name].used) && s.role !== 'mgmt' && s.role !== 'ha' && !s.fortilink);
+    const sm = detectSourceModel(parsed), so = sm ? getModel(sm.vendor, sm.id) : null;
+    const fast = so ? src.filter(s => { const p = so.ports.find(x => x.name === s.name); return p && mbps(p.speed) >= 10000; }).length : 0;
+    return { ports: src.length, fast, source: sm };
+  }
+  function modelFit(model, need) {
+    const data = model.ports.filter(p => !p.mgmt && !p.ha);
+    const fast = data.filter(p => mbps(p.speed) >= 10000).length;
+    return { model, data: data.length, fast, fit: data.length >= need.ports && fast >= need.fast };
+  }
+  // 依需求排序某廠牌型號：放得下的在前，各自依資料埠數由少到多（同數依型號名稱）
+  function fitModels(parsed, target, need) {
+    need = need || portNeed(parsed);
+    return modelsOf(target).map(m => modelFit(m, need))
+      .sort((a, b) => (b.fit - a.fit) || (a.data - b.data) || (a.fast - b.fast) || String(a.model.id).localeCompare(String(b.model.id)));
+  }
+  // 汰換建議：每個有型號資料的廠牌取放得下的最小型號（同廠牌另取前 3 個，排除目前型號）
+  function replacementPlan(parsed) {
+    const need = portNeed(parsed), srcV = vendorKey(parsed), cur = need.source ? need.source.id : '';
+    const same = srcV ? fitModels(parsed, srcV, need).filter(x => x.fit && x.model.id !== cur).slice(0, 3) : [];
+    const other = Object.keys(MODELS()).filter(v => v !== srcV).map(v => { const f = fitModels(parsed, v, need)[0]; return f && f.fit ? Object.assign({ vendor: v }, f) : null; }).filter(Boolean)
+      .sort((a, b) => (a.data - b.data) || a.vendor.localeCompare(b.vendor));
+    return { need, vendor: srcV, same: same.map(x => Object.assign({ vendor: srcV }, x)), other };
+  }
   // 警示：{code, port?, dst?, ...}，文字由畫面依 code 翻譯
   function portMapWarnings(parsed, target, model, map) {
     const src = sourcePorts(parsed);
@@ -397,7 +426,7 @@
   // 埠對應表 CSV（XN44）與轉換前後稽核比對（XN45）在共用 toolkit-data.js
   const { buildMapCsv, parseMapCsv, applyMapRows, compareAudit } = ToolkitData;
 
-  const api = { natEntries, compareNat, vendorKey, modelsOf, getModel, sourcePorts, portUsage, detectSourceModel, reservedOf, suggestMap, portMapWarnings, applyMap, verifyConversion, sampleIp, sampleSvc, VERIFY_MAX, buildMapCsv, parseMapCsv, applyMapRows, compareAudit };
+  const api = { portNeed, fitModels, replacementPlan, natEntries, compareNat, vendorKey, modelsOf, getModel, sourcePorts, portUsage, detectSourceModel, reservedOf, suggestMap, portMapWarnings, applyMap, verifyConversion, sampleIp, sampleSvc, VERIFY_MAX, buildMapCsv, parseMapCsv, applyMapRows, compareAudit };
   if (typeof window !== 'undefined') window.FwPortMap = api;
   return api;
 })();

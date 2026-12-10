@@ -546,13 +546,15 @@ function tkModelLabel(label) {
 
 // ── 型號選單（UX79）─────────────────────────────────────────
 // 防火牆型號埠數摘要：資料埠依速度與介質分組（管理埠、HA 埠不算），例「8×1G + 2×10G SFP」
+// 一筆埠資料代表的埠數：交換器型號資料有 {prefix,from,to} 連號寫法
+function tkPortCount(p) { return p && p.from != null && p.to != null ? Math.max(0, (+p.to) - (+p.from) + 1) : 1; }
 function tkPortSummary(ports) {
   var order = [], cnt = Object.create(null);
   (ports || []).forEach(function (p) {
     if (!p || p.mgmt || p.ha) return;
     var k = (p.speed || '?') + (p.media === 'sfp' ? ' SFP' : '');
     if (!(k in cnt)) { cnt[k] = 0; order.push(k); }
-    cnt[k]++;
+    cnt[k] += tkPortCount(p);
   });
   return order.map(function (k) { return cnt[k] + '×' + k; }).join(' + ');
 }
@@ -597,4 +599,78 @@ function tkSelectFilter(sel, minOptions) {
   sel.parentNode.insertBefore(inp, sel);
   ph(); apply();
   return inp;
+}
+
+// 型號並排比較（XN272）：tkModelStats 算資料／管理／HA 埠數與速率摘要，tkModelCompareRows 產生比較列（純函式）；
+// tkModelCompare(sel, resolve) 在型號選單後加「⇄ 比較」，選第二個型號並排顯示差異，可改用該型號（觸發 change）
+var TK_CMP_TEXT = {
+  zhTW: { btn: '⇄ 比較', title: '和其他型號比較', pick: '比較對象', none: '—', data: '資料埠', speeds: '速率組成', mgmt: '管理埠', ha: 'HA 埠', poe: 'PoE', yes: '有', no: '無', unk: '未知', use: '改用這個型號', close: '收起' },
+  en: { btn: '⇄ Compare', title: 'Compare with another model', pick: 'Compare with', none: '—', data: 'Data ports', speeds: 'Port mix', mgmt: 'Mgmt ports', ha: 'HA ports', poe: 'PoE', yes: 'Yes', no: 'No', unk: 'Unknown', use: 'Use this model', close: 'Close' },
+  ja: { btn: '⇄ 比較', title: '他の型番と比較', pick: '比較対象', none: '—', data: 'データポート', speeds: 'ポート構成', mgmt: '管理ポート', ha: 'HA ポート', poe: 'PoE', yes: 'あり', no: 'なし', unk: '不明', use: 'この型番を使う', close: '閉じる' }
+};
+function tkCmpText() {
+  var l = (document.documentElement && document.documentElement.lang) || '';
+  return /^ja/i.test(l) ? TK_CMP_TEXT.ja : /^zh/i.test(l) ? TK_CMP_TEXT.zhTW : TK_CMP_TEXT.en;
+}
+function tkModelStats(m) {
+  var st = { data: 0, mgmt: 0, ha: 0, summary: tkPortSummary(m && m.ports), poe: m && typeof m.poe === 'boolean' ? m.poe : null };
+  ((m && m.ports) || []).forEach(function (p) { var n = tkPortCount(p); if (p.mgmt) st.mgmt += n; else if (p.ha) st.ha += n; else st.data += n; });
+  return st;
+}
+function tkModelCompareRows(a, b, T) {
+  T = T || TK_CMP_TEXT.en;
+  var A = tkModelStats(a), B = tkModelStats(b);
+  var yn = function (v) { return v === true ? T.yes : v === false ? T.no : T.unk; };
+  var rows = [[T.data, A.data, B.data], [T.speeds, A.summary || '-', B.summary || '-'], [T.mgmt, A.mgmt, B.mgmt], [T.ha, A.ha, B.ha]];
+  if (A.poe !== null || B.poe !== null) rows.push([T.poe, yn(A.poe), yn(B.poe)]);
+  return rows.map(function (r) { return { label: r[0], a: String(r[1]), b: String(r[2]), diff: String(r[1]) !== String(r[2]) }; });
+}
+function tkModelCompare(sel, resolve) {
+  if (!sel || sel._tkCompare || typeof MutationObserver === 'undefined') return null;
+  var host = sel.closest('label') || sel;
+  var btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'tk-cmp-btn';
+  var box = document.createElement('div');
+  box.className = 'tk-cmp'; box.hidden = true;
+  sel._tkCompare = box;
+  var other = '';
+  var e = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var opts = function () { return Array.prototype.filter.call(sel.options, function (o) { return o.value; }); };
+  var render = function () {
+    var T = tkCmpText();
+    btn.textContent = T.btn; btn.title = T.title;
+    btn.hidden = sel.hidden || sel.style.display === 'none' || sel.disabled || !sel.value || opts().length < 2;
+    if (btn.hidden) box.hidden = true;
+    btn.setAttribute('aria-expanded', box.hidden ? 'false' : 'true');
+    if (box.hidden) return;
+    var list = opts().filter(function (o) { return o.value !== sel.value; });
+    if (!list.some(function (o) { return o.value === other; })) other = '';
+    var a = resolve(sel.value), b = other ? resolve(other) : null;
+    var html = '<div class="tk-cmp-head"><label>' + e(T.pick) + ' <select data-tk-cmp-pick><option value="">' + e(T.none) + '</option>' +
+      list.map(function (o) { return '<option value="' + e(o.value) + '"' + (o.value === other ? ' selected' : '') + '>' + e(o.text) + '</option>'; }).join('') +
+      '</select></label><button type="button" class="tk-cmp-close" data-tk-cmp-close>' + e(T.close) + '</button></div>';
+    if (a && b) {
+      html += '<table class="tk-cmp-tbl"><thead><tr><th></th><th>' + e(sel.options[sel.selectedIndex].text) + '</th><th>' + e((list.find(function (o) { return o.value === other; }) || {}).text) + '</th></tr></thead><tbody>' +
+        tkModelCompareRows(a, b, T).map(function (r) { return '<tr' + (r.diff ? ' class="tk-cmp-diff"' : '') + '><th>' + e(r.label) + '</th><td>' + e(r.a) + '</td><td>' + e(r.b) + '</td></tr>'; }).join('') +
+        '</tbody></table><button type="button" class="tk-cmp-use" data-tk-cmp-use>' + e(T.use) + '</button>';
+    }
+    box.innerHTML = html;
+  };
+  btn.addEventListener('click', function () { box.hidden = !box.hidden; render(); if (!box.hidden) { var s = box.querySelector('select'); if (s) s.focus(); } });
+  box.addEventListener('change', function (ev) { if (ev.target.hasAttribute('data-tk-cmp-pick')) { other = ev.target.value; render(); var s = box.querySelector('select'); if (s) s.focus(); } });
+  box.addEventListener('click', function (ev) {
+    if (ev.target.closest('[data-tk-cmp-close]')) { box.hidden = true; render(); btn.focus(); }
+    else if (ev.target.closest('[data-tk-cmp-use]') && other) {
+      var v = other; other = sel.value;   // 改用後原型號變成比較對象，可再切回
+      sel.value = v; sel.dispatchEvent(new Event('change', { bubbles: true }));
+      render();
+    }
+  });
+  sel.addEventListener('change', render);
+  new MutationObserver(render).observe(sel, { childList: true, attributes: true, attributeFilter: ['style', 'hidden', 'disabled'] });
+  new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  host.parentNode.insertBefore(btn, host.nextSibling);
+  btn.parentNode.appendChild(box);   // 放在同一列最後，不把列內其他欄位擠開
+  render();
+  return box;
 }
