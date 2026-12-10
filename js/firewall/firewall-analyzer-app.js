@@ -548,7 +548,9 @@ const App = (() => {
           try{
             const h=computeFirewallHealth(p), rank={high:0,medium:1};
             r.health={score:h.score,grade:h.grade,items:analyzeCompliance(p).filter(f=>f.value>0&&f.risk in rank)
-              .sort((a,b)=>rank[a.risk]-rank[b.risk]).slice(0,8).map(f=>({id:f.id,risk:f.risk,v:f.value,label:String(f.check)}))};
+              .sort((a,b)=>rank[a.risk]-rank[b.risk]).slice(0,8).map(f=>({id:f.id,risk:f.risk,v:f.value,label:String(f.check),
+              // 命中對象（XN281）：只回種類與名稱（產生的設定裡的物件名稱），產生器依名稱標回表單列
+              objs:(f.items||[]).slice(0,30).filter(o=>o&&o.name!=null).map(o=>({kind:String(o.kind||''),name:String(o.name)}))}))};
           }finally{_lang=keep;}
         }
       }catch(err){r={error:String(err&&err.message||err)};}

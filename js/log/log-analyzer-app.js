@@ -1095,6 +1095,7 @@ document.getElementById('btn-export-map').onclick = exportMapping;
 document.getElementById('mapping-import-input').onchange = onMappingImportSelect;
 document.getElementById('btn-export-events-csv').onclick = doExportEventsCSV;
 document.getElementById('btn-fw-batch').onclick = sendFwBatchQuery;
+document.getElementById('btn-fw-draft').onclick = sendFwRuleDraft;
 document.getElementById('btn-export-file-metadata').onclick = doExportFileMetadata;
 document.getElementById('btn-mitre-layer').onclick = () => doExportMitreLayer();
 document.getElementById('btn-export-ioc').onclick = () => doExportIOCs();

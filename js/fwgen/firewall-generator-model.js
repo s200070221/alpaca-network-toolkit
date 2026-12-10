@@ -493,7 +493,230 @@
     return { form: added ? f : form, added };
   }
 
-  const api = { TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
+  // ── CSV 範本匯入／匯出（XN277）：[device] 與各區段以「[段名]」標記列開頭，下一列是欄位名稱（ROW_KEYS），其後是資料列 ──
+  const csvCell = v => (typeof tkCsvCell === 'function' ? tkCsvCell(v) : '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"');
+  function formToCsv(f, help) {
+    const L = (help || []).map(h => '# ' + String(h).replace(/[\r\n]+/g, ' '));
+    const line = xs => xs.map(csvCell).join(',');
+    L.push('[device]', 'hostname,target,model', line([f.hostname || '', f.target || '', f.model || '']));
+    Object.keys(ROW_KEYS).forEach(sec => {
+      L.push('', '[' + sec + ']', ROW_KEYS[sec].join(','));
+      (f[sec] || []).forEach(r => L.push(line(ROW_KEYS[sec].map(k => (BOOL_KEYS[k] ? (r[k] ? 'yes' : 'no') : r[k])))));
+    });
+    return L.join('\r\n') + '\r\n';
+  }
+  // CSV 拆列：支援雙引號欄位（含逗號、換行與 ""），回傳 [{cells, line（起始行號，1 起算）}]
+  function csvRows(text) {
+    const t = String(text || '').replace(/^﻿/, ''), out = [];
+    let cells = [], cur = '', q = false, line = 1, start = 1, i = 0;
+    for (; i < t.length; i++) {
+      const c = t[i];
+      if (q) { if (c === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else { if (c === '\n') line++; cur += c; } continue; }
+      if (c === '"') q = true;
+      else if (c === ',') { cells.push(cur); cur = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; cells.push(cur); out.push({ cells, line: start }); cells = []; cur = ''; line++; start = line; }
+      else cur += c;
+    }
+    if (cur !== '' || cells.length) { cells.push(cur); out.push({ cells, line: start }); }
+    return out;
+  }
+  const TRUE_RE = /^(yes|y|true|1|on|是)$/i;
+  // 去掉 tkCsvCell 為了防公式注入加的開頭單引號
+  const unCell = v => { const s = String(v == null ? '' : v).trim(); return /^'[=+\-@\t\r]/.test(s) ? s.slice(1) : s; };
+  function csvToForm(text) {
+    const o = { hostname: '', target: 'fortigate', model: '' }, bad = [];
+    Object.keys(ROW_KEYS).forEach(k => { o[k] = []; });
+    let sec = null, head = null, seen = 0;
+    csvRows(text).forEach(({ cells, line }) => {
+      const c0 = unCell(cells[0]);
+      if (!cells.some(x => String(x).trim())) return;
+      if (/^#/.test(c0)) return;
+      const m = /^\[([A-Za-z]+)\]$/.exec(c0);
+      if (m) { sec = m[1].toLowerCase(); head = null; if (sec !== 'device' && !ROW_KEYS[sec]) { bad.push(line); sec = null; } else seen++; return; }
+      if (!sec) { bad.push(line); return; }
+      const keys = sec === 'device' ? ['hostname', 'target', 'model'] : ROW_KEYS[sec];
+      if (!head) { head = cells.map(x => { const k = unCell(x).toLowerCase(); return keys.find(z => z.toLowerCase() === k) || null; }); if (!head.some(Boolean)) { bad.push(line); sec = null; } return; }
+      const r = {};
+      head.forEach((k, i) => { if (!k) return; const v = unCell(cells[i]); r[k] = BOOL_KEYS[k] ? TRUE_RE.test(v) : v; });
+      if (cells.length > head.length && cells.slice(head.length).some(x => String(x).trim())) bad.push(line);
+      if (sec === 'device') { ['hostname', 'target', 'model'].forEach(k => { if (r[k]) o[k] = r[k]; }); return; }
+      if (!Object.keys(r).some(k => r[k] !== '' && r[k] !== false)) return;
+      o[sec].push(r);
+    });
+    return { form: seen ? sanitizeForm(o) : null, bad };
+  }
+
+  // ── 物件批次貼上（XN278）：每行「名稱,值」或「名稱,協定,埠」（逗號、Tab 或空白分隔）；# 開頭與表頭列略過 ──
+  const pasteLines = text => String(text || '').split(/\r?\n/).map((t, i) => ({ t: t.trim(), n: i + 1 })).filter(x => x.t && !/^#/.test(x.t));
+  const IP_RANGE = /^(\d{1,3}(?:\.\d{1,3}){3})\s*-\s*(\d{1,3}(?:\.\d{1,3}){3})$/;
+  const FQDN_RE = /^[A-Za-z0-9*]([A-Za-z0-9\-.*]*[A-Za-z0-9])?$/;
+  function parsePasteAddresses(text, existing) {
+    const have = new Set((existing || []).map(String)), rows = [], bad = [];
+    let dupe = 0;
+    pasteLines(text).forEach(({ t, n }) => {
+      const m = /^([^,\t ]+)[ \t]*[,\t ][ \t]*(.+)$/.exec(t);
+      if (!m) { bad.push(n); return; }
+      const name = m[1].trim(), v = m[2].trim();
+      if (/^name$/i.test(name)) return;
+      let row = null;
+      if (/[;|]/.test(v)) { const ms = v.split(/[;|]/).map(x => x.trim()).filter(Boolean); if (ms.length && ms.every(x => NAME_RE.test(x))) row = { kind: 'group', value: '', members: ms.join(', ') }; }
+      else if (IP_RANGE.test(v)) { const r = IP_RANGE.exec(v); if (isIp(r[1]) && isIp(r[2])) row = { kind: 'range', value: r[1] + '-' + r[2], members: '' }; }
+      else if (parseCidr(v)) row = { kind: 'subnet', value: v.indexOf('/') < 0 ? v + '/32' : v, members: '' };
+      else if (/[A-Za-z]/.test(v) && FQDN_RE.test(v) && v.indexOf('.') > 0) row = { kind: 'fqdn', value: v, members: '' };
+      if (!row || !NAME_RE.test(name)) { bad.push(n); return; }
+      if (have.has(name)) { dupe++; return; }
+      have.add(name); rows.push(Object.assign({ name }, row));
+    });
+    return { rows, bad, dupe };
+  }
+  function parsePasteServices(text, existing) {
+    const have = new Set((existing || []).map(String)), rows = [], bad = [];
+    let dupe = 0;
+    pasteLines(text).forEach(({ t, n }) => {
+      let xs = t.split(/[ \t]*[,\t ][ \t]*/).filter(Boolean);
+      if (xs.length === 2 && /^(tcp|udp)\/.+$/i.test(xs[1])) xs = [xs[0]].concat(xs[1].split('/'));
+      if (xs.length === 2 && /^name$/i.test(xs[0])) return;
+      if (xs.length === 3 && /^name$/i.test(xs[0])) return;
+      const proto = String(xs[1] || '').toUpperCase(), ports = String(xs[2] || '').trim();
+      if (xs.length !== 3 || !NAME_RE.test(xs[0]) || ANY.test(xs[0]) || (proto !== 'TCP' && proto !== 'UDP') || !portSpec(ports)) { bad.push(n); return; }
+      if (have.has(xs[0])) { dupe++; return; }
+      have.add(xs[0]); rows.push({ name: xs[0], proto, ports });
+    });
+    return { rows, bad, dupe };
+  }
+
+  // ── 規則遮蔽（XN279）：後面的規則被前面某條完全涵蓋就永遠不會命中；回傳 [{row, by, kind:'dup'|'cover'|'deny'}] ──
+  const ipN = s => s.split('.').reduce((a, b) => a * 256 + (+b), 0);
+  function addrRanges(f) {
+    const R = Object.create(null);
+    (f.addresses || []).forEach(a => {
+      const n = String(a.name || '').trim(), v = String(a.value || '').trim();
+      if (a.kind === 'subnet') { const c = parseCidr(v); if (c) { const lo = ipN(c.ip) - (ipN(c.ip) % Math.pow(2, 32 - c.bits)); R[n] = [[lo, lo + Math.pow(2, 32 - c.bits) - 1]]; } }
+      else if (a.kind === 'range') { const [x, y] = v.split('-').map(z => z.trim()); if (isIp(x) && isIp(y)) R[n] = [[ipN(x), ipN(y)]]; }
+    });
+    (f.addresses || []).forEach(a => {
+      if (a.kind !== 'group') return;
+      const ms = list(a.members).map(m => R[m]);
+      if (ms.length && ms.every(Boolean)) R[String(a.name || '').trim()] = [].concat(...ms);
+    });
+    return R;
+  }
+  function svcRanges(f) {
+    const R = Object.create(null);
+    (f.services || []).forEach(s => { if (portSpec(s.ports)) { const [a, b] = String(s.ports).trim().split('-'); R[String(s.name || '').trim()] = { proto: String(s.proto || '').toUpperCase(), lo: +a, hi: +(b || a) }; } });
+    return R;
+  }
+  const isAnyList = xs => !xs.length || xs.some(x => ANY.test(x));
+  function shadowedPolicies(f) {
+    const AR = addrRanges(f), SR = svcRanges(f), pols = f.policies || [], out = [];
+    const inR = (r, rs) => rs.some(q => q[0] <= r[0] && r[1] <= q[1]);
+    const coverAddr = (E, L) => {
+      if (isAnyList(E)) return true;
+      if (isAnyList(L)) return false;
+      return L.every(x => E.includes(x) || (AR[x] && AR[x].every(r => E.some(e => AR[e] && inR(r, AR[e])))));
+    };
+    const coverSvc = (E, L) => {
+      if (isAnyList(E)) return true;
+      if (isAnyList(L)) return false;
+      return L.every(x => E.includes(x) || (SR[x] && E.some(e => SR[e] && SR[e].proto === SR[x].proto && SR[e].lo <= SR[x].lo && SR[x].hi <= SR[e].hi)));
+    };
+    const intfOk = (e, l) => { e = String(e || '').trim(); l = String(l || '').trim(); return !e || ANY.test(e) || e === l; };
+    const P = pols.map(p => ({ src: p.src, dst: p.dst, sa: list(p.srcAddr), da: list(p.dstAddr), sv: list(p.service), act: p.action === 'deny' ? 'deny' : 'accept' }));
+    const key = p => [String(p.src || '').trim(), String(p.dst || '').trim(), p.sa.slice().sort().join(), p.da.slice().sort().join(), p.sv.slice().sort().join()].join('|');
+    P.forEach((l, i) => {
+      for (let j = 0; j < i; j++) {
+        const e = P[j];
+        if (!(intfOk(e.src, l.src) && intfOk(e.dst, l.dst) && coverAddr(e.sa, l.sa) && coverAddr(e.da, l.da) && coverSvc(e.sv, l.sv))) continue;
+        out.push({ row: i, by: j, kind: e.act === 'deny' && l.act === 'accept' ? 'deny' : key(e) === key(l) ? 'dup' : 'cover' });
+        break;
+      }
+    });
+    return out;
+  }
+
+  // ── 帶入後的變更清單（XN280）：與從防火牆分析帶入時的表單比較；鍵：介面名稱、路由目的，其餘為名稱 ──
+  const CHG_KEY = { interfaces: rowIfName, routes: r => String(r.dst || '').trim() };
+  function formChanges(orig, cur) {
+    const base = ['hostname', 'target', 'model'].filter(k => String(orig[k] || '') !== String(cur[k] || '')).map(k => ({ k, old: orig[k] || '', neu: cur[k] || '' }));
+    const secs = Object.create(null);
+    let total = base.length;
+    Object.keys(ROW_KEYS).forEach(sec => {
+      const kf = CHG_KEY[sec] || ((r, i) => String(r.name || '').trim());
+      const tag = xs => (xs || []).map((r, i) => Object.assign({ _k: kf(r) || '#' + (i + 1) }, r));
+      const d = tkDiffByKey(tag(orig[sec]), tag(cur[sec]), r => r._k, ROW_KEYS[sec]);
+      const n = d.added.length + d.removed.length + d.changed.length;
+      if (n) { secs[sec] = d; total += n; }
+    });
+    return { base, secs, total };
+  }
+
+  // ── 健檢風險標回表單（XN281）：讀回健檢項目的命中對象 {kind,name} 依名稱對應到表單列（忽略大小寫與符號） ──
+  const norm = s => String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  function healthMarks(f, health) {
+    const out = [], idx = Object.create(null);
+    const find = (sec, name, keyFn) => (f[sec] || []).findIndex(r => keyFn(r).some(k => k && norm(k) === norm(name)));
+    const MAP = { policy: ['policies', r => [r.name]], user: ['admins', r => [r.name]], address: ['addresses', r => [r.name]],
+      intf: ['interfaces', r => [rowIfName(r), r.alias]], iface: ['interfaces', r => [rowIfName(r), r.alias]] };
+    ((health && health.items) || []).forEach(it => (it.objs || []).forEach(o => {
+      const m = MAP[o && o.kind]; if (!m || !norm(o.name)) return;
+      const row = find(m[0], o.name, m[1]); if (row < 0) return;
+      const k = m[0] + ':' + row;
+      if (idx[k]) { if (!idx[k].labels.includes(it.label)) idx[k].labels.push(it.label); if (it.risk === 'high') idx[k].risk = 'high'; return; }
+      idx[k] = { sec: m[0], row, risk: it.risk, labels: [it.label] }; out.push(idx[k]);
+    }));
+    return out;
+  }
+
+  // ── log 流量轉規則草稿（XN282）：[{src,dst,proto,port,count}] 依「目的、協定、埠」合併來源成放行規則，附加到表單 ──
+  const LOG_MAX_POL = 100;
+  function logRowsToForm(form, rows, max) {
+    const f = JSON.parse(JSON.stringify(form)), lim = max || LOG_MAX_POL;
+    const addrN = new Set(f.addresses.map(a => String(a.name || '').trim())), svcN = new Set(f.services.map(s => String(s.name || '').trim()));
+    const polN = new Set(f.policies.map(p => String(p.name || '').trim()));
+    const added = { addr: 0, svc: 0, pol: 0 };
+    let skipped = 0;
+    const host = ip => {
+      const hit = f.addresses.find(a => a.kind === 'subnet' && (a.value === ip + '/32' || a.value === ip));
+      if (hit) return hit.name;
+      const n = 'H_' + ip;
+      if (!addrN.has(n)) { f.addresses.push({ name: n, kind: 'subnet', value: ip + '/32', members: '' }); addrN.add(n); added.addr++; }
+      return n;
+    };
+    const svc = (proto, port) => {
+      const hit = f.services.find(s => String(s.proto).toUpperCase() === proto && String(s.ports).trim() === port);
+      if (hit) return hit.name;
+      const n = 'SVC_' + proto + '_' + port;
+      if (!svcN.has(n)) { f.services.push({ name: n, proto, ports: port }); svcN.add(n); added.svc++; }
+      return n;
+    };
+    const nets = f.interfaces.map(r => ({ n: rowIfName(r), c: parseCidr(r.ip) })).filter(x => x.n && x.c && x.c.bits < 32);
+    const intfOf = ip => { const v = ipN(ip); const h = nets.find(x => { const sz = Math.pow(2, 32 - x.c.bits), lo = ipN(x.c.ip) - (ipN(x.c.ip) % sz); return v >= lo && v < lo + sz; }); return h ? h.n : ''; };
+    const groups = new Map();
+    (rows || []).forEach(r => {
+      const proto = String(r && r.proto || '').toUpperCase(), port = String(r && r.port || '').trim();
+      if (!r || !isIp(r.src) || !isIp(r.dst) || (proto !== 'TCP' && proto !== 'UDP') || !portSpec(port) || port.indexOf('-') >= 0) { skipped++; return; }
+      const k = r.dst + '|' + proto + '|' + port, g = groups.get(k);
+      if (g) { if (!g.srcs.includes(r.src)) g.srcs.push(r.src); g.count += +r.count || 1; }
+      else groups.set(k, { dst: r.dst, proto, port, srcs: [r.src], count: +r.count || 1 });
+    });
+    const list2 = [...groups.values()].sort((a, b) => b.count - a.count);
+    skipped += Math.max(0, list2.length - lim);
+    // 放在「全部拒絕」規則之前，否則新規則一定被它擋住
+    const catchAll = f.policies.findIndex(p => p.action === 'deny' && isAnyList(list(p.srcAddr)) && isAnyList(list(p.dstAddr)) && isAnyList(list(p.service)));
+    const neu = [];
+    let seq = 1;
+    list2.slice(0, lim).forEach(g => {
+      while (polN.has('log-' + seq)) seq++;
+      const name = 'log-' + seq; polN.add(name);
+      const si = [...new Set(g.srcs.map(intfOf))];
+      neu.push({ name, src: si.length === 1 ? si[0] : '', dst: intfOf(g.dst), srcAddr: g.srcs.map(host).join(', '), dstAddr: host(g.dst), service: svc(g.proto, g.port), action: 'accept', nat: false, log: true });
+      added.pol++;
+    });
+    if (catchAll >= 0) f.policies.splice(catchAll, 0, ...neu); else f.policies.push(...neu);
+    return { form: f, added, skipped };
+  }
+
+  const api = { formToCsv, csvToForm, parsePasteAddresses, parsePasteServices, shadowedPolicies, formChanges, healthMarks, logRowsToForm, LOG_MAX_POL, TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
   if (typeof window !== 'undefined') window.FwGenModel = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

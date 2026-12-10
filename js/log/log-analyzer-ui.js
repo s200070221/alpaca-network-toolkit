@@ -449,6 +449,8 @@ function renderStatic() {
   document.getElementById('btn-export-events-csv').textContent = tr('results.export_csv_btn');
   document.getElementById('btn-fw-batch').textContent = tr('fwq.batch_btn');
   document.getElementById('btn-fw-batch').title = tr('fwq.batch_tip');
+  document.getElementById('btn-fw-draft').textContent = tr('fwq.rule_draft');
+  document.getElementById('btn-fw-draft').title = tr('fwq.rule_draft_tip');
   document.getElementById('l-btn-mitre-layer').textContent = tr('btn.mitre_layer');
   document.getElementById('l-btn-export-ioc').textContent = tr('issues.export_ioc_btn');
   document.getElementById('l-btn-export-stix').textContent = tr('ioc.export_stix_btn');

@@ -921,6 +921,32 @@ function buildFwBatchCsv(events, opts) {
   const csv = ['src,dst,proto,port,expect,count'].concat(top.map(r => [r.src, r.dst, r.proto, r.port, r.expect, r.count].join(','))).join('\n');
   return { csv, rows: top.length, total: list.length };
 }
+// log 流量轉防火牆規則草稿（XN282）：依「來源、目的、協定、目的埠」彙整，排除 log 判為拒絕的事件，
+// 只收 IPv4、TCP／UDP 且有目的埠的連線，依筆數取前 FW_BATCH_MAX 組；交給防火牆設定產生器建立物件、服務與放行規則
+function buildFwRuleDraft(events) {
+  const groups = new Map();
+  const v4 = v => /^\d{1,3}(\.\d{1,3}){3}$/.test(v);
+  (events || []).forEach(e => {
+    if (eventFwOutcome(e) === 'deny') return;
+    const q = buildFwQueryPayload(getEventNetTuple(e));
+    if (!q || !v4(q.src) || !v4(q.dst) || !q.port || (q.proto !== 'TCP' && q.proto !== 'UDP')) return;
+    const k = [q.src, q.dst, q.proto, q.port].join('|');
+    const g = groups.get(k);
+    if (g) g.count++; else groups.set(k, { src: q.src, dst: q.dst, proto: q.proto, port: q.port, count: 1 });
+  });
+  const list = [...groups.values()].sort((a, b) => b.count - a.count);
+  return { rows: list.slice(0, FW_BATCH_MAX), total: list.length };
+}
+function sendFwRuleDraft() {
+  const filtered = filterEventsBySourceFile(filterEventsByTimeRange(filterEvents(EVENTS, document.getElementById('results-search').value.trim()), TIMELINE_RANGE_FILTER), RESULTS_FILE_FILTER);
+  const b = buildFwRuleDraft(filtered);
+  if (!b.rows.length) { alert(tr('fwq.rule_draft_none')); return; }
+  if (b.total > b.rows.length && !confirm(tr('fwq.batch_cut').replace('{total}', b.total).replace('{n}', b.rows.length))) return;
+  // 一次性交接 key（TTL 見 toolkit-common TK_HANDOFF_TTL），彈出視窗被攔截時立刻清掉
+  try { localStorage.setItem('_netAnalyzer_fwRuleDraft', JSON.stringify({ ts: Date.now(), rows: b.rows })); } catch (e) { alert(tr('err.storage_full')); return; }
+  const w = window.open('firewall-config-generator.html', '_blank');
+  if (!w) { try { localStorage.removeItem('_netAnalyzer_fwRuleDraft'); } catch (e) {} alert(tr('err.popup_blocked')); }
+}
 function sendFwBatchQuery() {
   const filtered = filterEventsBySourceFile(filterEventsByTimeRange(filterEvents(EVENTS, document.getElementById('results-search').value.trim()), TIMELINE_RANGE_FILTER), RESULTS_FILE_FILTER);
   const b = buildFwBatchCsv(filtered);

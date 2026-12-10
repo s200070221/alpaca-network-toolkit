@@ -33,6 +33,10 @@
     admins: { title: 'fg.sec_admin', note: 'fg.pwd_note', row: () => ({ name: '', level: 'read-only' }),
       cols: [['name', 'fg.c_name', 'text'], ['level', 'fg.c_level', 'sel', () => [['super', tr('fg.l_super')], ['read-only', tr('fg.l_ro')]]]] },
   };
+  // 批次貼上（XN278）：展開狀態與尚未加入的文字只存記憶體，重繪時保留
+  const PASTE = { addresses: { open: false, text: '' }, services: { open: false, text: '' } };
+  // 從防火牆分析帶入時的表單（XN280），產生時列出變更；範例、清除、匯入時清空
+  let ORIG = null;
   const SEC_ORDER = ['interfaces', 'addresses', 'services', 'policies', 'routes', 'vips', 'admins'];
   const rowIfName = G.rowIfName;
   const ifNames = () => F.interfaces.map(rowIfName).filter(Boolean);
@@ -61,11 +65,27 @@
   }
   function renderSec(sec) {
     const S = SECS[sec], rows = F[sec], bad = new Set(ERRS.filter(e => e.sec === sec).map(e => e.row));
+    // 規則遮蔽（XN279）：被前面規則完全涵蓋的列；健檢標列（XN281）：讀回健檢命中的列（產生後沒改過才標）
+    const sh = sec === 'policies' ? G.shadowedPolicies(F) : [], shRow = Object.create(null);
+    sh.forEach(x => { shRow[x.row] = x; });
+    const hm = Object.create(null);
+    if (LAST_RB && LAST_RB.health && !STALE) G.healthMarks(F, LAST_RB.health).filter(x => x.sec === sec).forEach(x => { hm[x.row] = x; });
+    const rowAttr = i => {
+      const cls = [bad.has(i) ? 'bad' : '', shRow[i] ? 'shadow' : '', hm[i] ? 'risk' : ''].filter(Boolean), tip = [];
+      if (shRow[i]) tip.push(T('fg.shadow_' + shRow[i].kind, { by: shRow[i].by + 1 }));
+      if (hm[i]) tip.push(hm[i].labels.join(' / '));
+      return (cls.length ? ` class="${cls.join(' ')}"` : '') + (tip.length ? ` title="${esc(tip.join('\n'))}"` : '');
+    };
     const head = S.cols.map(c => `<th>${esc(tr(c[1]))}</th>`).join('') + '<th></th>';
-    const body = rows.map((r, i) => `<tr data-r="${i}"${bad.has(i) ? ' class="bad"' : ''}>${S.cols.map(c => `<td data-label="${esc(tr(c[1]))}">${cell(sec, i, c, r)}</td>`).join('')}<td class="fg-del"><button type="button" class="btn btn-sm" data-del="${sec}" data-row="${i}" title="${esc(tr('fg.del'))}" aria-label="${esc(tr('fg.del'))}">✕</button></td></tr>`).join('');
-    $('fg-' + sec).innerHTML = `<h2>${esc(tr(S.title))} <span class="hint">(${rows.length})</span></h2>` + (S.note ? `<p class="hint">${esc(tr(S.note))}</p>` : '')
+    const body = rows.map((r, i) => `<tr data-r="${i}"${rowAttr(i)}>${S.cols.map(c => `<td data-label="${esc(tr(c[1]))}">${cell(sec, i, c, r)}</td>`).join('')}<td class="fg-del"><button type="button" class="btn btn-sm" data-del="${sec}" data-row="${i}" title="${esc(tr('fg.del'))}" aria-label="${esc(tr('fg.del'))}">✕</button></td></tr>`).join('');
+    const shNote = sh.length ? `<div class="notice" data-shadow-note>${esc(T('fg.shadow_n', { n: sh.length }))} ${sh.map(x => `<a href="#" data-goto="policies" data-row="${x.row}">${esc(T('fg.at', { sec: '', row: x.row + 1 }).trim() || '#' + (x.row + 1))} ${esc(T('fg.shadow_' + x.kind, { by: x.by + 1 }))}</a>`).join('；')}</div>` : '';
+    const paste = (sec === 'addresses' || sec === 'services')
+      ? ` <button type="button" class="btn btn-sm" data-paste-toggle="${sec}" aria-expanded="${!!PASTE[sec].open}">${esc(tr('fg.paste'))}</button>`
+        + `<div class="fg-paste" data-paste-box="${sec}"${PASTE[sec].open ? '' : ' hidden'}><textarea data-paste-text="${sec}" spellcheck="false" aria-label="${esc(tr('fg.paste'))}" placeholder="${esc(tr(sec === 'addresses' ? 'fg.paste_ph_addr' : 'fg.paste_ph_svc'))}">${esc(PASTE[sec].text)}</textarea><button type="button" class="btn btn-sm" data-paste="${sec}">${esc(tr('fg.paste_add'))}</button></div>`
+      : '';
+    $('fg-' + sec).innerHTML = `<h2>${esc(tr(S.title))} <span class="hint">(${rows.length})</span></h2>` + (S.note ? `<p class="hint">${esc(tr(S.note))}</p>` : '') + shNote
       + (rows.length ? `<div class="tbl-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>` : '')
-      + `<button type="button" class="btn btn-sm" data-add="${sec}">${esc(tr('fg.add'))}</button>`
+      + `<button type="button" class="btn btn-sm" data-add="${sec}">${esc(tr('fg.add'))}</button>` + paste
       + (sec === 'policies' ? ` <span class="fg-tpl"><label>${esc(tr('fg.tpl_label'))} <select data-tpl>${G.TEMPLATES.map(t => `<option value="${t}">${esc(tr('fg.tpl_' + t))}</option>`).join('')}</select></label> <button type="button" class="btn btn-sm" data-tpl-apply>${esc(tr('fg.tpl_apply'))}</button></span>` : '');
   }
   function renderLists() {
@@ -119,7 +139,7 @@
     $('fg-review').hidden = !rv; $('fg-review').textContent = rv ? T('fg.review', { n: rv }) : '';
     $('fg-cav').hidden = !LAST_CAV.length;
     $('fg-cav').innerHTML = LAST_CAV.length ? `<b>${esc(tr('fg.caveats'))}</b><ul>${LAST_CAV.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : '';
-    renderRb(); renderHealth(); renderLost();
+    renderRb(); renderHealth(); renderLost(); renderChanges();
   }
   // 健檢結論（XN266）：讀回時由防火牆分析一併計算，只有分數、等級與中高風險項目名稱
   function renderHealth() {
@@ -130,6 +150,28 @@
     el.innerHTML = `<b>${esc(tr('fg.health_title'))}</b> ${esc(T('fg.health_score', { score: h.score, grade: h.grade }))}`
       + (h.items.length ? `<ul>${h.items.map(x => `<li>[${esc(tr('fg.risk_' + x.risk))}] ${esc(x.label)} (${x.v})</li>`).join('')}</ul>` : '<br>' + esc(tr('fg.health_none')))
       + `<br><span class="hint">${esc(tr('fg.health_more'))}</span>`;
+  }
+  // 帶入後的變更清單（XN280）：產生後才列，與帶入時的表單比較
+  function changesText(ch) {
+    const L = [], key = (sec, r) => sec === 'interfaces' ? rowIfName(r) : sec === 'routes' ? r.dst : (r.name || '');
+    if (ch.base.length) L.push('[' + tr('fg.chg_base') + ']', ...ch.base.map(b => `~ ${b.k}: ${b.old} → ${b.neu}`));
+    Object.keys(ch.secs).forEach(sec => {
+      const d = ch.secs[sec];
+      L.push('[' + catName(sec) + ']');
+      d.added.forEach(r => L.push('+ ' + key(sec, r)));
+      d.removed.forEach(r => L.push('- ' + key(sec, r)));
+      d.changed.forEach(c => L.push(`~ ${c.key} (${c.diffFields.map(k => `${k}: ${c.old[k] === true ? 'yes' : c.old[k] === false ? 'no' : c.old[k] || '-'} → ${c.new[k] === true ? 'yes' : c.new[k] === false ? 'no' : c.new[k] || '-'}`).join('; ')})`));
+    });
+    return L.join('\n');
+  }
+  function renderChanges() {
+    const el = $('fg-changes');
+    el.hidden = !ORIG || !OUT || STALE;
+    if (el.hidden) return;
+    const ch = G.formChanges(ORIG, F);
+    $('fg-changes-sum').textContent = ch.total ? T('fg.chg_title', { n: ch.total }) : tr('fg.chg_none');
+    $('fg-changes-text').textContent = ch.total ? changesText(ch) : '';
+    $('fg-changes-text').hidden = $('fg-changes-copy').hidden = !ch.total;
   }
   // 從防火牆分析帶入時放不進表單的項目（XN265）
   let LOST = null;
@@ -231,7 +273,7 @@
     if (text !== OUT) return;   // 讀回期間又重新產生
     LAST_RB = r.error ? { error: r.error } : { res: G.compareReadback(form, r.parsed), health: r.health || null };
     window._fgLastReadback = LAST_RB;
-    renderRb(); renderHealth();
+    renderRb(); renderHealth(); SEC_ORDER.forEach(renderSec);
   }
 
   // ── 事件 ──
@@ -296,11 +338,54 @@
     };
     rd.readAsText(file);
   }
+  // CSV 範本（XN277）：Excel 開啟用 BOM；說明列以 # 開頭
+  const csvName = s => (F.hostname || 'firewall').replace(/[^\w.-]+/g, '_') + s;
+  function csvTemplate() { dlTxt('\ufeff' + G.formToCsv(G.demoForm(), tr('fg.csv_help').split('|')), 'fwgen-template.csv'); }
+  function csvExport() { dlTxt('\ufeff' + G.formToCsv(F), csvName('_fwgen-form.csv')); }
+  function csvImportText(t) {
+    const r = G.csvToForm(t);
+    if (!r.form) { say('fg.csv_none', null, true); return false; }
+    loadForm(r.form);
+    if (r.bad.length) say('fg.csv_bad', { host: r.form.hostname, lines: r.bad.slice(0, 10).join(', ') + (r.bad.length > 10 ? ' …' : '') }, true);
+    else say('fg.csv_ok', { host: r.form.hostname });
+    return true;
+  }
+  function csvImport(file) {
+    if (!file) return;
+    if (file.size > 5e6) { say('fg.import_bad', null, true); return; }
+    const rd = new FileReader();
+    rd.onload = () => csvImportText(String(rd.result));
+    rd.readAsText(file);
+  }
+  // 批次貼上（XN278）
+  function pasteAdd(sec) {
+    const ta = document.querySelector(`[data-paste-text="${sec}"]`); if (ta) PASTE[sec].text = ta.value;
+    const r = sec === 'addresses' ? G.parsePasteAddresses(PASTE[sec].text, F.addresses.map(a => a.name).concat(F.vips.map(v => v.name)))
+      : G.parsePasteServices(PASTE[sec].text, F.services.map(x => x.name));
+    if (r.rows.length) { F[sec].push(...r.rows); ERRS = []; markDirty(); }
+    // 加入後框裡只留格式不對的行，方便修正後再加入
+    const lines = PASTE[sec].text.split(/\r?\n/);
+    PASTE[sec].text = r.bad.map(n => lines[n - 1]).join('\n');
+    renderAll();
+    say(r.bad.length ? 'fg.paste_bad' : 'fg.paste_done', { n: r.rows.length, d: r.dupe, lines: r.bad.slice(0, 10).join(', ') }, !!r.bad.length);
+  }
+  // log 流量轉規則草稿（XN282）：只收 {src,dst,proto,port,count} 的字串／數字欄位，最多 200 組
+  function fromLog(d) {
+    const rows = d && Array.isArray(d.rows) ? d.rows.slice(0, 200).filter(r => r && typeof r === 'object')
+      .map(r => ({ src: String(r.src || ''), dst: String(r.dst || ''), proto: String(r.proto || ''), port: String(r.port || ''), count: Number.isFinite(+r.count) ? +r.count : 1 })) : [];
+    if (!rows.length) return false;
+    const r = G.logRowsToForm(empty(), rows);
+    if (!r.added.pol) return false;
+    loadForm(r.form);
+    say('fg.from_log', { n: r.added.pol, a: r.added.addr, s: r.added.svc, k: r.skipped });
+    return true;
+  }
   // 從防火牆分析帶入（XN265）
   function fromAnalyzer(d) {
     if (!d || !d.parsed || typeof d.parsed !== 'object') return false;
     const r = G.parsedToForm(d.parsed, String(d.target || ''), String(d.model || ''), { keepModel: d.pickModel === true });
     loadForm(r.form);
+    ORIG = JSON.parse(JSON.stringify(r.form));
     LOST = { host: r.form.hostname, vendor: G.targetInfo(r.form.target)[1], items: r.lost, design: d.from === 'design' };
     renderLost();
     return true;
@@ -314,7 +399,7 @@
     const keep = document.querySelector('#fg-policies [data-tpl]'); if (keep) keep.value = id;
     say(r.vip ? 'fg.tpl_vip' : 'fg.tpl_added', { n: r.added, vip: r.vip });
   }
-  function loadForm(f) { F = f; LOST = null; ERRS = []; OUT = ''; STALE = false; LAST_RB = null; LAST_CAV = []; LAST_P = null; MSG = null; renderAll(); renderOut(); }
+  function loadForm(f) { F = f; LOST = null; ORIG = null; ERRS = []; OUT = ''; STALE = false; LAST_RB = null; LAST_CAV = []; LAST_P = null; MSG = null; renderAll(); renderOut(); }
 
   function init() {
     fillStatic(); renderAll(); renderOut();
@@ -322,11 +407,14 @@
     main.addEventListener('input', onField);
     main.addEventListener('change', onField);
     main.addEventListener('focusin', onFocus);
+    main.addEventListener('input', e => { const k = e.target.getAttribute && e.target.getAttribute('data-paste-text'); if (k) PASTE[k].text = e.target.value; });
     main.addEventListener('click', e => {
       const add = e.target.closest('[data-add]'), del = e.target.closest('[data-del]'), go = e.target.closest('[data-goto]');
       if (add) { const s = add.getAttribute('data-add'); F[s].push(SECS[s].row()); markDirty(); renderAll(); const rows = document.querySelectorAll(`#fg-${s} tr[data-r]`); const last = rows[rows.length - 1]; if (last) { const f = last.querySelector('input,select'); if (f) f.focus(); } }
       else if (del) { F[del.getAttribute('data-del')].splice(+del.getAttribute('data-row'), 1); ERRS = []; markDirty(); renderAll(); }
       else if (e.target.closest('[data-tpl-apply]')) applyTpl();
+      else if (e.target.closest('[data-paste-toggle]')) { const k = e.target.closest('[data-paste-toggle]').getAttribute('data-paste-toggle'); PASTE[k].open = !PASTE[k].open; renderSec(k); const ta = document.querySelector(`[data-paste-text="${k}"]`); if (ta && PASTE[k].open) ta.focus(); }
+      else if (e.target.closest('[data-paste]')) pasteAdd(e.target.closest('[data-paste]').getAttribute('data-paste'));
       else if (go) { e.preventDefault(); goto(go.getAttribute('data-goto'), +go.getAttribute('data-row')); }
       else if (e.target.closest('[data-remap]')) {
         const r = G.remapPorts(F, G.portChoices(F.target, F.model), G.dataPorts(F.target, F.model));
@@ -358,6 +446,14 @@
     $('fg-import').addEventListener('click', () => $('fg-import-file').click());
     $('fg-import-file').addEventListener('change', e => { importForm(e.target.files[0]); e.target.value = ''; });
     $('fg-pack').addEventListener('click', downloadPack);
+    $('fg-csv-tpl').addEventListener('click', csvTemplate);
+    $('fg-csv-export').addEventListener('click', csvExport);
+    $('fg-csv-import').addEventListener('click', () => $('fg-csv-file').click());
+    $('fg-csv-file').addEventListener('change', e => { csvImport(e.target.files[0]); e.target.value = ''; });
+    $('fg-changes-copy').addEventListener('click', () => {
+      const b = $('fg-changes-copy'), txt = $('fg-changes-text').textContent, done = () => { b.textContent = tr('fg.copied'); setTimeout(() => { b.textContent = tr('fg.chg_copy'); }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, done); else done();
+    });
     // 深淺主題（UX77）：與其他工具共用 cw_theme；沒設定時跟著系統
     const applyTheme = t => { if (t) document.documentElement.setAttribute('data-theme', t); const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; $('theme-btn').textContent = dark ? '☀️' : '🌙'; };
     let th = null; try { th = localStorage.getItem('cw_theme'); } catch (e) {}
@@ -377,8 +473,11 @@
     const fw = ho._netAnalyzer_fwParsedModel;
     if (fw) { try { localStorage.removeItem('_netAnalyzer_fwParsedModel'); } catch (e) {} }
     if (fw && fromAnalyzer(fw)) return;
+    const lg = ho._netAnalyzer_fwRuleDraft;
+    if (lg) { try { localStorage.removeItem('_netAnalyzer_fwRuleDraft'); } catch (e) {} }
+    if (lg && fromLog(lg)) return;
     if (/[?&]demo=1(?:&|$)/.test(location.search)) { loadForm(G.demoForm()); generate(); }
   }
-  window.FwGenApp = { redraw: () => { fillStatic(); renderAll(); renderOut(); }, generate, loadForm, fromAnalyzer, applyTpl, importText: t => importForm(new Blob([t])), getForm: () => F, getOutput: () => OUT, setLang };
+  window.FwGenApp = { redraw: () => { fillStatic(); renderAll(); renderOut(); }, generate, loadForm, fromAnalyzer, applyTpl, importText: t => importForm(new Blob([t])), csvImportText, fromLog, pasteAdd, changes: () => ORIG ? G.formChanges(ORIG, F) : null, getForm: () => F, getOutput: () => OUT, setLang };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

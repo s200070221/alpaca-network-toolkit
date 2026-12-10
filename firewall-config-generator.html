@@ -52,6 +52,12 @@ table{border-collapse:collapse;width:100%;font-size:13px;margin-bottom:6px}
 th,td{border-bottom:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:middle}
 th{color:var(--dim);font-weight:600;white-space:nowrap}
 tr.bad td{background:color-mix(in srgb,var(--red) 10%,transparent)}
+/* 規則遮蔽（XN279）與健檢標列（XN281） */
+tr.shadow td{background:color-mix(in srgb,var(--orange,#d97706) 12%,transparent)}
+tr.risk td:first-child{box-shadow:inset 3px 0 0 var(--red)}
+.fg-paste textarea{width:100%;min-height:80px;box-sizing:border-box;font-family:Menlo,Consolas,monospace;font-size:12px}
+.fg-paste[hidden],#fg-changes[hidden]{display:none}
+#fg-changes pre{white-space:pre-wrap;max-height:300px;overflow:auto}
 .chip{display:inline-block;border:1px solid var(--border);border-radius:10px;padding:0 7px;font-size:12px;margin:2px 0}
 .chip.on{border-color:var(--accent);color:var(--accent)}
 #fg-ports{font-size:13px;color:var(--dim)}
@@ -121,6 +127,10 @@ select.bad-port{border-color:var(--red);color:var(--red)}
       <button type="button" class="btn" id="fg-export" data-fg-i18n="fg.btn_export"></button>
       <button type="button" class="btn" id="fg-import" data-fg-i18n="fg.btn_import"></button>
       <input type="file" id="fg-import-file" accept=".json,application/json" hidden>
+      <button type="button" class="btn" id="fg-csv-tpl" data-fg-i18n="fg.btn_csv_tpl"></button>
+      <button type="button" class="btn" id="fg-csv-export" data-fg-i18n="fg.btn_csv_export"></button>
+      <button type="button" class="btn" id="fg-csv-import" data-fg-i18n="fg.btn_csv_import"></button>
+      <input type="file" id="fg-csv-file" accept=".csv,.txt,text/csv" hidden>
     </div>
     <div class="msg" id="fg-msg" role="status"></div>
     <div class="notice bad" id="fg-errs" hidden></div>
@@ -131,6 +141,7 @@ select.bad-port{border-color:var(--red);color:var(--red)}
       <button type="button" class="btn btn-sm" id="fg-pack" data-fg-i18n="fg.btn_pack" hidden></button>
       <button type="button" class="btn btn-sm" id="fg-send" data-fg-i18n="fg.btn_send" disabled></button>
     </div>
+    <details class="notice" id="fg-changes" hidden><summary id="fg-changes-sum"></summary><pre id="fg-changes-text"></pre><button type="button" class="btn btn-sm" id="fg-changes-copy" data-fg-i18n="fg.chg_copy"></button></details>
     <div class="notice" id="fg-rb" hidden></div>
     <div class="notice" id="fg-health" hidden></div>
     <div class="notice bad" id="fg-review" hidden></div>

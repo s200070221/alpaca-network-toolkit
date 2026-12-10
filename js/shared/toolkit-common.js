@@ -350,7 +350,7 @@ function tkShortcuts(opt) {
 // ── 一次性交接 key（RV20）：6 頁原本各有一份相同的清單與掃描迴圈，新增交接 key 只改這裡 ──
 // 開頁時 tkHandoffScan() 掃描全部 key：JSON 壞掉或過期的一律刪除（不論是不是本工具負責），回傳仍有效的 {key: data}；
 // 各工具只取自己負責的再 removeItem。封鎖儲存區時 localStorage 存取會拋錯，回傳空物件
-var TK_HANDOFF_TTL = { _netAnalyzer_pending: 10000, _netAnalyzer_anonThenOpen: 30000, _netAnalyzer_anonResult: 30000, _netAnalyzer_swParsedModel: 30000, _netAnalyzer_fwParsedModel: 30000, _netAnalyzer_swParsedBatch: 30000, _netAnalyzer_design: 30000, _netAnalyzer_fwQuery: 30000, _netAnalyzer_swPortQuery: 30000, _netAnalyzer_swPortEvents: 30000, _netAnalyzer_fwWwanEvents: 30000, _netAnalyzer_intelFw: 30000, _netAnalyzer_route: 30000 };
+var TK_HANDOFF_TTL = { _netAnalyzer_pending: 10000, _netAnalyzer_anonThenOpen: 30000, _netAnalyzer_anonResult: 30000, _netAnalyzer_swParsedModel: 30000, _netAnalyzer_fwParsedModel: 30000, _netAnalyzer_swParsedBatch: 30000, _netAnalyzer_design: 30000, _netAnalyzer_fwQuery: 30000, _netAnalyzer_swPortQuery: 30000, _netAnalyzer_swPortEvents: 30000, _netAnalyzer_fwWwanEvents: 30000, _netAnalyzer_intelFw: 30000, _netAnalyzer_fwRuleDraft: 30000, _netAnalyzer_route: 30000 };
 function tkHandoffScan() {
   var out = Object.create(null);
   try {
