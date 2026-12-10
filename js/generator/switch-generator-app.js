@@ -392,7 +392,8 @@ if(!vendorSel.value) vendorSel.value='comware';
 // 第三步：填充 device-model 下拉（applyI18n 後立即調用）
 updateDeviceModelOptions();
 if(typeof tkSelectFilter==='function')tkSelectFilter(deviceModelSel);   // 型號多時可輸入篩選（UX79）
-if(typeof tkModelCompare==='function')tkModelCompare(deviceModelSel,v=>findDeviceModel(currentVendor(),v));   // 型號並排比較（XN272）
+if(typeof tkModelCompare==='function')tkModelCompare(deviceModelSel,v=>findDeviceModel(currentVendor(),v),()=>rowsOf('#iface-body tr').length>0&&!(document.getElementById('device-model-keep')||{}).checked);   // 型號並排比較（XN272）；改用會重建介面表時提醒（UX81）
+{const kb=document.getElementById('device-model-keep');if(kb)kb.addEventListener('change',()=>{const b=deviceModelSel._tkCompare;if(b&&b._tkRender)b._tkRender();});}
 
 // 第四步：其餘初始化
 updateModeOptions();

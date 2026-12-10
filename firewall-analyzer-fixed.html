@@ -252,11 +252,13 @@ body[data-theme="light"] .p-orange{background:rgba(251,146,60,.2);color:#9a3412;
 .conv-wz-src{font-size:12px;font-weight:600;margin-right:8px}
 .conv-wz-lbl{font-size:12px;color:var(--text-dim)}
 .conv-wz-hint{font-size:12px;margin-top:8px;min-height:1em}
-#conv-wz-fit{margin-top:6px;min-height:0}
 .conv-rep-sub{font-size:12px;font-weight:600;margin:10px 0 4px}
 .conv-rep-tbl{width:100%;border-collapse:collapse;font-size:12px}
 .conv-rep-tbl th,.conv-rep-tbl td{padding:4px 8px;border-bottom:1px solid var(--border);text-align:left}
 #conv-replace[hidden]{display:none}
+.conv-rep-act{white-space:nowrap}
+/* 手機寬度改成卡片：廠牌與型號一行、按鈕換到第二行（UX81） */
+@media (max-width:720px){.conv-rep-tbl,.conv-rep-tbl tbody{display:block;min-width:0}.conv-rep-tbl thead{display:none}.conv-rep-tbl tr{display:flex;flex-wrap:wrap;gap:2px 8px;padding:6px 0;border-bottom:1px solid var(--border)}.conv-rep-tbl td{border:0;padding:2px 4px}.conv-rep-tbl td:first-child{font-weight:600}.conv-rep-tbl td.conv-rep-act{flex-basis:100%;white-space:normal}}
 .conv-adv-sum{cursor:pointer;font-size:12px;color:var(--text-dim);}
 .conv-matrix-label{font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.8px;font-family:'JetBrains Mono',monospace;margin-bottom:10px;}
 #conv-matrix{display:flex;flex-wrap:wrap;gap:8px;}
@@ -833,7 +835,6 @@ body[data-theme="light"] .p-orange{background:rgba(251,146,60,.2);color:#9a3412;
             <button type="button" class="btn btn-ghost btn-sm" data-wz="dl-report">📄 <span data-i18n="crpt.download">下載轉換報告</span></button>
           </span>
         </div>
-        <div id="conv-wz-fit" class="conv-wz-hint"></div>
         <div id="conv-wz-hint" class="conv-wz-hint"></div>
         <div style="font-size:11px;color:var(--text-dim);margin-top:6px" data-i18n="conv.approx_note">⚠ 轉換結果為近似對應，請人工複核後再匯入正式環境</div>
       </div>

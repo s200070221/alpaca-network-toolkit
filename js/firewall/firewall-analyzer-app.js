@@ -1180,8 +1180,11 @@ function onParsed(){
     const card = document.getElementById('cisco-limit-card') || document.getElementById('vendor-limit-card');
     if (card) card.scrollIntoView({ block: 'nearest' });
   });
-  function showSection(section){
+  function showSection(section,keepFilter){
     if(!PARSED)return;
+    // 切換語言重繪同一頁時保留搜尋字與篩選（UX81）；切到其他頁仍清空
+    const keep=keepFilter===true&&section===CURRENT_SECTION
+      ?{q:window._searchQ||'',inp:$('search-inp').value,af:$('filter-action').value,tf:$('filter-type').value}:null;
     CURRENT_SECTION=section;
     document.querySelectorAll('.nav-item').forEach(el=>el.classList.toggle('active',el.getAttribute('onclick')===`showSection('${section}')`));
     ['view-upload','view-convert','view-export','view-perms','view-diff'].forEach(id=>{const el=$(id);if(el){el.style.display='none';el.classList.remove('show');}});
@@ -1197,6 +1200,11 @@ function onParsed(){
     const noVdomBar = section === 'dns' || section === 'snmp' || section === 'audit' || section === 'query';
     if (bar) bar.style.display = noVdomBar ? 'none' : (PARSED?._isMultiVdom && (PARSED?._vdomNames||[]).length > 1 ? 'flex' : 'none');
     renderSection(section);
+    if(keep&&(keep.q||keep.af||keep.tf)){
+      $('search-inp').value=keep.inp;window._searchQ=keep.q;
+      $('filter-action').value=keep.af;$('filter-type').value=keep.tf;
+      applyFilters();
+    }
   }
   window.showSection=showSection;
   // 行動網路診斷的對象連結（UX60）：捲到下方表格中名稱相同的列並短暫標亮；lte-modem 對應 LTE Modem 設定表
@@ -1236,7 +1244,7 @@ function onParsed(){
     if(PARSED && typeof CloudSGParser!=='undefined') CloudSGParser.localize(PARSED);
     // 只在分析結果頁重繪目前 section；轉換／匯出／權限／比對頁切換語言時不跳回結果頁（UX80）
     const vd=$('view-data');
-    if(CURRENT_SECTION && PARSED && vd && vd.style.display!=='none') showSection(CURRENT_SECTION);
+    if(CURRENT_SECTION && PARSED && vd && vd.style.display!=='none') showSection(CURRENT_SECTION,true);
     renderReportBar();
     if(window._fwRenderFwwwBar)window._fwRenderFwwwBar();
     // perms view 也重繪（若已開啟）
@@ -2466,14 +2474,19 @@ function onParsed(){
     mSel.innerHTML=`<option value="">${tr('wz.model_none')}</option>`+models.map(m=>`<option value="${esc(m.id)}"${m.id===cur?' selected':''}>${esc(tkFwModelLabel(m))}</option>`).join('');
     if(typeof tkSelectFilter==='function')tkSelectFilter(mSel);   // 型號多時可輸入篩選（UX79）
     mSel.style.display=$('conv-wz-model-lbl').style.display=models.length?'':'none';
-    _wzFitRender(st, models, cur);
+    const fit=_wzFitText(st, models, cur);
     _repRender(st);
     $('conv-wz-go').disabled=!st.srcOk||!_wz.target;
     $('conv-wz-dl').style.display=st.converted?'inline-flex':'none';
     // 下一步提示：第一個尚未完成的步驟
     const next=steps.find(x=>x.status!=='done'&&x.status!=='skip');
     const hintKey={blocked:'wz.hint_blocked'}[next&&next.status]||(next?{source:'wz.hint_vdom',target:'wz.hint_target',portmap:'wz.hint_portmap',verify:'wz.hint_verify',download:'wz.hint_download'}[next.key]:'');
-    $('conv-wz-hint').innerHTML=hintKey?`<span style="color:${next.status==='warn'||next.status==='blocked'?'var(--orange)':'var(--text-dim)'}">${tr(hintKey)}</span>`:'';
+    // 型號放得下的提示與下一步提示合併成一行（UX81）：已選目標廠牌時下一步只說「按開始轉換」
+    const hk=hintKey==='wz.hint_target'&&_wz.target?'wz.hint_go':hintKey;
+    const parts=[];
+    if(fit)parts.push(`<span style="color:${fit.warn?'var(--orange)':'var(--text-dim)'}">${esc(fit.t)}</span>`);
+    if(hk)parts.push(`<span style="color:${next.status==='warn'||next.status==='blocked'?'var(--orange)':'var(--text-dim)'}">${tr(hk)}</span>`);
+    $('conv-wz-hint').innerHTML=parts.join('<span style="color:var(--text-dim)"> · </span>');
   }
   // 型號放得下目前設定（XN271）：選目標廠牌時自動選放得下的最小型號，選到放不下的型號時提示
   function _wzNeed(){ return PARSED&&typeof FwPortMap.portNeed==='function'?FwPortMap.portNeed(PARSED):null; }
@@ -2482,10 +2495,9 @@ function onParsed(){
     const f=FwPortMap.fitModels(PARSED,target,need).find(x=>x.fit);
     return f?f.model.id:'';
   }
-  function _wzFitRender(st, models, cur){
-    const el=$('conv-wz-fit'); if(!el)return;
+  function _wzFitText(st, models, cur){
     const need=st.srcOk&&models.length?_wzNeed():null;
-    if(!need||!need.ports){ el.innerHTML=''; return; }
+    if(!need||!need.ports)return null;
     const fit=FwPortMap.fitModels(PARSED,_wz.target,need), mine=cur&&fit.find(x=>x.model.id===cur);
     const n=need.ports, fx=need.fast?tr('wz.fit_fast').replace('{n}',need.fast):'';
     let t, warn=false;
@@ -2493,8 +2505,7 @@ function onParsed(){
     else if(mine&&!mine.fit){ t=tr('wz.fit_small').replace('{d}',mine.data).replace('{n}',n); warn=true; }
     else if(mine&&_wz.auto===cur) t=tr('wz.fit_auto').replace('{n}',n);
     else t=tr('wz.fit_need').replace('{n}',n);
-    t+=fx;
-    el.innerHTML=`<span style="color:${warn?'var(--orange)':'var(--text-dim)'}">${esc(t)}</span>`;
+    return {t:t+fx, warn};
   }
   // 汰換型號建議（XN270）：同廠牌放得下的較小型號＋其他廠牌各一個放得下的最小型號，可直接帶到精靈或防火牆設定產生器
   function _repRender(st){
@@ -2506,7 +2517,7 @@ function onParsed(){
     const src=need.source?FwPortMap.getModel(need.source.vendor,need.source.id):null;
     const row=x=>{
       const conv=x.vendor!==st.src&&_CONV_NAMES[x.vendor];
-      return `<tr><td>${esc(_CONV_NAMES[x.vendor]||x.vendor)}</td><td>${esc(tkFwModelLabel(x.model))}</td><td style="white-space:nowrap">`+
+      return `<tr><td>${esc(_CONV_NAMES[x.vendor]||x.vendor)}</td><td>${esc(tkFwModelLabel(x.model))}</td><td class="conv-rep-act">`+
         (conv?`<button type="button" class="btn btn-ghost btn-sm" data-rep-conv="${esc(x.vendor)}" data-rep-model="${esc(x.model.id)}">${esc(tr('rep.convert'))}</button> `:'')+
         `<button type="button" class="btn btn-ghost btn-sm" data-rep-gen="${esc(x.vendor)}" data-rep-model="${esc(x.model.id)}">${esc(tr('rep.gen'))}</button></td></tr>`;
     };

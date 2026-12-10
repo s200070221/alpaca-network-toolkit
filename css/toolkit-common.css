@@ -104,6 +104,7 @@
 .tk-cmp-head select{max-width:100%}
 .tk-cmp-close,.tk-cmp-use{padding:3px 10px;font-size:12px;border:1px solid var(--border,#ccc);border-radius:6px;background:transparent;color:inherit;cursor:pointer}
 .tk-cmp-use{margin-top:6px}
+.tk-cmp-warn{display:block;margin-top:4px;font-size:12px;color:var(--orange,#c26a00)}
 .tk-cmp-tbl{width:100%;border-collapse:collapse;margin-top:6px;table-layout:fixed}
 .tk-cmp-tbl th,.tk-cmp-tbl td{padding:3px 6px;border-bottom:1px solid var(--border,#ddd);text-align:left;overflow-wrap:anywhere}
 .tk-cmp-tbl thead th:first-child,.tk-cmp-tbl tbody th{width:28%}
