@@ -13,6 +13,8 @@ function _readToolSummaries() {
       cves: Array.isArray(x.cves) ? x.cves.filter(c => typeof c === 'string' && /^CVE-\d{4}-\d+$/.test(c)).slice(0, 5) : [],
       // 支援期限（XN188）：只接受 expired／soon、日期格式與整數天數
       eol: _hsEolOf(x.eol),
+      // 建議汰換型號（XN276）：只在有支援期限時保留，最多 3 個型號名稱字串
+      repl: _hsEolOf(x.eol) ? _hsReplOf(x.repl) : [],
       // 行動網路（XN244）：防火牆的診斷數量只接受非負整數；log 的設備名稱只接受主機名稱字元、最多 5 個
       wwan: _hsWwanOf(x.wwan),
       // 情資命中（XN263）：放行情資位址的規則數，只接受正整數
@@ -37,8 +39,12 @@ function _hsEolOf(e) {
   if (typeof e.end !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e.end) || !Number.isInteger(e.days)) return null;
   return { status: e.status, end: e.end, days: e.days };
 }
-function _hsEolText(e) {
-  return e ? tr(e.status === 'expired' ? 'hs.eol_expired' : 'hs.eol_soon').replace('{date}', e.end).replace('{d}', e.days) : '';
+function _hsReplOf(r) {
+  return Array.isArray(r) ? r.filter(m => typeof m === 'string' && /^[A-Za-z0-9 ._\-\/()+]{1,60}$/.test(m)).slice(0, 3) : [];
+}
+function _hsEolText(e, repl) {
+  return e ? tr(e.status === 'expired' ? 'hs.eol_expired' : 'hs.eol_soon').replace('{date}', e.end).replace('{d}', e.days)
+    + (repl && repl.length ? tr('hs.eol_repl').replace('{list}', repl.join(', ')) : '') : '';
 }
 // 不穩定接線（XN231）：交換器分析接線卡片有 log 埠事件對到接線時寫入 `_netAnalyzer_unstableLinks`
 // {ts, links:[{a,ap,b,bp,kinds,count}], other, nohost}；工作區還原可能寫入任何內容，逐欄驗證、不合格的線略過
@@ -170,7 +176,7 @@ function buildHubHealthReport(list, now, unstable, design, intel) {
     if (kevDevs.length) L.push('- ' + tr('hs.kev').replace('{list}', kevDevs.map(x => `${_hsName(x)} (${x.cves.join(', ') || x.kev})`).join(tr('hs.sep'))));
     // 支援期限（XN188，使用者自備清單）；沒有時不寫，未提供清單不代表支援期間內
     const eolDevs = devs.filter(x => x.eol);
-    if (eolDevs.length) L.push('- ' + tr('hs.eol').replace('{list}', eolDevs.map(x => `${_hsName(x)} — ${_hsEolText(x.eol)}`).join(tr('hs.sep'))));
+    if (eolDevs.length) L.push('- ' + tr('hs.eol').replace('{list}', eolDevs.map(x => `${_hsName(x)} — ${_hsEolText(x.eol, x.repl)}`).join(tr('hs.sep'))));
     const wwDevs = devs.filter(x => x.wwan);
     if (wwDevs.length) L.push('- ' + tr('hs.wwan').replace('{list}', wwDevs.map(x => `${_hsName(x)} (${_hsWwanText(x.wwan)})`).join(tr('hs.sep'))));
     const intelDevs = devs.filter(x => x.intel);
@@ -199,7 +205,7 @@ function buildHubHealthReport(list, now, unstable, design, intel) {
     const note = isLog ? tr('hs.note_log').replace('{events}', x.events || 0).replace('{n}', x.n || 0).replace('{open}', x.open || 0)
         + ((x.wwanHosts || []).length ? tr('hs.sep') + tr('hs.wwan_hosts_row').replace('{list}', x.wwanHosts.join(', ')) : '')
       : [x.kev ? tr('hs.kev_row').replace('{n}', x.kev) + (x.cves.length ? ' ' + x.cves.join(', ') : '') : '',
-         _hsEolText(x.eol), _hsWwanText(x.wwan), _hsIntelHitText(x), x.accepted ? tr('hs.note_accepted').replace('{n}', x.accepted) : ''].filter(Boolean).join(tr('hs.sep'));
+         _hsEolText(x.eol, x.repl), _hsWwanText(x.wwan), _hsIntelHitText(x), x.accepted ? tr('hs.note_accepted').replace('{n}', x.accepted) : ''].filter(Boolean).join(tr('hs.sep'));
     L.push(`| ${_hsCell(tr('activity.tool_' + x.tool))} | ${_hsCell(_hsName(x) + (x.vendor ? ' (' + x.vendor + ')' : ''))} | ${_hsCell(x.ts ? new Date(x.ts).toLocaleString(tkLocale()) : '')} | ${grade} | ${_hsCell(_hsTrend(x) || '—')} | ${_hsCell(_hsSeries(x).length > 1 ? _hsSeries(x).join(' → ') : '—')} | ${x.crit || 0} / ${x.warn || 0} | ${_hsCell(top)} | ${_hsCell(note)} |`);
   });
   L.push(..._hsUnstableLines(unstable));
@@ -261,7 +267,7 @@ function renderHealthSummary() {
       : tr('hs.row_dev').replace('{grade}', x.grade).replace('{score}', x.score).replace('{crit}', x.crit || 0);
     const trend = _hsTrend(x), spark = _hsSpark(x);
     const kev = x.kev ? ' | ⚠ ' + tr('hs.kev_row').replace('{n}', x.kev) : '';
-    const eol = (x.eol ? ' | 📅 ' + _hsEolText(x.eol) : '') + (x.wwan ? ' | 📶 ' + _hsWwanText(x.wwan) : '') + (x.intel ? ' | 🛰 ' + _hsIntelHitText(x) : '');
+    const eol = (x.eol ? ' | 📅 ' + _hsEolText(x.eol, x.repl) : '') + (x.wwan ? ' | 📶 ' + _hsWwanText(x.wwan) : '') + (x.intel ? ' | 🛰 ' + _hsIntelHitText(x) : '');
     row.textContent = `${meta.icon} ${_hsName(x)} — ${head}${kev}${eol}${trend ? ' | ' + tr('hs.trend_label') + ' ' + trend + (spark ? ' ' + spark : '') : ''}${x.top && x.top.length ? ' | ' + x.top.map(t => t.label).join(tr('hs.sep')) : ''}`;
     box.appendChild(row);
   });

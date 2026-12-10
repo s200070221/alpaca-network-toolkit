@@ -605,9 +605,9 @@ function tkSelectFilter(sel, minOptions) {
 // tkModelCompare(sel, resolve, willReset) 在型號選單後加「⇄ 比較」，選第二個型號並排顯示差異，可改用該型號（觸發 change）；
 // willReset() 回傳 true 時在改用按鈕旁提醒會清掉目前的介面設定（UX81）
 var TK_CMP_TEXT = {
-  zhTW: { btn: '⇄ 比較', title: '和其他型號比較', pick: '比較對象', none: '—', data: '資料埠', speeds: '速率組成', mgmt: '管理埠', ha: 'HA 埠', poe: 'PoE', yes: '有', no: '無', unk: '未知', use: '改用這個型號', close: '收起', overwrite: '改用後會依新型號重建介面表，目前的介面設定會被清除' },
-  en: { btn: '⇄ Compare', title: 'Compare with another model', pick: 'Compare with', none: '—', data: 'Data ports', speeds: 'Port mix', mgmt: 'Mgmt ports', ha: 'HA ports', poe: 'PoE', yes: 'Yes', no: 'No', unk: 'Unknown', use: 'Use this model', close: 'Close', overwrite: 'Switching rebuilds the interface table from the new model; current interface settings will be cleared' },
-  ja: { btn: '⇄ 比較', title: '他の型番と比較', pick: '比較対象', none: '—', data: 'データポート', speeds: 'ポート構成', mgmt: '管理ポート', ha: 'HA ポート', poe: 'PoE', yes: 'あり', no: 'なし', unk: '不明', use: 'この型番を使う', close: '閉じる', overwrite: '切り替えると新しい型番でインターフェース表を作り直し、現在のインターフェース設定は消去されます' }
+  zhTW: { btn: '⇄ 比較', title: '和其他型號比較', pick: '比較對象', none: '—', data: '資料埠', speeds: '速率組成', mgmt: '管理埠', ha: 'HA 埠', poe: 'PoE', yes: '有', no: '無', unk: '未知', use: '改用這個型號', close: '收起', overwrite: '改用後會依新型號重建介面表，目前的介面設定會被清除', misfit: '目前介面不在此型號' },
+  en: { btn: '⇄ Compare', title: 'Compare with another model', pick: 'Compare with', none: '—', data: 'Data ports', speeds: 'Port mix', mgmt: 'Mgmt ports', ha: 'HA ports', poe: 'PoE', yes: 'Yes', no: 'No', unk: 'Unknown', use: 'Use this model', close: 'Close', overwrite: 'Switching rebuilds the interface table from the new model; current interface settings will be cleared', misfit: 'Current ports not on this model' },
+  ja: { btn: '⇄ 比較', title: '他の型番と比較', pick: '比較対象', none: '—', data: 'データポート', speeds: 'ポート構成', mgmt: '管理ポート', ha: 'HA ポート', poe: 'PoE', yes: 'あり', no: 'なし', unk: '不明', use: 'この型番を使う', close: '閉じる', overwrite: '切り替えると新しい型番でインターフェース表を作り直し、現在のインターフェース設定は消去されます', misfit: 'この型番にない使用中ポート' }
 };
 function tkCmpText() {
   var l = (document.documentElement && document.documentElement.lang) || '';
@@ -626,7 +626,15 @@ function tkModelCompareRows(a, b, T) {
   if (A.poe !== null || B.poe !== null) rows.push([T.poe, yn(A.poe), yn(B.poe)]);
   return rows.map(function (r) { return { label: r[0], a: String(r[1]), b: String(r[2]), diff: String(r[1]) !== String(r[2]) }; });
 }
-function tkModelCompare(sel, resolve, willReset) {
+// 目前使用的埠有幾個不在某型號（XN274）：used 為埠名陣列，has(name) 判斷型號有沒有這個埠；回傳 {n, sample（前 3 個）}
+function tkMisfitPorts(used, has) {
+  var seen = Object.create(null), bad = [];
+  (used || []).forEach(function (p) { p = String(p || '').trim(); if (!p || seen[p]) return; seen[p] = 1; if (!has(p)) bad.push(p); });
+  return { n: bad.length, sample: bad.slice(0, 3) };
+}
+function tkMisfitText(r) { return r.n ? r.n + '（' + r.sample.join('、') + (r.n > r.sample.length ? '…' : '') + '）' : '0'; }
+// extra(aValue, bValue, T)（XN274）：頁面另外提供的比較列 [{label,a,b,diff}]，接在型號規格之後
+function tkModelCompare(sel, resolve, willReset, extra) {
   if (!sel || sel._tkCompare || typeof MutationObserver === 'undefined') return null;
   var host = sel.closest('label') || sel;
   var btn = document.createElement('button');
@@ -652,7 +660,7 @@ function tkModelCompare(sel, resolve, willReset) {
       '</select></label><button type="button" class="tk-cmp-close" data-tk-cmp-close>' + e(T.close) + '</button></div>';
     if (a && b) {
       html += '<table class="tk-cmp-tbl"><thead><tr><th></th><th>' + e(sel.options[sel.selectedIndex].text) + '</th><th>' + e((list.find(function (o) { return o.value === other; }) || {}).text) + '</th></tr></thead><tbody>' +
-        tkModelCompareRows(a, b, T).map(function (r) { return '<tr' + (r.diff ? ' class="tk-cmp-diff"' : '') + '><th>' + e(r.label) + '</th><td>' + e(r.a) + '</td><td>' + e(r.b) + '</td></tr>'; }).join('') +
+        tkModelCompareRows(a, b, T).concat(typeof extra === 'function' ? (extra(sel.value, other, T) || []) : []).map(function (r) { return '<tr' + (r.diff ? ' class="tk-cmp-diff"' : '') + '><th>' + e(r.label) + '</th><td>' + e(r.a) + '</td><td>' + e(r.b) + '</td></tr>'; }).join('') +
         '</tbody></table><button type="button" class="tk-cmp-use" data-tk-cmp-use>' + e(T.use) + '</button>' +
         (typeof willReset === 'function' && willReset() ? '<span class="tk-cmp-warn" data-tk-cmp-warn>⚠ ' + e(T.overwrite) + '</span>' : '');
     }

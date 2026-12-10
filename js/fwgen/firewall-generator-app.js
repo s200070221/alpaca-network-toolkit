@@ -337,7 +337,14 @@
     // 換廠牌時自動選第一個型號，不在新型號的埠標紅並提供「依順序對應」
     $('fg-target').addEventListener('change', e => { F.target = e.target.value; F.model = (G.modelsFor(F.target)[0] || {}).id || ''; markDirty(); renderAll(); });
     if (typeof tkSelectFilter === 'function') tkSelectFilter($('fg-model'));   // 型號多時可輸入篩選（UX79）
-    if (typeof tkModelCompare === 'function') tkModelCompare($('fg-model'), v => G.modelsFor(F.target).find(m => m.id === v));   // 型號並排比較（XN272）
+    if (typeof tkModelCompare === 'function') tkModelCompare($('fg-model'), v => G.modelsFor(F.target).find(m => m.id === v), null, (av, bv, T) => {
+      // 目前介面的埠有幾個不在兩個型號（XN274）
+      const used = F.interfaces.map(r => r.port).filter(Boolean);
+      if (!used.length) return [];
+      const mis = v => { const ps = G.portChoices(F.target, v); return tkMisfitPorts(used, n => ps.includes(n)); };
+      const a = mis(av), b = mis(bv);
+      return [{ label: T.misfit, a: tkMisfitText(a), b: tkMisfitText(b), diff: a.n !== b.n }];
+    });   // 型號並排比較（XN272）
     $('fg-model').addEventListener('change', e => { F.model = e.target.value; markDirty(); renderAll(); });
     $('fg-gen').addEventListener('click', generate);
     $('fg-demo').addEventListener('click', () => loadForm(G.demoForm()));

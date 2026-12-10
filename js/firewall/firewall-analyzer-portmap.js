@@ -213,6 +213,13 @@
       .sort((a, b) => (a.data - b.data) || a.vendor.localeCompare(b.vendor));
     return { need, vendor: srcV, same: same.map(x => Object.assign({ vendor: srcV }, x)), other };
   }
+  // 汰換建議的匯出列（XN275）：同廠牌在前，欄位只有廠牌 key、型號、資料埠數、速率組成與是否放得下
+  function replacementRows(plan) {
+    if (!plan) return [];
+    const summ = m => typeof tkPortSummary === 'function' ? tkPortSummary(m.ports) : '';
+    const row = g => x => ({ group: g, vendor: x.vendor, model: x.model.id, data: x.data, fast: x.fast, summary: summ(x.model) });
+    return plan.same.map(row('same')).concat(plan.other.map(row('other')));
+  }
   // 警示：{code, port?, dst?, ...}，文字由畫面依 code 翻譯
   function portMapWarnings(parsed, target, model, map) {
     const src = sourcePorts(parsed);
@@ -426,7 +433,7 @@
   // 埠對應表 CSV（XN44）與轉換前後稽核比對（XN45）在共用 toolkit-data.js
   const { buildMapCsv, parseMapCsv, applyMapRows, compareAudit } = ToolkitData;
 
-  const api = { portNeed, fitModels, replacementPlan, natEntries, compareNat, vendorKey, modelsOf, getModel, sourcePorts, portUsage, detectSourceModel, reservedOf, suggestMap, portMapWarnings, applyMap, verifyConversion, sampleIp, sampleSvc, VERIFY_MAX, buildMapCsv, parseMapCsv, applyMapRows, compareAudit };
+  const api = { portNeed, fitModels, replacementPlan, replacementRows, natEntries, compareNat, vendorKey, modelsOf, getModel, sourcePorts, portUsage, detectSourceModel, reservedOf, suggestMap, portMapWarnings, applyMap, verifyConversion, sampleIp, sampleSvc, VERIFY_MAX, buildMapCsv, parseMapCsv, applyMapRows, compareAudit };
   if (typeof window !== 'undefined') window.FwPortMap = api;
   return api;
 })();
