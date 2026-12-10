@@ -88,9 +88,9 @@ const CAT_KEY_MAP = { wwanEvent:'cat.wwanEvent', wwanSimFlip:'cat.wwanSimFlip', 
 // sysmonNetConn/sysmonFileCreate/sysmonDnsQuery，見 line 2456 附近說明）刻意不收錄，收錄了也
 // 永遠查不到對應的 is.category，是查無意義的死碼。
 const MITRE_MAP = {
-  mtFwTamper:'T1562.004', mtUserChange:'T1136.001', mtPersistence:'T1053.005', mtProxyEnable:'T1090', mtServiceChange:'T1562.004',
+  mtFwTamper:'T1686', mtUserChange:'T1136.001', mtPersistence:'T1053.005', mtProxyEnable:'T1090', mtServiceChange:'T1686',
   riskyPortAllowed:'T1190', riskyPortProbe:'T1595.001', riskyPortSweep:'T1595.001',
-  authFail:'T1110', acctLockout:'T1110', exploitAttempt:'T1190', npsRejectBurst:'T1110', cppmRejectBurst:'T1110', nsSessionMultiIp:'T1550.004', vpnSessionMultiIp:'T1550.004', qnapSnapshotDelete:'T1490', qnapMassFileChange:'T1486', veeamDefenseOff:'T1562.001', vaultAuditDisabled:'T1562.008', fmgUnregDevice:'T1190', vaultRootUse:'T1078.003', veeamDeleteAttempt:'T1490', appsmithOriginReset:'T1190', appsmithResetFlow:'T1098', appsmithResetBurst:'T1190', appsmithExternalRisky:'T1190', appsmithScriptedApi:'T1059', credFileExposed:'T1552.001', secretBulkRead:'T1555', cloudKeyMultiSource:'T1078.004', sshKeyMultiSource:'T1552.004', appCredentialAdded:'T1098.001', gitlabCiVarRead:'T1552', gitlabTokenMultiSource:'T1078', gitlabMassClone:'T1213.003', gitlabTokenCreated:'T1098.001', awsRootUsage:'T1078.004', webshellCmd:'T1505.003', webshellUpload:'T1505.003', webshellNewScript:'T1505.003', esxiRemoteAccess:'T1021.004', esxiDefenseOff:'T1562.001', esxiAccountChange:'T1098', esxiVmImpact:'T1490', dbAdminRemote:'T1078', dbExternalLogin:'T1078', dbNewSource:'T1078', dbAuthFailBurst:'T1110', awsConsoleNoMfa:'T1078.004',
+  authFail:'T1110', acctLockout:'T1110', exploitAttempt:'T1190', npsRejectBurst:'T1110', cppmRejectBurst:'T1110', nsSessionMultiIp:'T1550.004', vpnSessionMultiIp:'T1550.004', qnapSnapshotDelete:'T1490', qnapMassFileChange:'T1486', veeamDefenseOff:'T1685', vaultAuditDisabled:'T1685.002', fmgUnregDevice:'T1190', vaultRootUse:'T1078.003', veeamDeleteAttempt:'T1490', appsmithOriginReset:'T1190', appsmithResetFlow:'T1098', appsmithResetBurst:'T1190', appsmithExternalRisky:'T1190', appsmithScriptedApi:'T1059', credFileExposed:'T1552.001', secretBulkRead:'T1555', cloudKeyMultiSource:'T1078.004', sshKeyMultiSource:'T1552.004', appCredentialAdded:'T1098.001', gitlabCiVarRead:'T1552', gitlabTokenMultiSource:'T1078', gitlabMassClone:'T1213.003', gitlabTokenCreated:'T1098.001', awsRootUsage:'T1078.004', webshellCmd:'T1505.003', webshellUpload:'T1505.003', webshellNewScript:'T1505.003', esxiRemoteAccess:'T1021.004', esxiDefenseOff:'T1685', esxiAccountChange:'T1098', esxiVmImpact:'T1490', dbAdminRemote:'T1078', dbExternalLogin:'T1078', dbNewSource:'T1078', dbAuthFailBurst:'T1110', awsConsoleNoMfa:'T1078.004',
   // VPN 成功登入來自代管網段（XN25）：T1133 External Remote Services
   vpnHostingLogin:'T1133', vpnAnonLogin:'T1133', adminAnonLogin:'T1078', rmmTool:'T1219',
   // DNS 異常（第二十一輪 GB）：DGA T1568.002（Dynamic Resolution: Domain Generation Algorithms）、DNS 通道 T1071.004（Application Layer Protocol: DNS）
@@ -112,8 +112,8 @@ const MITRE_MAP = {
   adminShareAccess:'T1021.002',
   privEsc:'T1098', groupRemoved:'T1098', pwReset:'T1098',
   acctDeleted:'T1531',
-  auditCleared:'T1070.001',
-  auditPolicyChanged:'T1562.002',
+  auditCleared:'T1685.005',
+  auditPolicyChanged:'T1685.001',
   persistence:'T1053.005',
   beaconing:'T1071',
   possibleScan:'T1595',

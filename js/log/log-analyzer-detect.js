@@ -2523,7 +2523,7 @@ function buildMitreLayer(issues) {
   const maxScore = techniques.length ? arrMax(techniques.map(t => t.score)) : 1;
   return {
     name: `log_analyzer — ${new Date().toISOString()}`,
-    versions: { attack: '15', navigator: '4.9.0', layer: '4.5' },
+    versions: { attack: '20', navigator: '5.3.2', layer: '4.5' },
     domain: 'enterprise-attack',
     description: tr('mitre.disclaimer'),
     techniques,

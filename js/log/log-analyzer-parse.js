@@ -2568,7 +2568,7 @@ function detectVeeam(events) {
   }
   return issues;
 }
-// Vault 防護與特權（XN117）：停用稽核裝置 vaultAuditDisabled（delete sys/audit/<名稱>，停用後的操作不再留下紀錄，High，T1562.008）、
+// Vault 防護與特權（XN117）：停用稽核裝置 vaultAuditDisabled（delete sys/audit/<名稱>，停用後的操作不再留下紀錄，High，T1685.002）、
 // root token 的使用與產生 vaultRootUse（auth.policies 含 root 或 sys/generate-root 的 update；HashiCorp 建議 root token 只在緊急時產生、
 // 用完立即撤銷，Medium，T1078.003）。只看 response、成功的操作；依帳號＋類別合併，皆為需人工確認
 function detectVault(events) {
@@ -2596,11 +2596,11 @@ function detectVault(events) {
 }
 // RouterOS 入侵後常見的設定改動（XN129，需人工確認）：依 mikrotikCfgOf() 的物件名稱關鍵字判斷，依設備＋類別合併。
 // 物件名稱除 filter／nat／mangle rule 外是依文件句型推得，查無逐字範例；規則被 changed 時看不出是否為停用，只寫「被變更」。
-//  mtFwTamper：filter／raw／nat rule 被 removed／changed／moved（High，T1562.004）
+//  mtFwTamper：filter／raw／nat rule 被 removed／changed／moved（High，T1686）
 //  mtUserChange：user（不含 user group）added／changed（High，T1136.001）
 //  mtPersistence：script／scheduler added／changed（High，T1053.005）
 //  mtProxyEnable：socks／proxy added／changed（Medium，T1090）
-//  mtServiceChange：service changed，可能放寬管理來源（Medium，T1562.004）
+//  mtServiceChange：service changed，可能放寬管理來源（Medium，T1686）
 // 同設備在第一筆改動前 24 小時內有外部位址登入管理介面成功時，以該來源為行為者（攻擊鏈才能與登入串在一起）
 const MT_TAMPER_RULES = [
   ['mtFwTamper', /\b(?:filter|raw|nat) rule\b/i, /^(?:removed|changed|moved)$/, 'High'],
