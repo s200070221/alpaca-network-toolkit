@@ -112,7 +112,15 @@
     box.innerHTML = `<b>${esc(T('fg.errs_title', { n: ERRS.length }))}</b><ul>` + ERRS.map(e => `<li><a href="#" data-goto="${e.sec}" data-row="${e.row}">`
       + (e.sec === 'base' ? '' : esc(T('fg.at', { sec: tr(SECS[e.sec].title), row: e.row + 1 }))) + esc(T('fg.err_' + e.code, { v: e.arg })) + '</a></li>').join('') + '</ul>';
   }
-  function renderAll() { renderBase(); SEC_ORDER.forEach(renderSec); renderLists(); renderErrs(); }
+  function renderAll() { renderBase(); SEC_ORDER.forEach(renderSec); renderLists(); renderErrs(); renderLanSug(); }
+  // log 草稿的 LAN 位址建議（XN283）：LAN 介面 IP 仍空白時才顯示
+  function lanRow() { return F.interfaces.find(i => i.role === 'lan' && !String(i.ip || '').trim()); }
+  function renderLanSug() {
+    const el = $('fg-lan-sug'); if (!el) return;
+    el.hidden = !(LAN_SUG && lanRow());
+    if (el.hidden) { el.textContent = ''; return; }
+    el.innerHTML = `<span>${esc(T('fg.lan_sug', { net: LAN_SUG.net, n: LAN_SUG.hits, ip: LAN_SUG.ip }))}</span> <button type="button" class="btn btn-sm" data-fg-lansug>${esc(tr('fg.lan_sug_apply'))}</button>`;
+  }
 
   function fillStatic() {
     document.documentElement.lang = htmlLangFor(lang);
@@ -125,7 +133,7 @@
   function setLang(l) { lang = l; saveLangPref(l); fillStatic(); renderAll(); renderOut(); refreshCaveats().then(renderOut); }
 
   // ── 產生 ──
-  let LAST_RB = null, LAST_CAV = [], LAST_P = null, STALE = false, MSG = null;
+  let LAST_RB = null, LAST_CAV = [], LAST_P = null, STALE = false, MSG = null, LAN_SUG = null;
   // 產生後表單又被修改：輸出標為過期並停用複製／下載／送出，直到重新產生
   function markDirty() { if (OUT && !STALE) { STALE = true; MSG = null; renderOut(); } }
   function catName(k) { return tr(SECS[k].title); }
@@ -248,7 +256,9 @@
     const m = $('fg-msg'), st = $('fg-stale');
     m.textContent = MSG ? (MSG.raw != null ? MSG.raw : T(MSG.k, MSG.p)) : '';
     m.className = MSG && MSG.bad ? 'msg bad' : 'msg';
-    st.hidden = !(STALE && OUT); st.textContent = st.hidden ? '' : tr('fg.stale');
+    st.hidden = !(STALE && OUT);
+    $('fg-stale-text').textContent = st.hidden ? '' : tr('fg.stale');
+    $('fg-regen').textContent = tr('fg.regen');
   }
 
   // 讀回：隱藏 iframe 只建一次，訊息以 id 對應；15 秒逾時
@@ -390,6 +400,7 @@
     const r = G.logRowsToForm(empty(), rows, 0, { ports: logPorts(empty()) });
     if (!r.added.pol) return false;
     loadForm(r.form);
+    if (r.added.intf) { LAN_SUG = G.lanSuggest(rows); renderLanSug(); }
     say(r.added.intf ? 'fg.from_log_intf' : 'fg.from_log', { n: r.added.pol, a: r.added.addr, s: r.added.svc, k: r.skipped, w: r.form.interfaces[0] ? rowIfName(r.form.interfaces[0]) : '', l: r.form.interfaces[1] ? rowIfName(r.form.interfaces[1]) : '' });
     return true;
   }
@@ -412,7 +423,7 @@
     const keep = document.querySelector('#fg-policies [data-tpl]'); if (keep) keep.value = id;
     say(r.vip ? 'fg.tpl_vip' : 'fg.tpl_added', { n: r.added, vip: r.vip });
   }
-  function loadForm(f) { F = f; LOST = null; ORIG = null; ERRS = []; OUT = ''; STALE = false; LAST_RB = null; LAST_CAV = []; LAST_P = null; MSG = null; renderAll(); renderOut(); }
+  function loadForm(f) { F = f; LOST = null; ORIG = null; ERRS = []; OUT = ''; STALE = false; LAST_RB = null; LAST_CAV = []; LAST_P = null; MSG = null; LAN_SUG = null; renderAll(); renderOut(); }
 
   function init() {
     fillStatic(); renderAll(); renderOut();
@@ -457,6 +468,12 @@
     });   // 型號並排比較（XN272）
     $('fg-model').addEventListener('change', e => { F.model = e.target.value; markDirty(); renderAll(); });
     $('fg-gen').addEventListener('click', generate);
+    // 過期提示的重新產生（XN286）與 LAN 位址建議套用（XN283）
+    document.addEventListener('click', e => {
+      const t = e.target && e.target.closest ? e.target : null; if (!t) return;
+      if (t.closest('[data-fg-regen]')) { generate(); return; }
+      if (t.closest('[data-fg-lansug]')) { const r = lanRow(); if (r && LAN_SUG) { r.ip = LAN_SUG.ip; LAN_SUG = null; markDirty(); renderAll(); } }
+    });
     $('fg-demo').addEventListener('click', () => loadForm(G.demoForm()));
     $('fg-clear').addEventListener('click', () => { if (confirm(tr('fg.clear_confirm'))) loadForm(empty()); });
     $('fg-copy').addEventListener('click', () => {

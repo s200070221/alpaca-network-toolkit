@@ -110,6 +110,7 @@ select.bad-port{border-color:var(--red);color:var(--red)}
     <div id="fg-ports"></div>
   </section>
   <div class="fg-grid">
+    <div class="notice wide" id="fg-lan-sug" hidden></div>
     <section class="card wide" id="fg-interfaces"></section>
     <section class="card" id="fg-addresses"></section>
     <section class="card" id="fg-services"></section>
@@ -136,7 +137,7 @@ select.bad-port{border-color:var(--red);color:var(--red)}
     <div class="msg" id="fg-msg" role="status"></div>
     <div class="notice bad" id="fg-errs" hidden></div>
     <h2 data-fg-i18n="fg.out_title"></h2>
-    <div class="notice bad" id="fg-stale" hidden></div>
+    <div class="notice bad" id="fg-stale" hidden><span id="fg-stale-text"></span> <button type="button" class="btn btn-sm" id="fg-regen" data-fg-regen></button></div>
     <div class="row">
       <button type="button" class="btn btn-sm" id="fg-copy" data-fg-i18n="fg.btn_copy" disabled></button>
       <button type="button" class="btn btn-sm" id="fg-dl" data-fg-i18n="fg.btn_dl" disabled></button>

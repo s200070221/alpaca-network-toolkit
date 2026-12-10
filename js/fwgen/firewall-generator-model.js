@@ -671,6 +671,23 @@
   const LOG_MAX_POL = 100;
   // 私有／保留位址（RFC1918、100.64/10、鏈路本機、迴路）視為內部；其餘（含文件用網段）視為外部
   const PRIV_RE = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|169\.254\.|127\.)/;
+  // LAN 網段建議（XN283）：log 列中私有 IPv4 最常見的 /24，閘道取 .1（log 已出現時改 .254，再不行取第一個沒用到的主機位址）
+  function lanSuggest(rows) {
+    const cnt = Object.create(null), used = new Set();
+    (rows || []).forEach(r => [r && r.src, r && r.dst].forEach(ip => {
+      ip = String(ip || '');
+      if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip) || !PRIV_RE.test(ip) || /^(127|169\.254)\./.test(ip)) return;
+      used.add(ip);
+      const net = ip.replace(/\.\d+$/, '');
+      cnt[net] = (cnt[net] || 0) + 1;
+    }));
+    const best = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b))[0];
+    if (!best) return null;
+    let host = [1, 254].find(h => !used.has(best + '.' + h));
+    for (let h = 2; !host && h < 254; h++) if (!used.has(best + '.' + h)) host = h;
+    if (!host) return null;
+    return { net: best + '.0/24', ip: best + '.' + host + '/24', hits: cnt[best] };
+  }
   // opts.ports {wan, lan}：表單沒有介面時（UX83）先建立 WAN／LAN 兩個介面（IP 留空），規則進出介面依位址內外部判斷
   function logRowsToForm(form, rows, max, opts) {
     const f = JSON.parse(JSON.stringify(form)), lim = max || LOG_MAX_POL;
@@ -724,7 +741,7 @@
     return { form: f, added, skipped };
   }
 
-  const api = { formToCsv, csvToForm, parsePasteAddresses, parsePasteServices, shadowedPolicies, formChanges, healthMarks, logRowsToForm, LOG_MAX_POL, TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
+  const api = { formToCsv, csvToForm, parsePasteAddresses, parsePasteServices, shadowedPolicies, formChanges, healthMarks, logRowsToForm, lanSuggest, LOG_MAX_POL, TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
   if (typeof window !== 'undefined') window.FwGenModel = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

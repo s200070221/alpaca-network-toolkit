@@ -2522,6 +2522,20 @@ function onParsed(){
     }
     return FwPortMap.replacementPlan(p,skip);
   }
+  // 候選型號在支援期限清單上的日期（XN284）：回傳 {eos, eol}（YYYY-MM-DD），清單沒有項目時回傳 null、對不到時兩者為空字串
+  function _fwReplEolOf(){
+    if(typeof invParseEolCsv!=='function')return null;
+    const ents=invParseEolCsv(_fwEolText()).entries; if(!ents.length)return null;
+    const now=new Date(), d=x=>x?x.toISOString().slice(0,10):'';
+    return (v,id)=>{
+      for(const vn of [FwPortMap.vendorName(v),_CONV_NAMES[v]].filter(Boolean)){
+        const r=invEolCheck([{vendor:vn,model:id,version:''}],ents,now)[0];
+        if(r&&r.match)return { eos:d(r.match.endOfSale), eol:d(r.match.endOfSupport) };
+      }
+      return { eos:'', eol:'' };
+    };
+  }
+  const _fwEolCell=x=>x&&(x.eos||x.eol)?[x.eos?tr('rep.eos_d').replace('{d}',x.eos):'',x.eol?tr('rep.eol_d').replace('{d}',x.eol):''].filter(Boolean).join(' · '):'—';
   // 略過說明（UX83）：列出各廠牌略過的型號數，如「FortiGate ×64、Palo Alto ×2」
   function _repSkippedText(plan){
     if(!plan||!plan.skipped)return '';
@@ -2538,13 +2552,15 @@ function onParsed(){
     const need=plan.need, fx=need.fast?tr('wz.fit_fast').replace('{n}',need.fast):'';
     const src=need.source?FwPortMap.getModel(need.source.vendor,need.source.id):null;
     const moreOpen=!!body.querySelector('details.conv-rep-more[open]'); // 重繪時保留展開狀態
+    const eolOf=_fwReplEolOf();
     const row=x=>{
       const conv=x.vendor!==st.src&&_CONV_NAMES[x.vendor];
-      return `<tr><td>${esc(_CONV_NAMES[x.vendor]||x.vendor)}</td><td>${esc(tkFwModelLabel(x.model))}</td><td class="conv-rep-act">`+
+      return `<tr><td>${esc(_CONV_NAMES[x.vendor]||x.vendor)}</td><td>${esc(tkFwModelLabel(x.model))}</td>${eolOf?`<td data-rep-eol>${esc(_fwEolCell(eolOf(x.vendor,x.model.id)))}</td>`:''}<td class="conv-rep-act">`+
         (conv?`<button type="button" class="btn btn-ghost btn-sm" data-rep-conv="${esc(x.vendor)}" data-rep-model="${esc(x.model.id)}">${esc(tr('rep.convert'))}</button> `:'')+
-        `<button type="button" class="btn btn-ghost btn-sm" data-rep-gen="${esc(x.vendor)}" data-rep-model="${esc(x.model.id)}">${esc(tr('rep.gen'))}</button></td></tr>`;
+        `<button type="button" class="btn btn-ghost btn-sm" data-rep-gen="${esc(x.vendor)}" data-rep-model="${esc(x.model.id)}">${esc(tr('rep.gen'))}</button> `+
+        `<button type="button" class="btn btn-ghost btn-sm" data-rep-wo="${esc(x.vendor)}" data-rep-model="${esc(x.model.id)}">${esc(tr('rep.wo'))}</button></td></tr>`;
     };
-    const tbl=(title,xs)=>xs.length?(title?`<div class="conv-rep-sub">${esc(title)}</div>`:'')+`<div class="table-wrap"><table class="conv-rep-tbl"><thead><tr><th>${esc(tr('rep.col_vendor'))}</th><th>${esc(tr('rep.col_model'))}</th><th></th></tr></thead><tbody>${xs.map(row).join('')}</tbody></table></div>`:'';
+    const tbl=(title,xs)=>xs.length?(title?`<div class="conv-rep-sub">${esc(title)}</div>`:'')+`<div class="table-wrap"><table class="conv-rep-tbl"><thead><tr><th>${esc(tr('rep.col_vendor'))}</th><th>${esc(tr('rep.col_model'))}</th>${eolOf?`<th>${esc(tr('rep.col_eol'))}</th>`:''}<th></th></tr></thead><tbody>${xs.map(row).join('')}</tbody></table></div>`:'';
     body.innerHTML=`<div class="conv-wz-hint" style="margin-top:4px">${esc(tr('rep.need').replace('{n}',need.ports)+fx)}${src?' · '+esc(tr('rep.current').replace('{m}',tkFwModelLabel(src))):''}</div>`+
       tbl(tr('rep.same'),plan.same)+tbl(tr('rep.other'),plan.other.slice(0,3))+
       (plan.other.length>3?`<details class="conv-rep-more"${moreOpen?' open':''}><summary>${esc(tr('rep.more').replace('{n}',plan.other.length-3))}</summary>${tbl('',plan.other.slice(3))}</details>`:'')+
@@ -2557,13 +2573,41 @@ function onParsed(){
     const need=plan.need, src=need.source?FwPortMap.getModel(need.source.vendor,need.source.id):null;
     const head=tr('rep.need').replace('{n}',need.ports)+(need.fast?tr('wz.fit_fast').replace('{n}',need.fast):'')+(src?' · '+tr('rep.current').replace('{m}',tkFwModelLabel(src)):'');
     const skipLine=_repSkippedText(plan);
-    const cols=[tr('rep.col_group'),tr('rep.col_vendor'),tr('rep.col_model'),tr('rep.col_ports'),tr('rep.col_summary')];
-    const rows=FwPortMap.replacementRows(plan).map(r=>[tr(r.group==='same'?'rep.same':'rep.other'),_CONV_NAMES[r.vendor]||r.vendor,r.model,r.data,r.summary]);
+    const eolOf=_fwReplEolOf();
+    const cols=[tr('rep.col_group'),tr('rep.col_vendor'),tr('rep.col_model'),tr('rep.col_ports'),tr('rep.col_summary')].concat(eolOf?[tr('rep.col_eos_date'),tr('rep.col_eol_date')]:[]);
+    const rows=FwPortMap.replacementRows(plan).map(r=>{ const e=eolOf?eolOf(r.vendor,r.model):null;
+      return [tr(r.group==='same'?'rep.same':'rep.other'),_CONV_NAMES[r.vendor]||r.vendor,r.model,r.data,r.summary].concat(e?[e.eos,e.eol]:[]); });
     const host=String((PARSED.deviceInfo&&PARSED.deviceInfo.hostname)||'firewall').replace(/[^\w.-]+/g,'_');
     if(kind==='csv') dlTxt('\ufeff'+[[head]].concat(skipLine?[[skipLine]]:[],[cols],rows).map(r=>r.map(tkCsvCell).join(',')).join('\r\n'),`replacement_${host}.csv`);
     else dlTxt(`# ${tr('rep.title')}\n\n${head}\n\n${skipLine?skipLine+'\n\n':''}| ${cols.map(_mdCell).join(' | ')} |\n|${cols.map(()=>'---').join('|')}|\n`+rows.map(r=>`| ${r.map(_mdCell).join(' | ')} |`).join('\n')+`\n\n${tr('rep.note')}\n`,`replacement_${host}.md`);
   }
   window._repExport=_repExport;
+  // 汰換工單（XN285）：目標型號的建議埠對應、未對應的埠、警示、需複查的參照數與轉換驗證摘要（Markdown）
+  function _repWorkOrder(target, modelId){
+    if(!PARSED)return;
+    const wo=FwPortMap.replacementWorkOrder(PARSED,target,modelId); if(!wo)return;
+    const need=wo.need, src=need.source?FwPortMap.getModel(need.source.vendor,need.source.id):null;
+    const host=String((PARSED.deviceInfo&&PARSED.deviceInfo.hostname)||'firewall');
+    const vn=_CONV_NAMES[target]||target, eolOf=_fwReplEolOf(), e=eolOf?eolOf(target,modelId):null;
+    const md=[`# ${tr('rep.wo_title')}`,'',
+      `- ${tr('rep.wo_device')}: ${host}`+(src?` (${tkFwModelLabel(src)})`:''),
+      `- ${tr('rep.wo_target')}: ${vn} ${tkFwModelLabel(wo.model)}`+(typeof tkPortSummary==='function'?` · ${tkPortSummary(wo.model.ports)}`:''),
+      `- ${tr('rep.need').replace('{n}',need.ports)}`+(need.fast?tr('wz.fit_fast').replace('{n}',need.fast):'')];
+    if(e&&(e.eos||e.eol))md.push(`- ${tr('rep.col_eol')}: ${_fwEolCell(e)}`);
+    const refTxt=r=>['policy','nat','route','vpn'].filter(k=>r[k]).map(k=>tr('pm.ref_'+k).replace('{n}',r[k])).join(tkSep());
+    const cols=[tr('pm.col_src'),tr('pm.col_addr'),tr('pm.col_refs'),tr('pm.col_dst')];
+    md.push('',`## ${tr('rep.wo_map')}`,'',`| ${cols.map(_mdCell).join(' | ')} |`,`|${cols.map(()=>'---').join('|')}|`);
+    wo.rows.forEach(r=>md.push(`| ${[r.src,[r.ips.join(' '),r.alias,r.zones.join(' ')].filter(Boolean).join(' / '),refTxt(r.refs),r.dst||'—'].map(_mdCell).join(' | ')} |`));
+    if(wo.unmapped.length)md.push('',`## ${tr('rep.wo_unmapped')}`,'',...wo.unmapped.map(p=>`- ${p}`));
+    if(wo.warnings.length)md.push('',`## ${tr('rep.wo_warn')}`,'',...wo.warnings.map(w=>`- ${_pmWarnPlain(w)}`));
+    md.push('',`## ${tr('rep.wo_verify')}`,'',tr('rep.wo_review').replace('{n}',wo.reviewRefs));
+    const st=_wzState(), v=st.converted&&_pm.target===target&&_pm.model===modelId?_pm.verify:null;
+    md.push(v&&v.counts?tr('rep.wo_verified').replace('{same}',v.same!=null?v.same:'').replace('{total}',v.total!=null?v.total:'').replace('{diff}',(v.diffs||[]).length):tr('rep.wo_noverify'));
+    md.push('',tr('rep.note'),'');
+    const safe=s=>String(s).replace(/[^\w.-]+/g,'_');
+    dlTxt(md.join('\n'),`workorder_${safe(host)}_${safe(target)}_${safe(modelId)}.md`);
+  }
+  window._repWorkOrder=_repWorkOrder;
   // 支援期限連到汰換建議（XN276）：同廠牌放得下的型號優先，不足 3 個補其他廠牌（標廠牌名稱）；回傳 {list, n}
   window._fwReplLabels=function(p){
     if(!p||typeof FwPortMap.replacementPlan!=='function')return null;
@@ -2605,7 +2649,8 @@ function onParsed(){
     if(ex){ _repExport(ex.getAttribute('data-rep-export')); return; }
     const r=e.target&&e.target.closest?e.target.closest('#conv-replace button[data-rep-model]'):null;
     if(r){
-      const v=r.getAttribute('data-rep-conv')||r.getAttribute('data-rep-gen'), id=r.getAttribute('data-rep-model');
+      const v=r.getAttribute('data-rep-conv')||r.getAttribute('data-rep-gen')||r.getAttribute('data-rep-wo'), id=r.getAttribute('data-rep-model');
+      if(r.hasAttribute('data-rep-wo')){ _repWorkOrder(v,id); return; }
       if(r.hasAttribute('data-rep-conv')){
         // 帶到精靈：選好目標廠牌與型號，捲回精靈由使用者按開始轉換
         _wz.target=v; _wz.model=id; _wz.auto='';

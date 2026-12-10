@@ -226,6 +226,24 @@
     const row = g => x => ({ group: g, vendor: x.vendor, model: x.model.id, data: x.data, fast: x.fast, summary: summ(x.model) });
     return plan.same.map(row('same')).concat(plan.other.map(row('other')));
   }
+  // 汰換工單（XN285）：目標型號的建議埠對應，只列使用中的埠；reviewRefs 為有警示或未對應埠的參照數加總
+  function replacementWorkOrder(parsed, target, modelId) {
+    const s = suggestMap(parsed, target, modelId);
+    if (!s) return null;
+    const flagged = new Set(s.warnings.filter(w => w.port).map(w => w.port));
+    const rows = [], unmapped = [];
+    let reviewRefs = 0;
+    s.ports.forEach(p => {
+      const u = s.usage[p.name];
+      if (u && !u.used) return;
+      const dst = s.map[p.name] || '';
+      const refs = u ? u.refs : { policy: 0, nat: 0, route: 0, vpn: 0 };
+      if (!dst) unmapped.push(p.name);
+      if (!dst || flagged.has(p.name)) reviewRefs += (refs.policy || 0) + (refs.nat || 0) + (refs.route || 0) + (refs.vpn || 0);
+      rows.push({ src: p.name, dst, ips: u ? u.ips : [], alias: u ? u.alias : '', zones: u ? u.zones : [], refs });
+    });
+    return { model: s.model, need: portNeed(parsed), rows, unmapped, warnings: s.warnings, reviewRefs };
+  }
   // 警示：{code, port?, dst?, ...}，文字由畫面依 code 翻譯
   function portMapWarnings(parsed, target, model, map) {
     const src = sourcePorts(parsed);
@@ -439,7 +457,7 @@
   // 埠對應表 CSV（XN44）與轉換前後稽核比對（XN45）在共用 toolkit-data.js
   const { buildMapCsv, parseMapCsv, applyMapRows, compareAudit } = ToolkitData;
 
-  const api = { portNeed, fitModels, replacementPlan, replacementRows, vendorName, natEntries, compareNat, vendorKey, modelsOf, getModel, sourcePorts, portUsage, detectSourceModel, reservedOf, suggestMap, portMapWarnings, applyMap, verifyConversion, sampleIp, sampleSvc, VERIFY_MAX, buildMapCsv, parseMapCsv, applyMapRows, compareAudit };
+  const api = { portNeed, fitModels, replacementPlan, replacementRows, replacementWorkOrder, vendorName, natEntries, compareNat, vendorKey, modelsOf, getModel, sourcePorts, portUsage, detectSourceModel, reservedOf, suggestMap, portMapWarnings, applyMap, verifyConversion, sampleIp, sampleSvc, VERIFY_MAX, buildMapCsv, parseMapCsv, applyMapRows, compareAudit };
   if (typeof window !== 'undefined') window.FwPortMap = api;
   return api;
 })();
