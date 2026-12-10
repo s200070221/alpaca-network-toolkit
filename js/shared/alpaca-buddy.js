@@ -226,13 +226,13 @@
     if ($('alpaca-panel') && $('alpaca-panel').style.display !== 'none') renderPanel();
   }
   // 切換語言或視窗大小改變時重畫位置與文字
-  // 極低機率彩蛋：右下角羊駝換成貓（每次開頁抽一次，不提示、不記錄）
-  const CAT_P = 0.002;
-  const catRoll = r => r < CAT_P;
-  function catSwap() {
+  // 極低機率的小變化（每次開頁抽一次，不提示、不記錄）
+  const RARE_P = 0.002;
+  const rareRoll = r => r < RARE_P;
+  function rareSwap() {
     const el = mascot();
-    if (!el || el.dataset.cat) return;
-    el.dataset.cat = '1';
+    if (!el || el.dataset.rare) return;
+    el.dataset.rare = '1';
     if (el.querySelector('svg')) el.innerHTML = '<span style="font-size:40px;line-height:1">🐱</span>';
     else el.textContent = el.textContent.replace('🦙', '🐱');
   }
@@ -260,7 +260,7 @@
     // 載入後才找頁面羊駝定位，再補畫值勤與待顯示的泡泡
     const start = () => {
       ready = true; adoptLangEggs(); pocketBtn(); bottomRoom();
-      if (catRoll(Math.random())) catSwap();
+      if (rareRoll(Math.random())) rareSwap();
       if (duty) setDuty(duty);
       else if (pendingBubble) bubble(pendingBubble[0], pendingBubble[1]);
       pendingBubble = null;
@@ -270,7 +270,7 @@
     else window.addEventListener('load', () => setTimeout(start, 300));
     window.addEventListener('resize', refresh);
   }
-  const api = { say, setDuty, refresh, togglePanel, catRoll, _cat: catSwap, pocket: () => pocket.map(x => x.text), classify, dutyText, TEXT, LANGS, POCKET_MAX, ACTIVE_MS,
+  const api = { say, setDuty, refresh, togglePanel, rareRoll, _rare: rareSwap, pocket: () => pocket.map(x => x.text), classify, dutyText, TEXT, LANGS, POCKET_MAX, ACTIVE_MS,
     _reset() { pendingBubble = null; pocket.length = 0; unread = 0; duty = null; lastAct = 0; } };
   if (typeof window !== 'undefined') window.AlpacaBuddy = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
