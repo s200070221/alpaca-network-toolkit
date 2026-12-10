@@ -206,15 +206,16 @@
       .sort((a, b) => (b.fit - a.fit) || (a.data - b.data) || (a.fast - b.fast) || String(a.model.id).localeCompare(String(b.model.id)));
   }
   // 汰換建議：每個有型號資料的廠牌取放得下的最小型號（同廠牌另取前 3 個，排除目前型號）
-  // skip(vendorKey, modelId)：回傳 true 的型號不列入（UX82：使用者支援期限清單上已停售或即將終止的型號），skipped 為略過的放得下型號數
+  // skip(vendorKey, modelId)：回傳 true 的型號不列入（UX82：使用者支援期限清單上已停售或即將終止的型號），skipped 為略過的放得下型號數，skippedBy 為各廠牌略過數（UX83）
   function replacementPlan(parsed, skip) {
     const need = portNeed(parsed), srcV = vendorKey(parsed), cur = need.source ? need.source.id : '';
     let skipped = 0;
-    const keep = v => x => { if (!x.fit) return false; if (skip && skip(v, x.model.id)) { skipped++; return false; } return true; };
+    const skippedBy = Object.create(null);
+    const keep = v => x => { if (!x.fit) return false; if (skip && skip(v, x.model.id)) { skipped++; skippedBy[v] = (skippedBy[v] || 0) + 1; return false; } return true; };
     const same = srcV ? fitModels(parsed, srcV, need).filter(x => x.model.id !== cur).filter(keep(srcV)).slice(0, 3) : [];
     const other = Object.keys(MODELS()).filter(v => v !== srcV).map(v => { const f = fitModels(parsed, v, need).filter(keep(v))[0]; return f ? Object.assign({ vendor: v }, f) : null; }).filter(Boolean)
       .sort((a, b) => (a.data - b.data) || a.vendor.localeCompare(b.vendor));
-    return { need, vendor: srcV, same: same.map(x => Object.assign({ vendor: srcV }, x)), other, skipped };
+    return { need, vendor: srcV, same: same.map(x => Object.assign({ vendor: srcV }, x)), other, skipped, skippedBy };
   }
   // 型號資料廠牌鍵 → parser 的廠牌字串（比對支援期限清單用）
   function vendorName(key) { return Object.keys(VENDOR_KEY).find(k => VENDOR_KEY[k] === key) || key; }

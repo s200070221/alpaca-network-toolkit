@@ -31,6 +31,7 @@ main{max-width:1200px;margin:0 auto;padding:16px}
 .notice{border-left:4px solid var(--yellow);padding:8px 12px;background:var(--chip);border-radius:4px;font-size:13px;margin:8px 0}
 .notice.bad{border-left-color:var(--red)}
 .notice.ok{border-left-color:var(--green)}
+.notice[hidden]{display:none}
 .notice ul{margin:4px 0 0;padding-left:20px}
 .btn{border:1px solid var(--border);background:var(--chip);color:var(--text);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer;white-space:nowrap}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -135,6 +136,7 @@ select.bad-port{border-color:var(--red);color:var(--red)}
     <div class="msg" id="fg-msg" role="status"></div>
     <div class="notice bad" id="fg-errs" hidden></div>
     <h2 data-fg-i18n="fg.out_title"></h2>
+    <div class="notice bad" id="fg-stale" hidden></div>
     <div class="row">
       <button type="button" class="btn btn-sm" id="fg-copy" data-fg-i18n="fg.btn_copy" disabled></button>
       <button type="button" class="btn btn-sm" id="fg-dl" data-fg-i18n="fg.btn_dl" disabled></button>

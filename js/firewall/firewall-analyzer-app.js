@@ -2522,6 +2522,13 @@ function onParsed(){
     }
     return FwPortMap.replacementPlan(p,skip);
   }
+  // 略過說明（UX83）：列出各廠牌略過的型號數，如「FortiGate ×64、Palo Alto ×2」
+  function _repSkippedText(plan){
+    if(!plan||!plan.skipped)return '';
+    const by=plan.skippedBy||{};
+    const list=Object.keys(by).sort((a,b)=>by[b]-by[a]).map(v=>`${_CONV_NAMES[v]||v} ×${by[v]}`);
+    return tr('rep.skipped').replace('{list}',tkJoin(list)).replace('{n}',plan.skipped);
+  }
   // 汰換型號建議（XN270）：同廠牌放得下的較小型號＋其他廠牌各一個放得下的最小型號，可直接帶到精靈或防火牆設定產生器
   function _repRender(st){
     const box=$('conv-replace'), body=$('conv-replace-body'); if(!box||!body)return;
@@ -2530,15 +2537,18 @@ function onParsed(){
     if(box.hidden){ body.innerHTML=''; return; }
     const need=plan.need, fx=need.fast?tr('wz.fit_fast').replace('{n}',need.fast):'';
     const src=need.source?FwPortMap.getModel(need.source.vendor,need.source.id):null;
+    const moreOpen=!!body.querySelector('details.conv-rep-more[open]'); // 重繪時保留展開狀態
     const row=x=>{
       const conv=x.vendor!==st.src&&_CONV_NAMES[x.vendor];
       return `<tr><td>${esc(_CONV_NAMES[x.vendor]||x.vendor)}</td><td>${esc(tkFwModelLabel(x.model))}</td><td class="conv-rep-act">`+
         (conv?`<button type="button" class="btn btn-ghost btn-sm" data-rep-conv="${esc(x.vendor)}" data-rep-model="${esc(x.model.id)}">${esc(tr('rep.convert'))}</button> `:'')+
         `<button type="button" class="btn btn-ghost btn-sm" data-rep-gen="${esc(x.vendor)}" data-rep-model="${esc(x.model.id)}">${esc(tr('rep.gen'))}</button></td></tr>`;
     };
-    const tbl=(title,xs)=>xs.length?`<div class="conv-rep-sub">${esc(title)}</div><div class="table-wrap"><table class="conv-rep-tbl"><thead><tr><th>${esc(tr('rep.col_vendor'))}</th><th>${esc(tr('rep.col_model'))}</th><th></th></tr></thead><tbody>${xs.map(row).join('')}</tbody></table></div>`:'';
+    const tbl=(title,xs)=>xs.length?(title?`<div class="conv-rep-sub">${esc(title)}</div>`:'')+`<div class="table-wrap"><table class="conv-rep-tbl"><thead><tr><th>${esc(tr('rep.col_vendor'))}</th><th>${esc(tr('rep.col_model'))}</th><th></th></tr></thead><tbody>${xs.map(row).join('')}</tbody></table></div>`:'';
     body.innerHTML=`<div class="conv-wz-hint" style="margin-top:4px">${esc(tr('rep.need').replace('{n}',need.ports)+fx)}${src?' · '+esc(tr('rep.current').replace('{m}',tkFwModelLabel(src))):''}</div>`+
-      tbl(tr('rep.same'),plan.same)+tbl(tr('rep.other'),plan.other)+(plan.skipped?`<div class="conv-wz-hint" data-rep-skipped="${plan.skipped}">${esc(tr('rep.skipped').replace('{n}',plan.skipped))}</div>`:'')+`<div class="conv-wz-hint">${esc(tr('rep.note'))}</div>`+
+      tbl(tr('rep.same'),plan.same)+tbl(tr('rep.other'),plan.other.slice(0,3))+
+      (plan.other.length>3?`<details class="conv-rep-more"${moreOpen?' open':''}><summary>${esc(tr('rep.more').replace('{n}',plan.other.length-3))}</summary>${tbl('',plan.other.slice(3))}</details>`:'')+
+      (plan.skipped?`<div class="conv-wz-hint" data-rep-skipped="${plan.skipped}">${esc(_repSkippedText(plan))}</div>`:'')+`<div class="conv-wz-hint">${esc(tr('rep.note'))}</div>`+
       `<div class="conv-rep-exp"><button type="button" class="btn btn-ghost btn-sm" data-rep-export="csv">${esc(tr('rep.export_csv'))}</button> <button type="button" class="btn btn-ghost btn-sm" data-rep-export="md">${esc(tr('rep.export_md'))}</button></div>`;
   }
   // 汰換建議匯出（XN275）：需求說明＋各候選型號（CSV 儲存格經 tkCsvCell、Markdown 經 _mdCell）
@@ -2546,11 +2556,12 @@ function onParsed(){
     const plan=PARSED&&_fwReplPlan(PARSED); if(!plan)return;
     const need=plan.need, src=need.source?FwPortMap.getModel(need.source.vendor,need.source.id):null;
     const head=tr('rep.need').replace('{n}',need.ports)+(need.fast?tr('wz.fit_fast').replace('{n}',need.fast):'')+(src?' · '+tr('rep.current').replace('{m}',tkFwModelLabel(src)):'');
+    const skipLine=_repSkippedText(plan);
     const cols=[tr('rep.col_group'),tr('rep.col_vendor'),tr('rep.col_model'),tr('rep.col_ports'),tr('rep.col_summary')];
     const rows=FwPortMap.replacementRows(plan).map(r=>[tr(r.group==='same'?'rep.same':'rep.other'),_CONV_NAMES[r.vendor]||r.vendor,r.model,r.data,r.summary]);
     const host=String((PARSED.deviceInfo&&PARSED.deviceInfo.hostname)||'firewall').replace(/[^\w.-]+/g,'_');
-    if(kind==='csv') dlTxt('\ufeff'+[[head]].concat([cols],rows).map(r=>r.map(tkCsvCell).join(',')).join('\r\n'),`replacement_${host}.csv`);
-    else dlTxt(`# ${tr('rep.title')}\n\n${head}\n\n| ${cols.map(_mdCell).join(' | ')} |\n|${cols.map(()=>'---').join('|')}|\n`+rows.map(r=>`| ${r.map(_mdCell).join(' | ')} |`).join('\n')+`\n\n${tr('rep.note')}\n`,`replacement_${host}.md`);
+    if(kind==='csv') dlTxt('\ufeff'+[[head]].concat(skipLine?[[skipLine]]:[],[cols],rows).map(r=>r.map(tkCsvCell).join(',')).join('\r\n'),`replacement_${host}.csv`);
+    else dlTxt(`# ${tr('rep.title')}\n\n${head}\n\n${skipLine?skipLine+'\n\n':''}| ${cols.map(_mdCell).join(' | ')} |\n|${cols.map(()=>'---').join('|')}|\n`+rows.map(r=>`| ${r.map(_mdCell).join(' | ')} |`).join('\n')+`\n\n${tr('rep.note')}\n`,`replacement_${host}.md`);
   }
   window._repExport=_repExport;
   // 支援期限連到汰換建議（XN276）：同廠牌放得下的型號優先，不足 3 個補其他廠牌（標廠牌名稱）；回傳 {list, n}

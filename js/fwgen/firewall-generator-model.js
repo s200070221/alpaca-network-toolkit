@@ -669,12 +669,20 @@
 
   // ── log 流量轉規則草稿（XN282）：[{src,dst,proto,port,count}] 依「目的、協定、埠」合併來源成放行規則，附加到表單 ──
   const LOG_MAX_POL = 100;
-  function logRowsToForm(form, rows, max) {
+  // 私有／保留位址（RFC1918、100.64/10、鏈路本機、迴路）視為內部；其餘（含文件用網段）視為外部
+  const PRIV_RE = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|169\.254\.|127\.)/;
+  // opts.ports {wan, lan}：表單沒有介面時（UX83）先建立 WAN／LAN 兩個介面（IP 留空），規則進出介面依位址內外部判斷
+  function logRowsToForm(form, rows, max, opts) {
     const f = JSON.parse(JSON.stringify(form)), lim = max || LOG_MAX_POL;
     const addrN = new Set(f.addresses.map(a => String(a.name || '').trim())), svcN = new Set(f.services.map(s => String(s.name || '').trim()));
     const polN = new Set(f.policies.map(p => String(p.name || '').trim()));
-    const added = { addr: 0, svc: 0, pol: 0 };
-    let skipped = 0;
+    const added = { addr: 0, svc: 0, pol: 0, intf: 0 };
+    let skipped = 0, auto = null;
+    const P = opts && opts.ports;
+    if (!f.interfaces.length && P && P.wan && P.lan && P.wan !== P.lan) {
+      f.interfaces.push({ port: P.wan, vlan: '', name: '', role: 'wan', ip: '', alias: '' }, { port: P.lan, vlan: '', name: '', role: 'lan', ip: '', alias: '' });
+      auto = { wan: P.wan, lan: P.lan }; added.intf = 2;
+    }
     const host = ip => {
       const hit = f.addresses.find(a => a.kind === 'subnet' && (a.value === ip + '/32' || a.value === ip));
       if (hit) return hit.name;
@@ -690,7 +698,7 @@
       return n;
     };
     const nets = f.interfaces.map(r => ({ n: rowIfName(r), c: parseCidr(r.ip) })).filter(x => x.n && x.c && x.c.bits < 32);
-    const intfOf = ip => { const v = ipN(ip); const h = nets.find(x => { const sz = Math.pow(2, 32 - x.c.bits), lo = ipN(x.c.ip) - (ipN(x.c.ip) % sz); return v >= lo && v < lo + sz; }); return h ? h.n : ''; };
+    const intfOf = auto ? ip => (PRIV_RE.test(ip) ? auto.lan : auto.wan) : ip => { const v = ipN(ip); const h = nets.find(x => { const sz = Math.pow(2, 32 - x.c.bits), lo = ipN(x.c.ip) - (ipN(x.c.ip) % sz); return v >= lo && v < lo + sz; }); return h ? h.n : ''; };
     const groups = new Map();
     (rows || []).forEach(r => {
       const proto = String(r && r.proto || '').toUpperCase(), port = String(r && r.port || '').trim();

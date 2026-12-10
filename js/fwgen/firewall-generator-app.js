@@ -243,10 +243,12 @@
   }
   // 訊息存 key 與參數，切換語言時依新語言重組；raw 為例外訊息原文
   function say(k, p, bad) { MSG = k ? { k, p, bad } : null; renderMsg(); }
+  // 過期提示放在輸出區上方的 #fg-stale，訊息列只放操作結果（UX83）
   function renderMsg() {
-    const xs = [STALE ? { k: 'fg.stale', bad: true } : null, MSG].filter(Boolean), m = $('fg-msg');
-    m.textContent = xs.map(x => x.raw != null ? x.raw : T(x.k, x.p)).join(' ');
-    m.className = xs.some(x => x.bad) ? 'msg bad' : 'msg';
+    const m = $('fg-msg'), st = $('fg-stale');
+    m.textContent = MSG ? (MSG.raw != null ? MSG.raw : T(MSG.k, MSG.p)) : '';
+    m.className = MSG && MSG.bad ? 'msg bad' : 'msg';
+    st.hidden = !(STALE && OUT); st.textContent = st.hidden ? '' : tr('fg.stale');
   }
 
   // 讀回：隱藏 iframe 只建一次，訊息以 id 對應；15 秒逾時
@@ -375,14 +377,20 @@
     say(r.bad.length ? 'fg.paste_bad' : 'fg.paste_done', { n: r.rows.length, d: r.dupe, lines: r.bad.slice(0, 10).join(', ') }, !!r.bad.length);
   }
   // log 流量轉規則草稿（XN282）：只收 {src,dst,proto,port,count} 的字串／數字欄位，最多 200 組
+  // log 草稿自動建立的 WAN／LAN 埠（UX83）：型號資料埠中名稱含 wan 的當 WAN，另一個當 LAN；沒有型號資料時用廠牌慣用名稱
+  function logPorts(f) {
+    const ps = G.dataPorts(f.target, f.model), w = ps.find(p => /wan/i.test(p)) || ps[0];
+    const l = ps.find(p => p !== w && !/wan/i.test(p)) || ps.find(p => p !== w);
+    return w && l ? { wan: w, lan: l } : f.target === 'fortigate' ? { wan: 'wan1', lan: 'internal' } : { wan: 'wan', lan: 'lan' };
+  }
   function fromLog(d) {
     const rows = d && Array.isArray(d.rows) ? d.rows.slice(0, 200).filter(r => r && typeof r === 'object')
       .map(r => ({ src: String(r.src || ''), dst: String(r.dst || ''), proto: String(r.proto || ''), port: String(r.port || ''), count: Number.isFinite(+r.count) ? +r.count : 1 })) : [];
     if (!rows.length) return false;
-    const r = G.logRowsToForm(empty(), rows);
+    const r = G.logRowsToForm(empty(), rows, 0, { ports: logPorts(empty()) });
     if (!r.added.pol) return false;
     loadForm(r.form);
-    say('fg.from_log', { n: r.added.pol, a: r.added.addr, s: r.added.svc, k: r.skipped });
+    say(r.added.intf ? 'fg.from_log_intf' : 'fg.from_log', { n: r.added.pol, a: r.added.addr, s: r.added.svc, k: r.skipped, w: r.form.interfaces[0] ? rowIfName(r.form.interfaces[0]) : '', l: r.form.interfaces[1] ? rowIfName(r.form.interfaces[1]) : '' });
     return true;
   }
   // 從防火牆分析帶入（XN265）
