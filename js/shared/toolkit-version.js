@@ -3,8 +3,27 @@
 // 切換語言時呼叫 renderToolkitVersion(lang)。版本號＝GitHub Release tag，發版時只改這個檔案：
 // 把 TOOLKIT_VERSION 改成發版日期，CHANGELOG 最前面插入一筆（items 只寫 zhTW／en，其餘語言顯示 en）。
 (function () {
-  const TOOLKIT_VERSION = '2026.12.08';
+  const TOOLKIT_VERSION = '2026.12.10';
   const CHANGELOG = [
+    {
+      version: '2026.12.10',
+      items: {
+        zhTW: [
+          '防火牆設定產生器擴充：CSV 範本下載與匯入、位址與服務物件批次貼上、規則遮蔽即時檢查（重複、被涵蓋、被拒絕規則擋住）、從防火牆分析帶入後的變更清單，讀回健檢的中高風險項目標回表單列',
+          'log 分析「🧱 轉成規則草稿」：把放行的 TCP／UDP 連線彙整成位址、服務與放行規則送到防火牆設定產生器，依既有介面網段推斷進出介面',
+          '型號並排比較：改用型號前提醒會重建介面表，並列出目前介面放不下的埠；交換器與防火牆設定產生器都可用',
+          '防火牆汰換建議：可匯出 CSV／Markdown，手機改卡片排版；支援期限已終止或即將終止時列出建議型號並一鍵跳到汰換建議，入口頁健檢報告同步顯示',
+          '防火牆分析：切換語言不再清掉搜尋與篩選，轉換精靈提示合併成一行並依進度改變',
+        ],
+        en: [
+          'Firewall config generator: CSV template download and import, bulk paste for address and service objects, live shadowed-rule check (duplicate, covered, blocked by an earlier deny), a change list after loading from the firewall analyzer, and readback health findings marked on form rows',
+          'Log analyzer "🧱 Rule draft": allowed TCP/UDP flows become addresses, services and accept rules sent to the firewall config generator, with interfaces inferred from existing subnets',
+          'Side-by-side model compare warns when switching models rebuilds the interface table and lists current ports the new model lacks, in both the switch and firewall config generators',
+          'Firewall replacement suggestions export to CSV/Markdown and use a card layout on phones; expired or soon-ending support lists suggested models with a jump to the suggestions, also shown in the hub health report',
+          'Firewall analyzer keeps search and filters when switching languages, and the conversion wizard hint is merged into one line that follows progress',
+        ],
+      },
+    },
     {
       version: '2026.12.08',
       items: {
