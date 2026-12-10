@@ -188,6 +188,17 @@ const MikrotikParser = (() => {
       if (p['comment']) ifaces[iface].desc = p['comment'];
     });
 
+    // DHCP／PPPoE 用戶端（XN287）：/ip dhcp-client 與 /interface pppoe-client 的 interface= 是向外取位址的實體介面
+    const dyn = (sec, mode) => (sections[sec] || []).forEach(line => {
+      const p = parseLine(line), iface = p['interface'] || '';
+      if (!iface || p['disabled'] === 'yes') return;
+      ifaces[iface] = ifaces[iface] || { name: iface, ip: '-', mask: '-', secondaryIps: [], type: 'physical', vlanId: '-', alias: '', desc: '',
+        status: 'up', mtu: '-', speed: '-', mode: 'static', vdom: '-', role: 'LAN', allowaccess: '-' };
+      if (ifaces[iface].ip === '-') ifaces[iface].mode = mode;
+    });
+    dyn('/ip dhcp-client', 'dhcp');
+    dyn('/interface pppoe-client', 'pppoe');
+
     // Guess roles from interface name and IP
     Object.values(ifaces).forEach(i => {
       const n = i.name.toLowerCase();

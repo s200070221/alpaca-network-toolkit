@@ -219,7 +219,8 @@ const PaloAltoParser = (() => {
           _vdom: xv(eth._inner, 'vsys') || 'vsys1',
           role: guessRole(name, xv(eth._inner, 'zone')),
           status: link, speed: xv(eth._inner, 'link-speed') || '-',
-          mtu, macaddr: '-', mode: 'static',
+          // <layer3><dhcp-client>（XN287）：子介面 <units> 內的不算
+          mtu, macaddr: '-', mode: /<dhcp-client\b/.test(String(layer3 || '').replace(/<units>[\s\S]*<\/units>/, '')) ? 'dhcp' : 'static',
           gwdetect: '-', desc: xv(eth._inner, 'comment') || '-',
           allowaccess: xv(eth._inner, 'interface-management-profile') || '-',
           interface: '-', gateway: '-',

@@ -451,6 +451,7 @@ function renderStatic() {
   document.getElementById('btn-fw-batch').title = tr('fwq.batch_tip');
   document.getElementById('btn-fw-draft').textContent = tr('fwq.rule_draft');
   document.getElementById('btn-fw-draft').title = tr('fwq.rule_draft_tip');
+  if (FW_DRAFT.rows.length) renderFwDraft();
   document.getElementById('l-btn-mitre-layer').textContent = tr('btn.mitre_layer');
   document.getElementById('l-btn-export-ioc').textContent = tr('issues.export_ioc_btn');
   document.getElementById('l-btn-export-stix').textContent = tr('ioc.export_stix_btn');
@@ -1162,6 +1163,38 @@ function renderIssues() {
     return;
   }
   tbody.innerHTML = rows.map(r => r.html).join('');
+}
+
+// 規則草稿勾選面板（XN289）：依目前篩選列出彙整後的連線，預設全勾，只送出勾選的列
+let FW_DRAFT = { rows: [], checked: [], total: 0 };
+function openFwDraftPanel() {
+  const filtered = filterEventsBySourceFile(filterEventsByTimeRange(filterEvents(EVENTS, document.getElementById('results-search').value.trim()), TIMELINE_RANGE_FILTER), RESULTS_FILE_FILTER);
+  const b = buildFwRuleDraft(filtered);
+  if (!b.rows.length) { alert(tr('fwq.rule_draft_none')); return; }
+  FW_DRAFT = { rows: b.rows, checked: b.rows.map(() => true), total: b.total };
+  renderFwDraft();
+  const box = document.getElementById('fw-draft-box');
+  box.hidden = false; box.open = true;
+  if (box.scrollIntoView) box.scrollIntoView({ block: 'nearest' });
+}
+function setFwDraftAll(v) { FW_DRAFT.checked = FW_DRAFT.rows.map(() => v); renderFwDraft(); }
+function updateFwDraftCount() {
+  const n = FW_DRAFT.checked.filter(Boolean).length;
+  document.getElementById('fwd-count').textContent = tr('fwq.draft_count').replace('{n}', n).replace('{total}', FW_DRAFT.rows.length);
+  document.getElementById('btn-fwd-send').disabled = n === 0;
+}
+function renderFwDraft() {
+  const list = document.getElementById('fwd-list');
+  if (!list) return;
+  document.getElementById('t-fwd-title').textContent = tr('fwq.draft_title');
+  document.getElementById('btn-fwd-all').textContent = tr('fwq.draft_all');
+  document.getElementById('btn-fwd-none').textContent = tr('fwq.draft_none');
+  document.getElementById('btn-fwd-send').textContent = tr('fwq.draft_send');
+  const cut = FW_DRAFT.total > FW_DRAFT.rows.length ? ' ' + tr('fwq.draft_cut').replace('{total}', FW_DRAFT.total).replace('{n}', FW_DRAFT.rows.length) : '';
+  document.getElementById('fwd-hint').textContent = tr('fwq.draft_hint') + cut;
+  list.innerHTML = FW_DRAFT.rows.map((r, i) => `<label style="display:block" class="mono"><input type="checkbox" data-fwd="${i}"${FW_DRAFT.checked[i] ? ' checked' : ''}> ${esc(r.src)} → ${esc(r.dst)} ${esc(r.proto)}/${esc(r.port)} <span style="color:var(--text-dim)">×${esc(r.count)}</span></label>`).join('');
+  list.querySelectorAll('input[data-fwd]').forEach(cb => { cb.onchange = () => { FW_DRAFT.checked[+cb.dataset.fwd] = cb.checked; updateFwDraftCount(); }; });
+  updateFwDraftCount();
 }
 
 // 調查案件包 UI（第三十三輪 XN11）：buildCaseTimeline()／caseReplaceMapped()／buildCasePackHtml() 在 STATE 邊界之前。

@@ -75,7 +75,7 @@ const ZyxelParser = (() => {
         name, ip: ipM ? ipM[1] : '-', mask: ipM ? ipM[2] : '-', type: cell ? 'cellular' : 'physical',
         vlanId: '-', alias: name, desc: descM ? descM[1].trim() : '',
         status: /^shutdown\s*$/m.test(body) ? 'down' : 'up',
-        mtu: '-', speed: '-', mode: ipM ? 'static' : 'dhcp',
+        mtu: '-', speed: '-', mode: ipM ? 'static' : /^ip address dhcp\b/m.test(body) ? 'dhcp' : '-',   // XN287：沒有 ip address 不是 DHCP
         vdom: '-', role, allowaccess: '-', _zone: zone,
       };
     });

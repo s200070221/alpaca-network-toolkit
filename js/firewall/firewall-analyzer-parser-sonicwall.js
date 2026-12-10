@@ -117,7 +117,7 @@ const SonicWallParser = (() => {
         const ip    = gv(el,'IPAddress') || gv(el,'IpAddress') || gv(el,'IP') || '-';
         const mask  = gv(el,'SubnetMask') || gv(el,'Netmask') || gv(el,'Mask') || '-';
         const zone  = gv(el,'Zone') || gv(el,'ZoneName') || '-';
-        const mode  = gv(el,'IPAssignment') || gv(el,'Mode') || 'static';
+        const mode  = (gv(el,'IPAssignment') || gv(el,'Mode') || 'static').toLowerCase();
         const comment = gv(el,'Comment') || gv(el,'Note') || '';
         const status  = bool(gv(el,'Enabled') || gv(el,'Enable') || 'true') ? 'up' : 'down';
         const vlanId  = gv(el,'VLANID') || gv(el,'VlanId') || '-';

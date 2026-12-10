@@ -40,7 +40,7 @@ const SophosParser = (() => {
     tags.forEach(tag=>xblks(xml,tag).forEach(b=>{
       const inner=b._inner;
       const name=xv(inner,'Name')||xv(inner,'InterfaceName')||'-';
-      ifaces.push({name,alias:xv(inner,'Alias')||xv(inner,'Description')||'-',ip:xv(inner,'IPAddress')||xv(inner,'Network')||'-',mask:xv(inner,'Netmask')||xv(inner,'SubnetMask')||'-',type:tag.replace('Interface','').toLowerCase()||'physical',vlanId:xv(inner,'VlanId')||xv(inner,'VLANID')||'-',vdom:xv(inner,'Zone')||'-',role:xv(inner,'Zone')||xv(inner,'NetworkZone')||guessRole(name),status:xv(inner,'Status')||'Active',speed:xv(inner,'Speed')||'-',mtu:xv(inner,'MTU')||'1500',macaddr:xv(inner,'MACAddress')||'-',mode:xv(inner,'Mode')||'static',gwdetect:'-',desc:xv(inner,'Description')||'-',allowaccess:'-',interface:xv(inner,'PhysicalInterface')||'-',gateway:xv(inner,'Gateway')||'-'});
+      ifaces.push({name,alias:xv(inner,'Alias')||xv(inner,'Description')||'-',ip:xv(inner,'IPAddress')||xv(inner,'Network')||'-',mask:xv(inner,'Netmask')||xv(inner,'SubnetMask')||'-',type:tag.replace('Interface','').toLowerCase()||'physical',vlanId:xv(inner,'VlanId')||xv(inner,'VLANID')||'-',vdom:xv(inner,'Zone')||'-',role:xv(inner,'Zone')||xv(inner,'NetworkZone')||guessRole(name),status:xv(inner,'Status')||'Active',speed:xv(inner,'Speed')||'-',mtu:xv(inner,'MTU')||'1500',macaddr:xv(inner,'MACAddress')||'-',mode:(xv(inner,'IPv4Assignment')||xv(inner,'Mode')||'static').toLowerCase(),gwdetect:'-',desc:xv(inner,'Description')||'-',allowaccess:'-',interface:xv(inner,'PhysicalInterface')||'-',gateway:xv(inner,'Gateway')||'-'});
     }));
     return dedup(ifaces,'name');
   }

@@ -237,9 +237,11 @@
   }
   // 汰換工單（XN285）：目標型號的建議埠對應，只列使用中的埠；reviewRefs 為有警示或未對應埠的參照數加總
   // 沒有對應的 FortiLink 專用埠不列（UX84，警示 fortilinkSrc 已說明）
-  function replacementWorkOrder(parsed, target, modelId) {
-    const s = suggestMap(parsed, target, modelId);
+  // map（XN288，選填）：精靈已套用的埠對應，取代建議對應並重算警示
+  function replacementWorkOrder(parsed, target, modelId, map) {
+    let s = suggestMap(parsed, target, modelId);
     if (!s) return null;
+    if (map) s = Object.assign({}, s, { map, warnings: portMapWarnings(parsed, target, s.model, map) });
     const flagged = new Set(s.warnings.filter(w => w.port).map(w => w.port));
     const rows = [], unmapped = [];
     let reviewRefs = 0;

@@ -937,11 +937,14 @@ function buildFwRuleDraft(events) {
   const list = [...groups.values()].sort((a, b) => b.count - a.count);
   return { rows: list.slice(0, FW_BATCH_MAX), total: list.length };
 }
-function sendFwRuleDraft() {
-  const filtered = filterEventsBySourceFile(filterEventsByTimeRange(filterEvents(EVENTS, document.getElementById('results-search').value.trim()), TIMELINE_RANGE_FILTER), RESULTS_FILE_FILTER);
-  const b = buildFwRuleDraft(filtered);
+// 草稿列依勾選取出（XN289）：checked 為各列是否勾選（布林陣列），長度不足的列視為未勾選
+function pickDraftRows(rows, checked) {
+  return (rows || []).filter((r, i) => !!(checked && checked[i]));
+}
+// rows：面板勾選後的列（XN289）
+function sendFwRuleDraft(rows) {
+  const b = { rows: rows || [] };
   if (!b.rows.length) { alert(tr('fwq.rule_draft_none')); return; }
-  if (b.total > b.rows.length && !confirm(tr('fwq.batch_cut').replace('{total}', b.total).replace('{n}', b.rows.length))) return;
   // 一次性交接 key（TTL 見 toolkit-common TK_HANDOFF_TTL），彈出視窗被攔截時立刻清掉
   try { localStorage.setItem('_netAnalyzer_fwRuleDraft', JSON.stringify({ ts: Date.now(), rows: b.rows })); } catch (e) { alert(tr('err.storage_full')); return; }
   const w = window.open('firewall-config-generator.html', '_blank');

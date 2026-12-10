@@ -38,6 +38,9 @@
   const maskOf = b => [0, 1, 2, 3].map(i => { const n = Math.max(0, Math.min(8, b - i * 8)); return 256 - Math.pow(2, 8 - n); }).join('.');
   const list = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
   const ANY = /^(any|all)$/i;
+  // 介面位址模式（XN287）：static｜dhcp｜pppoe，其他值與空白一律 static
+  const IF_MODES = ['static', 'dhcp', 'pppoe'];
+  const ifMode = r => { const m = String((r && r.mode) || '').trim().toLowerCase(); return IF_MODES.indexOf(m) >= 0 ? m : 'static'; };
   const ifName = r => String(r.name || '').trim() || (r.vlan ? `${String(r.port || '').trim()}.${String(r.vlan).trim()}` : String(r.port || '').trim());
   const portSpec = s => /^\d{1,5}(-\d{1,5})?$/.test(String(s || '').trim()) && String(s).trim().split('-').every(n => +n >= 1 && +n <= 65535)
     && (String(s).indexOf('-') < 0 || +String(s).split('-')[0] <= +String(s).split('-')[1]);
@@ -51,11 +54,12 @@
       dhcp: [], dns: [], snmp: [], logservers: [], sdwan: [], ha: [], wwan: [], wlan: [],
     };
     (f.interfaces || []).forEach(r => {
-      const c = parseCidr(r.ip), vlan = String(r.vlan || '').trim();
+      // 非固定位址（XN287）：dhcp／pppoe 的 ip／mask 一律 '-'
+      const md = ifMode(r), c = md === 'static' ? parseCidr(r.ip) : null, vlan = String(r.vlan || '').trim();
       p.interfaces.push({
         name: ifName(r), alias: String(r.alias || '').trim() || D, ip: c ? c.ip : D, mask: c ? maskOf(c.bits) : D,
         secondaryIps: [], ip6s: [], type: vlan ? 'vlan' : 'physical', vlanId: vlan || D, interface: vlan ? String(r.port || '').trim() : D,
-        role: ({ wan: 'WAN', lan: 'LAN', dmz: 'DMZ' })[String(r.role || '').toLowerCase()] || 'LAN', status: 'up', mtu: '1500', mode: 'static', desc: D,
+        role: ({ wan: 'WAN', lan: 'LAN', dmz: 'DMZ' })[String(r.role || '').toLowerCase()] || 'LAN', status: 'up', mtu: '1500', mode: md, desc: D,
       });
     });
     (f.addresses || []).forEach(a => {
@@ -99,7 +103,7 @@
   }
 
   // 檢查表單：回傳 [{code, sec, row, arg}]，code 對應 i18n fg.err_<code>
-  const ERR_CODES = ['host', 'name', 'dup', 'ip', 'vlan', 'port', 'port_model', 'port_reuse', 'ref_intf', 'ref_addr', 'ref_svc', 'member', 'svc_port', 'empty'];
+  const ERR_CODES = ['host', 'name', 'dup', 'ip', 'vlan', 'port', 'port_model', 'port_reuse', 'ref_intf', 'ref_addr', 'ref_svc', 'member', 'svc_port', 'empty', 'mode'];
   function validateForm(f) {
     const out = [], E = (code, sec, row, arg) => out.push({ code, sec, row, arg: arg == null ? '' : String(arg) });
     if (!NAME_RE.test(String(f.hostname || '').trim())) E('host', 'base', -1, f.hostname);
@@ -113,7 +117,8 @@
       else if (ports.length && ports.indexOf(port) < 0) E('port_model', 'interfaces', i, port);
       if (vlan && !(/^\d{1,4}$/.test(vlan) && +vlan >= 1 && +vlan <= 4094)) E('vlan', 'interfaces', i, vlan);
       if (port && !vlan) { if (usedPort[port]) E('port_reuse', 'interfaces', i, port); usedPort[port] = 1; }
-      if (String(r.ip || '').trim() && !parseCidr(r.ip)) E('ip', 'interfaces', i, r.ip);
+      if (String(r.mode || '').trim() && IF_MODES.indexOf(String(r.mode).trim().toLowerCase()) < 0) E('mode', 'interfaces', i, r.mode);
+      if (ifMode(r) === 'static' && String(r.ip || '').trim() && !parseCidr(r.ip)) E('ip', 'interfaces', i, r.ip);
     });
     const addr = Object.create(null);
     (f.addresses || []).forEach((a, i) => {
@@ -199,6 +204,16 @@
     const natNames = A('nat').map(n => lc(n.name));
     fp.nat.forEach(v => { if (natText.some(t => t.indexOf(v.mapIp) >= 0) || natNames.some(n => n.indexOf(lc(v.name)) >= 0)) res.vips.got++; else res.vips.missing.push(v.name); });
     res.admins = cat(fp.users.map(u => u.name), A('users').map(u => u.name));
+    // 位址模式（XN287）：只比目標能直接輸出的 DHCP／PPPoE（其餘由轉換提醒 cvt.dyn_manual 說明）；
+    // 各廠牌介面命名不同，依模式比數量，不足的以表單介面名稱列出
+    const dynOk = (typeof Converter !== 'undefined' && Converter.DYN_OK && Converter.DYN_OK[f.target]) || IF_MODES;
+    const dw = fp.interfaces.filter(i => i.mode !== 'static' && dynOk.indexOf(i.mode) >= 0);
+    res.ifmode = { want: dw.length, got: 0, missing: [] };
+    IF_MODES.slice(1).forEach(m => {
+      const w = dw.filter(i => i.mode === m), g = A('interfaces').filter(i => lc(i.mode) === m).length;
+      res.ifmode.got += Math.min(w.length, g);
+      w.slice(g).forEach(i => res.ifmode.missing.push(i.name));
+    });
     (LIMITS[f.target] || []).forEach(k => { if (res[k].missing.length) res[k].limited = true; });
     return res;
   }
@@ -261,7 +276,7 @@
 
   // ── 表單匯出／匯入（XN266）：只收已知欄位、字串長度與列數上限，其餘丟棄 ──
   const ROW_KEYS = {
-    interfaces: ['port', 'vlan', 'name', 'role', 'ip', 'alias'], addresses: ['name', 'kind', 'value', 'members'], services: ['name', 'proto', 'ports'],
+    interfaces: ['port', 'vlan', 'name', 'role', 'ip', 'alias', 'mode'], addresses: ['name', 'kind', 'value', 'members'], services: ['name', 'proto', 'ports'],
     policies: ['name', 'src', 'dst', 'srcAddr', 'dstAddr', 'service', 'action', 'nat', 'log'], routes: ['dst', 'gateway', 'device', 'distance'],
     vips: ['name', 'extIntf', 'extIp', 'mapIp', 'proto', 'extPort', 'mapPort'], admins: ['name', 'level'],
   };
@@ -279,6 +294,7 @@
       out[sec] = (Array.isArray(o[sec]) ? o[sec] : []).slice(0, MAX_ROWS).filter(r => r && typeof r === 'object' && !Array.isArray(r)).map(r => {
         const x = {};
         ROW_KEYS[sec].forEach(k => { x[k] = BOOL_KEYS[k] ? !!r[k] : str(r[k]); });
+        if (sec === 'interfaces') x.mode = ifMode(x);
         return x;
       });
     });
@@ -356,7 +372,9 @@
     const vlanParents = new Set(rows.filter(r => r.vlan).map(r => r.port));
     const swPorts = new Set(rows.filter(r => r.sw).map(r => r.port));
     rows.forEach(r => {
-      const sw = r.sw, mode = r.mode; delete r.sw; delete r.mode;
+      const sw = r.sw, mode = r.mode; delete r.sw;
+      r.mode = /^(dhcp|pppoe)$/.test(mode || '') ? mode : 'static';
+      if (r.mode !== 'static') r.ip = '';
       if (!r.vlan && !sw && swPorts.has(r.port) && !r.ip) return;   // 交換器成員本身另列一筆時略過，避免同埠重複
       const used = r.vlan || sw || r.ip || /^(dhcp|pppoe)$/.test(mode || '') || vlanParents.has(r.port)
         || [r.port, r.name].some(x => x && refTok.has(x.toLowerCase()));
@@ -642,7 +660,7 @@
     let total = base.length;
     Object.keys(ROW_KEYS).forEach(sec => {
       const kf = CHG_KEY[sec] || ((r, i) => String(r.name || '').trim());
-      const tag = xs => (xs || []).map((r, i) => Object.assign({ _k: kf(r) || '#' + (i + 1) }, r));
+      const tag = xs => (xs || []).map((r, i) => Object.assign({ _k: kf(r) || '#' + (i + 1) }, r, sec === 'interfaces' ? { mode: ifMode(r) } : null));
       const d = tkDiffByKey(tag(orig[sec]), tag(cur[sec]), r => r._k, ROW_KEYS[sec]);
       const n = d.added.length + d.removed.length + d.changed.length;
       if (n) { secs[sec] = d; total += n; }
@@ -694,12 +712,12 @@
   }
   // IP 空白的介面名稱（UX85）：產生的設定不含這些介面的位址
   function noIpInterfaces(form) {
-    return ((form && form.interfaces) || []).filter(r => !String(r.ip || '').trim()).map(rowIfName).filter(Boolean);
+    return ((form && form.interfaces) || []).filter(r => ifMode(r) === 'static' && !String(r.ip || '').trim()).map(rowIfName).filter(Boolean);
   }
   // 新增內部介面並搬移規則（UX85）：規則某一側是 LAN 介面、且該側位址物件全部在 net 內時改用新介面
   function addLanSubnet(form, port, ip, net) {
     const f = JSON.parse(JSON.stringify(form)), c = parseCidr(net);
-    f.interfaces.push({ port, vlan: '', name: '', role: 'lan', ip, alias: '' });
+    f.interfaces.push({ port, vlan: '', name: '', role: 'lan', ip, alias: '', mode: 'static' });
     if (!c) return { form: f, moved: 0 };
     const nn = port, lans = new Set(f.interfaces.filter(r => r.role === 'lan' && rowIfName(r) !== nn).map(rowIfName));
     const val = Object.create(null);
@@ -727,7 +745,8 @@
     let skipped = 0, auto = null;
     const P = opts && opts.ports;
     if (!f.interfaces.length && P && P.wan && P.lan && P.wan !== P.lan) {
-      f.interfaces.push({ port: P.wan, vlan: '', name: '', role: 'wan', ip: '', alias: '' }, { port: P.lan, vlan: '', name: '', role: 'lan', ip: '', alias: '' });
+      // WAN 預設 DHCP（XN287）：log 看不出 WAN 位址，先用 DHCP 讓設定可直接套用
+      f.interfaces.push({ port: P.wan, vlan: '', name: '', role: 'wan', ip: '', alias: '', mode: 'dhcp' }, { port: P.lan, vlan: '', name: '', role: 'lan', ip: '', alias: '', mode: 'static' });
       auto = { wan: P.wan, lan: P.lan }; added.intf = 2;
     }
     const host = ip => {
@@ -771,7 +790,7 @@
     return { form: f, added, skipped };
   }
 
-  const api = { formToCsv, csvToForm, parsePasteAddresses, parsePasteServices, shadowedPolicies, formChanges, healthMarks, logRowsToForm, lanSuggest, noIpInterfaces, addLanSubnet, LOG_MAX_POL, TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
+  const api = { IF_MODES, ifMode, formToCsv, csvToForm, parsePasteAddresses, parsePasteServices, shadowedPolicies, formChanges, healthMarks, logRowsToForm, lanSuggest, noIpInterfaces, addLanSubnet, LOG_MAX_POL, TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
   if (typeof window !== 'undefined') window.FwGenModel = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

@@ -568,6 +568,13 @@ section.card{scroll-margin-top:64px}
       <select id="results-file-filter" class="txt" style="display:none"></select>
       <input type="text" id="results-search" class="txt" style="margin-left:auto;width:180px">
     </div>
+    <!-- 規則草稿先勾選再送出（XN289）：按「轉成規則草稿」時由 openFwDraftPanel() 列出 -->
+    <details id="fw-draft-box" hidden style="margin:8px 0">
+      <summary id="t-fwd-title" style="cursor:pointer;font-weight:600"></summary>
+      <div class="hint" id="fwd-hint"></div>
+      <div id="fwd-list" class="geo-risk-checks"></div>
+      <div class="btn-row"><button class="btn" id="btn-fwd-all"></button><button class="btn" id="btn-fwd-none"></button><span id="fwd-count" style="font-size:11px;color:var(--text-dim)"></span><button class="btn" id="btn-fwd-send" style="margin-left:auto"></button></div>
+    </details>
     <div class="tbl-wrap"><table id="results-table"><thead></thead><tbody></tbody></table></div>
   </section>
 

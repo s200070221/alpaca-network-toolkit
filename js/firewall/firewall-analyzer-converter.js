@@ -44,6 +44,18 @@ const Converter = (() => {
     const b=mask?(mask.includes('.')?bits(mask):mask):32;
     return ip+'/'+b;
   }
+  // 介面位址模式（XN287）：沒有固定位址、mode 為 dhcp／pppoe（或 ip 寫成 DHCP）時回傳 'dhcp'／'pppoe'，否則 ''
+  function ifDyn(i){
+    if(i.ip&&i.ip!=='-'&&i.ip!=='DHCP') return '';
+    const m=String(i.mode||'').toLowerCase();
+    if(m==='dhcp'||m==='pppoe') return m;
+    return i.ip==='DHCP'?'dhcp':'';
+  }
+  // 各目標能直接輸出的動態位址模式；其餘輸出 REVIEW 註記並列在轉換提醒（cvt.dyn_manual）
+  const DYN_OK={fortigate:['dhcp','pppoe'],ciscoasa:['dhcp','pppoe'],ciscoftd:['dhcp','pppoe'],mikrotik:['dhcp','pppoe'],
+    paloalto:['dhcp'],juniper:['dhcp'],sonicwall:['dhcp'],sophos:['dhcp'],zyxel:['dhcp'],edgerouter:['dhcp'],pfsense:['dhcp'],openwrt:['dhcp'],checkpoint:[]};
+  const dynOk=(t,m)=>(DYN_OK[t]||[]).indexOf(m)>=0;
+  const reviewDyn=i=>`REVIEW: ${String(i.name||'').replace(/[\r\n<>{}*\/]/g,' ')} uses ${ifDyn(i).toUpperCase()} - configure on the device`;
   // 2026-07-24 新增：位址物件的 a.subnet 來源格式不一定是 CIDR，也可能是「IP 空白 遮罩」
   // 空格分隔格式；部分轉換函式（如原本的 toPaloAlto）曾直接對非 CIDR 字串尾端加 "/32"，
   // 產生「192.168.1.0 255.255.255.0/32」這種畸形值。統一用此 helper 正確判斷格式後轉真正 CIDR，
@@ -415,6 +427,8 @@ const Converter = (() => {
         L.push(`    edit "${qstr(i.name)}"`);
         L.push(`        set vdom "root"`);
         if(i.ip&&i.ip!=='-'&&i.ip!=='DHCP') L.push(`        set ip ${i.ip} ${i.mask&&i.mask!=='-'?i.mask:'255.255.255.0'}`);
+        // DHCP／PPPoE（XN287）：FortiOS set mode dhcp|pppoe；PPPoE 帳密以 CHANGE_ME 佔位
+        else if(ifDyn(i)) { L.push(`        set mode ${ifDyn(i)}`); if(ifDyn(i)==='pppoe') { L.push('        set username "CHANGE_ME"'); L.push('        set password CHANGE_ME'); } }
         // 次要IP（2026-08-18 補上輸出端，官方 FortiOS CLI Reference 巢狀 config secondaryip／
         // edit N／set ip A B，與 firewall-analyzer-parser-fortigate.js 既有解析語法對稱）
         if(i.secondaryIps&&i.secondaryIps.length){
@@ -790,6 +804,8 @@ const Converter = (() => {
         L.push(`    <${tag}>`);
         L.push(`      <Name>${esc(i.name)}</Name>`);
         if(i.ip&&i.ip!=='-'&&i.ip!=='DHCP') { L.push(`      <IPAddress>${esc(i.ip)}</IPAddress>`); L.push(`      <Netmask>${esc(i.mask&&i.mask!=='-'?i.mask:'255.255.255.0')}</Netmask>`); }
+        else if(ifDyn(i)==='dhcp') L.push('      <IPv4Assignment>DHCP</IPv4Assignment>');
+        else if(ifDyn(i)) L.push(`      <!-- ${esc(reviewDyn(i))} -->`);
         L.push(`      <Zone>${esc(mapZone(i.role,'sophos'))}</Zone>`);
         L.push(`      <Status>${i.status==='down'||i.status==='Disable'?'Disable':'Enable'}</Status>`);
         if(i.mtu&&i.mtu!=='1500') L.push(`      <MTU>${esc(i.mtu)}</MTU>`);
@@ -970,7 +986,7 @@ const Converter = (() => {
       if(i.ip&&i.ip!=='-'&&i.ip!=='DHCP') {
         const pfx=bits(i.mask);
         L.push(`set interface ${i.name} ipv4-address ${i.ip} mask-length ${pfx}`);
-      }
+      } else if(ifDyn(i)) L.push(`# ${reviewDyn(i)}`);   // XN287：Gaia clish 的 DHCP／PPPoE 用戶端語法查無官方逐字佐證
       // 次要IP（2026-08-31 新增）：官方 Gaia Administration Guide「Aliases」章節確認語法
       // 為 `add interface NAME alias IP/PREFIXLEN`，與 parser 端 parseSecondaryIpsCheckpoint()
       // 既有解析語法對稱
@@ -1113,6 +1129,9 @@ const Converter = (() => {
       return list.map(c=>`<entry name="${esc(c)}"/>`).join('');
     };
     const hasAnyIp=ifc=>(ifc.ip&&ifc.ip!=='-'&&ifc.ip!=='DHCP')||(ifc.secondaryIps&&ifc.secondaryIps.length);
+    // DHCP 用戶端（XN287）：PAN-OS <layer3><dhcp-client>；PPPoE 只留 REVIEW 註記
+    const paDhcp=ifc=>!hasAnyIp(ifc)&&ifDyn(ifc)==='dhcp';
+    const PA_DHCP='<dhcp-client><enable>yes</enable><create-default-route>yes</create-default-route></dhcp-client>';
     if(parsed.interfaces.length) {
       L.push('      <interface><ethernet>');
       // 2026-08-20 修正：原本只認 type==='physical'/未設定，但 MikroTik parser 的介面
@@ -1125,13 +1144,15 @@ const Converter = (() => {
       physicals.forEach(i=>{
         L.push(`        <entry name="${esc(i.name)}">`);
         const kids=vlans.filter(v=>v.interface===i.name);
-        if(hasAnyIp(i)||kids.length){
+        if(!hasAnyIp(i)&&ifDyn(i)==='pppoe') L.push(`          <!-- ${esc(reviewDyn(i))} -->`);
+        if(hasAnyIp(i)||paDhcp(i)||kids.length){
           L.push('          <layer3>');
           if(hasAnyIp(i)) L.push(`            <ip>${ipEntries(i)}</ip>`);
+          else if(paDhcp(i)) L.push(`            ${PA_DHCP}`);
           if(kids.length){
             L.push('            <units>');
             kids.forEach(v=>{
-              const vip=hasAnyIp(v)?`<ip>${ipEntries(v)}</ip>`:'';
+              const vip=hasAnyIp(v)?`<ip>${ipEntries(v)}</ip>`:paDhcp(v)?PA_DHCP:'';
               L.push(`              <entry name="${esc(v.name)}"><tag>${esc(v.vlanId)}</tag>${vip}</entry>`);
             });
             L.push('            </units>');
@@ -1144,6 +1165,7 @@ const Converter = (() => {
       vlans.filter(v=>!physicals.some(i=>i.name===v.interface)).forEach(v=>{
         L.push(`        <entry name="${esc(v.name)}">`);
         if(hasAnyIp(v)) L.push(`          <layer3><ip>${ipEntries(v)}</ip></layer3>`);
+        else if(paDhcp(v)) L.push(`          <layer3>${PA_DHCP}</layer3>`);
         if(v.desc&&v.desc!=='-') L.push(`          <comment>${esc(v.desc)}</comment>`);
         L.push('        </entry>');
       });
@@ -1298,6 +1320,9 @@ const Converter = (() => {
             u2.secondaryIps.forEach(s=>L.push(`${I(4)}address ${cidr(s.ip,s.mask)};`));
             L.push(`${I(3)}}`);
           } else if(u2.ip&&u2.ip!=='-'&&u2.ip!=='DHCP') L.push(`${I(3)}family inet { address ${cidr(u2.ip,u2.mask)}; }`);
+          // DHCP（XN287）：Junos family inet { dhcp; }；PPPoE 需 pp0 介面，只留 REVIEW 註記
+          else if(ifDyn(u2)==='dhcp') L.push(`${I(3)}family inet { dhcp; }`);
+          else if(ifDyn(u2)) L.push(`${I(3)}/* ${reviewDyn(u2)} */`);
           L.push(`${I(2)}}`);
         });
         L.push(`${I(1)}}`);
@@ -1343,7 +1368,7 @@ const Converter = (() => {
     parsed.interfaces.forEach(i=>jZones.add(mapZone(i.role,'juniper')));
     L.push(`${I(1)}zones {`);
     jZones.forEach(z=>{
-      const zIfs=parsed.interfaces.filter(i=>mapZone(i.role,'juniper')===z&&i.ip&&i.ip!=='-'&&i.ip!=='DHCP').map(i=>i.name.includes('.')?i.name:i.name+'.0');
+      const zIfs=parsed.interfaces.filter(i=>mapZone(i.role,'juniper')===z&&((i.ip&&i.ip!=='-'&&i.ip!=='DHCP')||ifDyn(i)==='dhcp')).map(i=>i.name.includes('.')?i.name:i.name+'.0');
       L.push(`${I(2)}security-zone ${z} {`);
       L.push(`${I(3)}host-inbound-traffic { system-services { ping; ssh; } }`);
       if(zIfs.length){L.push(`${I(3)}interfaces {`); zIfs.forEach(ii=>L.push(`${I(4)}${ii};`)); L.push(`${I(3)}}`);}
@@ -1517,7 +1542,8 @@ const Converter = (() => {
       L.push(`      <if>${esc(ifc.name)}</if>`);
       L.push(`      <descr>${esc(ifc.alias&&ifc.alias!=='-'?ifc.alias:ifc.role||key.toUpperCase())}</descr>`);
       if(ifc.ip&&ifc.ip!=='-'&&ifc.ip!=='DHCP'){ L.push(`      <ipaddr>${esc(ifc.ip)}</ipaddr><subnet>${bits(ifc.mask)}</subnet>`); }
-      else if(ifc.mode==='dhcp'||ifc.ip==='DHCP') L.push('      <ipaddr>dhcp</ipaddr>');
+      else if(ifDyn(ifc)==='dhcp') L.push('      <ipaddr>dhcp</ipaddr>');
+      else if(ifDyn(ifc)) L.push(`      <!-- ${esc(reviewDyn(ifc))} -->`);
       if(ifc.status!=='down'&&ifc.status!=='Disable') L.push('      <enable></enable>');
       if(ifc.mtu&&ifc.mtu!=='1500') L.push(`      <mtu>${esc(ifc.mtu)}</mtu>`);
       L.push(`    </${key}>`);
@@ -1693,6 +1719,11 @@ const Converter = (() => {
 
     // Interfaces — 若原始資料本身就是 ASA（有 nameif/secLevel 欄位）直接沿用以利 round-trip，
     // 其餘廠牌來源用 role 概略對應
+    // PPPoE（XN287）：vpdn group 先宣告，帳密以 CHANGE_ME 佔位（ASA「PPPoE client」設定指南）
+    const asaPppoe=parsed.interfaces.filter(i=>ifDyn(i)==='pppoe');
+    if(asaPppoe.length){
+      L.push('vpdn group PPPOE request dialout pppoe','vpdn group PPPOE localname CHANGE_ME','vpdn group PPPOE ppp authentication pap','vpdn username CHANGE_ME password CHANGE_ME','');
+    }
     parsed.interfaces.forEach(i=>{
       L.push(`interface ${i.name}`);
       L.push(` nameif ${nameifOf(i)}`);
@@ -1704,6 +1735,8 @@ const Converter = (() => {
         const mask=i.mask&&i.mask!=='-'?(i.mask.includes('.')?i.mask:maskOf(i.mask)):'255.255.255.0';
         L.push(` ip address ${i.ip} ${mask}`);
       }
+      else if(ifDyn(i)==='dhcp') L.push(' ip address dhcp setroute');
+      else if(ifDyn(i)==='pppoe') { L.push(' pppoe client vpdn group PPPOE'); L.push(' ip address pppoe setroute'); }
       if(i.desc&&i.desc!=='-') L.push(` description ${qstr(i.desc)}`);
       if(i.status==='down') L.push(' shutdown');
     });
@@ -1891,6 +1924,8 @@ const Converter = (() => {
         L.push('    <InterfaceEntry>');
         L.push(`      <Name>${esc(i.name)}</Name>`);
         if(i.ip&&i.ip!=='-'&&i.ip!=='DHCP') { L.push(`      <IPAddress>${esc(i.ip)}</IPAddress>`); L.push(`      <Netmask>${esc(i.mask&&i.mask!=='-'?i.mask:'255.255.255.0')}</Netmask>`); }
+        else if(ifDyn(i)==='dhcp') L.push('      <IPAssignment>DHCP</IPAssignment>');
+        else if(ifDyn(i)) L.push(`      <!-- ${esc(reviewDyn(i))} -->`);
         L.push(`      <Zone>${esc(mapZone(i.role,'sonicwall'))}</Zone>`);
         if(i.desc&&i.desc!=='-') L.push(`      <Comment>${esc(i.desc)}</Comment>`);
         L.push('    </InterfaceEntry>');
@@ -2042,14 +2077,17 @@ const Converter = (() => {
     L.push('');
 
     parsed.interfaces.forEach(i=>{
-      if(!i.ip||i.ip==='-'||i.ip==='DHCP')return;
+      const dy=ifDyn(i);
+      if((!i.ip||i.ip==='-'||i.ip==='DHCP')&&!dy)return;
+      if(dy==='pppoe'){ L.push(`! ${reviewDyn(i)}`); return; }
       L.push(`interface ${i.name}`);
       if(i.desc&&i.desc!=='-')L.push(` description ${qstr(i.desc)}`);
-      const mask=i.mask&&i.mask!=='-'?i.mask:'255.255.255.0';
-      L.push(` ip address ${i.ip} ${mask}`);
+      // DHCP（XN287）：ZLD CLI Reference「[no] ip address dhcp」
+      if(dy==='dhcp') L.push(' ip address dhcp');
+      else L.push(` ip address ${i.ip} ${i.mask&&i.mask!=='-'?i.mask:'255.255.255.0'}`);
       L.push('exit');
     });
-    if(parsed.interfaces.some(i=>i.ip&&i.ip!=='-'&&i.ip!=='DHCP'))L.push('');
+    if(parsed.interfaces.some(i=>(i.ip&&i.ip!=='-'&&i.ip!=='DHCP')||ifDyn(i)))L.push('');
 
     const sroutes=parsed.routes.filter(r=>r.type==='static'||r.type==='default');
     sroutes.forEach(r=>{
@@ -2234,9 +2272,13 @@ const Converter = (() => {
     parsed.interfaces.forEach(i=>{
       const hasIp=i.ip&&i.ip!=='-'&&i.ip!=='DHCP';
       const hasSecondary=i.secondaryIps&&i.secondaryIps.length;
-      if(!hasIp&&!hasSecondary)return;
+      const dy=hasIp?'':ifDyn(i);
+      if(!hasIp&&!hasSecondary&&!dy)return;
       ifaceLines.push(`    ethernet ${i.name} {`);
       if(hasIp)ifaceLines.push(`        address ${i.ip}/${bits(i.mask||'255.255.255.0')}`);
+      // DHCP（XN287）：EdgeOS address dhcp；PPPoE 需 pppoe 子節點與帳密，只留 REVIEW 註記
+      else if(dy==='dhcp')ifaceLines.push('        address dhcp');
+      else if(dy)ifaceLines.push(`        /* ${reviewDyn(i)} */`);
       // 次要IP（2026-08-18 補上輸出端，官方 VyOS/EdgeOS 文件確認同一介面可重複宣告多筆
       // address statement 即為附加式次要IP，無 secondary 關鍵字，與 parser 端既有
       // vals(node,'address').slice(1) 語法對稱）
@@ -2458,6 +2500,10 @@ const Converter = (() => {
     L.push(`package network`);
     L.push('');
     parsed.interfaces.forEach(i=>{
+      const dy=ifDyn(i);
+      // DHCP（XN287）：UCI option proto 'dhcp'；PPPoE 只留 REVIEW 註記
+      if(dy==='dhcp'){ L.push(`config interface '${i.name}'`, `\toption ifname '${i.name}'`, `\toption proto 'dhcp'`, ''); return; }
+      if(dy){ L.push(`# ${reviewDyn(i)}`, ''); return; }
       if(!i.ip||i.ip==='-'||i.ip==='DHCP')return;
       L.push(`config interface '${i.name}'`);
       L.push(`\toption ifname '${i.name}'`);
@@ -2628,6 +2674,11 @@ const Converter = (() => {
         });
       });
       L.push('');
+      // DHCP／PPPoE 用戶端（XN287）：/ip dhcp-client、/interface pppoe-client（帳密以 CHANGE_ME 佔位）
+      const mtIf=i=>(i.type==='vlan'&&i.vlanId&&i.vlanId!=='-'&&i.interface)?`vlan${i.vlanId}`:i.name;
+      const mtD=parsed.interfaces.filter(i=>ifDyn(i)==='dhcp'), mtP=parsed.interfaces.filter(i=>ifDyn(i)==='pppoe');
+      if(mtD.length){ L.push('/ip dhcp-client'); mtD.forEach(i=>L.push(`add interface=${mtIf(i)} disabled=no`)); L.push(''); }
+      if(mtP.length){ L.push('/interface pppoe-client'); mtP.forEach(i=>L.push(`add name=pppoe-${mtIf(i)} interface=${mtIf(i)} user=CHANGE_ME password=CHANGE_ME add-default-route=yes disabled=no`)); L.push(''); }
     }
 
     // 2026-08-09 修復：round-trip 測試（CV46b）發現既有 bug——上方 /ip address 對 VRRP
@@ -3586,6 +3637,8 @@ const Converter = (() => {
     "cvt.zy_group":"位址群組／服務群組本轉換器不會攤平（官方 ZLD CLI Reference Guide 雖有對應章節，但本輪查無足夠信心度的逐字語法可供實作），規則若引用這類物件，輸出欄位會是不合法語法或遺漏，請人工核對（單一位址/服務物件含 FQDN 已可正確攤平，不受此提示影響）",
     "cvt.ow_fqdn":"FQDN 位址物件／服務群組本轉換器不會攤平成目標格式對應的定義，規則若引用這類物件，輸出欄位會是不合法語法或遺漏，請人工核對並改用目標裝置實際支援的表示方式（單一位址/服務物件與位址群組皆已可正確攤平，不受此提示影響）",
     "cvt.vlan":"VLAN 子介面語法為近似對應，實機匯入前請人工確認子介面設定是否完整",
+    "cvt.dyn_manual":"目標廠牌無法直接輸出這些介面的 DHCP／PPPoE 設定，已在輸出加上 REVIEW 註記，請在設備上手動設定：{list}",
+    "cvt.pppoe_cred":"PPPoE 帳號與密碼以 CHANGE_ME 佔位，套用前請改成 ISP 提供的帳密",
     "cvt.sonicwall":"SonicWall 輸出為對照用 XML，不是 SonicOS 可直接匯入的格式；SonicWall 官方文件在本工具開發環境無法讀取，未能查證原生 CLI／API 寫法，請依此內容在裝置上手動建立",
     "cvt.zyxel":"Zyxel ZLD 語法純依官方 CLI Reference Guide 組出，無真實裝置匯出檔比對校正，信心度低於已用真實範例驗證過的廠牌；VPN／NAT／DHCP 等欄位本轉換器不支援輸出，請人工於裝置上另行設定",
     "cvt.edgerouter":"EdgeRouter 規則來源設定檔通常已按介面方向分別建立具名規則集，本轉換器無法得知原始規則應歸屬哪個介面，統一併入單一規則集 CONVERTED_IN 且未綁定任何介面，請人工在裝置上用 firewall in/out/local name 指令綁定至正確介面方向後才會生效",
@@ -3658,7 +3711,7 @@ const Converter = (() => {
       if(Object.values(counts).some(n=>n>1)) add('cvt.asa_nameif');
     }
     if(targetVendor==='mikrotik'){
-      const noIp=ifs.filter(i=>!i.ip||i.ip==='-'||i.ip==='DHCP').length;
+      const noIp=ifs.filter(i=>(!i.ip||i.ip==='-'||i.ip==='DHCP')&&!ifDyn(i)).length;
       if(noIp) add('cvt.mt_noip',{n:noIp});
     }
     // 2026-09-10：MikroTik／Zyxel／EdgeRouter／OpenWrt 四個目標的具名「單一位址物件」與
@@ -3701,6 +3754,10 @@ const Converter = (() => {
       if(hasFqdnOrSvcGroup) add('cvt.ow_fqdn');
     }
     if(ifs.some(i=>i.type==='vlan')) add('cvt.vlan');
+    // DHCP／PPPoE（XN287）：目標無法直接輸出的列名稱；有 PPPoE 帳密佔位時另提醒
+    const dynBad=ifs.filter(i=>ifDyn(i)&&!dynOk(targetVendor,ifDyn(i))).map(i=>i.name);
+    if(dynBad.length) add('cvt.dyn_manual',{list:dynBad.slice(0,8).join(', ')+(dynBad.length>8?' …':'')});
+    if(ifs.some(i=>ifDyn(i)==='pppoe'&&dynOk(targetVendor,'pppoe'))) add('cvt.pppoe_cred');
     if(targetVendor==='sonicwall') add('cvt.sonicwall');
     if(targetVendor==='zyxel') add('cvt.zyxel');
     if(targetVendor==='edgerouter') add('cvt.edgerouter');
@@ -3760,7 +3817,7 @@ const Converter = (() => {
       '', ...rows, '', t('vdall.readme_note')].join('\n') + '\n';
     return [{ name: '00_README.txt', text: readme }, ...files];
   }
-  return { convert, vdomSlice, buildVdomPack, buildSophosApiFiles, importPackKind, buildImportPack, splitOrderImport, splitGuideImport, splitFortigateImport, buildFortigateImportReadme, fortigateGroupCycles, getConversionLoss, getConversionCaveats, getConversionCaveatItems, CAVEAT_ZH, toFortigate, toSophos, toCheckpoint, toPaloAlto, toJuniper, toPfsense, toCiscoASA, toCiscoFTD, toSonicWall, toMikrotik, toZyxel, toEdgeRouter, toOpenWrt };
+  return { convert, vdomSlice, buildVdomPack, buildSophosApiFiles, importPackKind, buildImportPack, splitOrderImport, splitGuideImport, splitFortigateImport, buildFortigateImportReadme, fortigateGroupCycles, getConversionLoss, getConversionCaveats, getConversionCaveatItems, CAVEAT_ZH, DYN_OK, toFortigate, toSophos, toCheckpoint, toPaloAlto, toJuniper, toPfsense, toCiscoASA, toCiscoFTD, toSonicWall, toMikrotik, toZyxel, toEdgeRouter, toOpenWrt };
 })();
 
 

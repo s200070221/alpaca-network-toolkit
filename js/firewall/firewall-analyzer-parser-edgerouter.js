@@ -271,7 +271,7 @@ const EdgeRouterParser = (() => {
       out.push({
         name, ip, mask, secondaryIps, ip6s, type: 'physical', vlanId: '-', alias: name, desc,
         status: hasFlag(node, 'disable') ? 'down' : 'up',
-        mtu: val(node, 'mtu') || '-', speed: '-', mode: addr ? 'static' : 'dhcp',
+        mtu: val(node, 'mtu') || '-', speed: '-', mode: addr === 'dhcp' ? 'dhcp' : addr ? 'static' : '-',   // XN287：沒有 address 不是 DHCP
         vdom: '-', role: inferRole(desc, boundRulesets), allowaccess: '-',
       });
       // vif 子介面（802.1Q VLAN sub-interface）展開成獨立列
@@ -286,7 +286,7 @@ const EdgeRouterParser = (() => {
         out.push({
           name: `${name}.${vlanId}`, ip: vip, mask: vmask, secondaryIps: [], type: 'physical', vlanId, alias: `${name}.${vlanId}`,
           desc: vdesc, status: hasFlag(vnode, 'disable') ? 'down' : 'up',
-          mtu: '-', speed: '-', mode: vaddr ? 'static' : 'dhcp', vdom: '-', role: inferRole(vdesc, vBoundRulesets), allowaccess: '-',
+          mtu: '-', speed: '-', mode: vaddr === 'dhcp' ? 'dhcp' : vaddr ? 'static' : '-', vdom: '-', role: inferRole(vdesc, vBoundRulesets), allowaccess: '-',
         });
       });
     });

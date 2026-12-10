@@ -175,6 +175,8 @@ const JuniperParser = (() => {
       return { ip: parts[0] || '-', mask: parts[1] ? prefixToMask(parseInt(parts[1])) : '-' };
     });
   }
+  // family inet { dhcp; }（XN287，舊版 dhcp-client）：介面向 DHCP 取得位址
+  const inetDhcp = n => !!n && ((n._values || []).some(v => /^dhcp(-client)?(\s|$)/.test(v)) || !!path(n, ['dhcp']) || !!path(n, ['dhcp-client']));
   function parseInterfaces(tree) {
     const ifaces = [];
     const intfNode = path(tree, ['interfaces']);
@@ -255,7 +257,7 @@ const JuniperParser = (() => {
             vlanId, vdom: zone || '-',
             role: zone ? mapZoneRole(zone) : guessRole(ifName),
             status: link, speed: val(ifNode,'speed')||'-',
-            mtu, macaddr: '-', mode: ip4 ? 'static' : '-',
+            mtu, macaddr: '-', mode: ip4 ? 'static' : inetDhcp(inetNode) ? 'dhcp' : '-',
             gwdetect: '-', desc: udesc || desc || '-',
             allowaccess: val(path(unode,['family inet','rpf-check'])||unode,'filter input')||'-',
             interface: ifName, gateway: '-', _vdom: zone || 'default',
@@ -276,7 +278,7 @@ const JuniperParser = (() => {
           type: ifType, vlanId: '-', vdom: zone||'-',
           role: zone ? mapZoneRole(zone) : guessRole(ifName),
           status: link, speed: val(ifNode,'speed')||'-', mtu,
-          macaddr: '-', mode: ip4?'static':'-', gwdetect: '-',
+          macaddr: '-', mode: ip4?'static':inetDhcp(inetNode)?'dhcp':'-', gwdetect: '-',
           desc: desc||'-', allowaccess: '-', interface: '-', gateway: '-',
           _vdom: zone||'default',
         });

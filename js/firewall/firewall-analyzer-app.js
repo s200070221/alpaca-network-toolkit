@@ -539,7 +539,7 @@ const App = (() => {
         const vendor=FW_DIFF_PARSERS[e.data.vendor]?e.data.vendor:detectFwVendor(text);
         if(!FW_DIFF_PARSERS[vendor])throw new Error('unknown vendor');
         const p=FW_DIFF_PARSERS[vendor](text);
-        r={vendor,parsed:{interfaces:pick(p.interfaces,['name','ip']),addresses:pick(p.addresses,['name']),services:pick(p.services,['name']),
+        r={vendor,parsed:{interfaces:pick(p.interfaces,['name','ip','mode']),addresses:pick(p.addresses,['name']),services:pick(p.services,['name']),
           policies:pick(p.policies,['name']),routes:pick(p.routes,['type','dst']),users:pick(p.users,['name']),
           nat:pick(p.nat,['name','mapIp','mappedIp','translated','internal','dst','mapped','translatedAddr','toAddresses'])}};
         // 健檢結論（XN266）：分數、等級與命中的高／中風險項目（只有項目名稱與數量），文字依產生器傳來的語言
@@ -859,7 +859,7 @@ const App = (() => {
       if(typeof invEolSummary==='function'){let t='';try{t=localStorage.getItem('fw_eol_list')||'';}catch(e){}
         const eol=invEolSummary(fwEolRow(p),t,new Date());if(eol){entry.eol=eol;
           // 建議汰換型號（XN276）：只存型號名稱，最多 3 個
-          try{const rp=window._fwReplLabels&&window._fwReplLabels(p);if(rp)entry.repl=rp.list;}catch(_){}}}
+          try{const rp=window._fwReplLabels&&window._fwReplLabels(p);if(rp){entry.repl=rp.list;entry.replInfo=rp.info;entry.replNeed=rp.n;}}catch(_){}}}
       let a=[];
       try{a=JSON.parse(localStorage.getItem('_netAnalyzer_summaries')||'[]');}catch(e){a=[];}
       if(!Array.isArray(a))a=[];
@@ -2483,6 +2483,7 @@ function onParsed(){
     _repRender(st);
     $('conv-wz-go').disabled=!st.srcOk||!_wz.target;
     $('conv-wz-dl').style.display=st.converted?'inline-flex':'none';
+    $('conv-wz-bundle').hidden=!(st.converted&&_pm.model&&window.ToolkitData); $('conv-wz-bundle').title=tr('wz.dl_bundle_d');
     // 下一步提示：第一個尚未完成的步驟
     const next=steps.find(x=>x.status!=='done'&&x.status!=='skip');
     const hintKey={blocked:'wz.hint_blocked'}[next&&next.status]||(next?{source:'wz.hint_vdom',target:'wz.hint_target',portmap:'wz.hint_portmap',verify:'wz.hint_verify',download:'wz.hint_download'}[next.key]:'');
@@ -2583,9 +2584,10 @@ function onParsed(){
   }
   window._repExport=_repExport;
   // 汰換工單（XN285）：目標型號的建議埠對應、未對應的埠、警示、需複查的參照數與轉換驗證摘要（Markdown）
-  function _repWorkOrder(target, modelId){
-    if(!PARSED)return;
-    const wo=FwPortMap.replacementWorkOrder(PARSED,target,modelId); if(!wo)return;
+  // 工單 Markdown（XN288 拆出，交接包共用）：map 為已套用的埠對應（選填），回傳 {md, name} 或 null
+  function _repWorkOrderMd(target, modelId, map){
+    if(!PARSED)return null;
+    const wo=FwPortMap.replacementWorkOrder(PARSED,target,modelId,map); if(!wo)return null;
     const need=wo.need, src=need.source?FwPortMap.getModel(need.source.vendor,need.source.id):null;
     const host=String((PARSED.deviceInfo&&PARSED.deviceInfo.hostname)||'firewall');
     const vn=_CONV_NAMES[target]||target, eolOf=_fwReplEolOf(), e=eolOf?eolOf(target,modelId):null;
@@ -2606,15 +2608,21 @@ function onParsed(){
     md.push(v&&v.counts?tr('rep.wo_verified').replace('{same}',v.same!=null?v.same:'').replace('{total}',v.total!=null?v.total:'').replace('{diff}',(v.diffs||[]).length):tr('rep.wo_noverify'));
     md.push('',tr('rep.note'),'');
     const safe=s=>String(s).replace(/[^\w.-]+/g,'_');
-    dlTxt(md.join('\n'),`workorder_${safe(host)}_${safe(target)}_${safe(modelId)}.md`);
+    return { md:md.join('\n'), name:`workorder_${safe(host)}_${safe(target)}_${safe(modelId)}.md` };
+  }
+  function _repWorkOrder(target, modelId){
+    const w=_repWorkOrderMd(target,modelId); if(w)dlTxt(w.md,w.name);
   }
   window._repWorkOrder=_repWorkOrder;
   // 支援期限連到汰換建議（XN276）：同廠牌放得下的型號優先，不足 3 個補其他廠牌（標廠牌名稱）；回傳 {list, n}
   window._fwReplLabels=function(p){
     if(!p||typeof FwPortMap.replacementPlan!=='function')return null;
     const plan=_fwReplPlan(p); if(!plan.need.ports)return null;
-    const list=FwPortMap.replacementRows(plan).slice(0,3).map(r=>r.group==='same'?r.model:`${_CONV_NAMES[r.vendor]||r.vendor} ${r.model}`);
-    return list.length?{list,n:plan.need.ports}:null;
+    const rows=FwPortMap.replacementRows(plan).slice(0,3), eolOf=_fwReplEolOf();
+    const list=rows.map(r=>r.group==='same'?r.model:`${_CONV_NAMES[r.vendor]||r.vendor} ${r.model}`);
+    // info（XN290）：各型號的資料埠數與支援期限清單上的終止支援日期，給入口頁健檢報告
+    const info=rows.map((r,i)=>({m:list[i],ports:r.data,eol:(eolOf&&eolOf(r.vendor,r.model).eol)||''}));
+    return list.length?{list,n:plan.need.ports,info}:null;
   };
   window._fwOpenReplace=function(){
     window.showView('convert');
@@ -2668,6 +2676,7 @@ function onParsed(){
     if(k==='go')_wzStart();
     else if(k==='dl-conf')downloadConv();
     else if(k==='dl-report')downloadConvReport();
+    else if(k==='dl-bundle')downloadConvBundle();
   });
   function _pmRender(target){ _pmRender0(target); _wzRender(); }
   function _pmRender0(target){
@@ -2762,11 +2771,14 @@ function onParsed(){
     });
     return { model, rows, extraNotes:ws.filter(w=>!w.port||!names.has(w.port)).map(_pmWarnPlain) };
   }
-  function _pmExportCsv(){
-    const r=_pmRowsFor(_pm.map,_pm.model); if(!r)return;
-    const csv=FwPortMap.buildMapCsv({target_vendor:_pm.target,target_model:_pm.model,source_vendor:_pm.src},
+  function _pmCsvText(){
+    const r=_pmRowsFor(_pm.map,_pm.model); if(!r)return null;
+    return FwPortMap.buildMapCsv({target_vendor:_pm.target,target_model:_pm.model,source_vendor:_pm.src},
       ['source_port','target_port','usage','ip','alias','zone','refs','source_speed','target_speed','notes'],
       r.rows.map(x=>({source_port:x.source,target_port:x.target,usage:x.usage,ip:x.ip,alias:x.alias,zone:x.zone,refs:x.refs,source_speed:x.sourceSpec,target_speed:x.spec,notes:x.notes.join(' / ')})));
+  }
+  function _pmExportCsv(){
+    const csv=_pmCsvText(); if(csv==null)return;
     Reporter.download(csv,`fw_portmap_${_pm.target}_${_pm.model}_${dateStr()}.csv`,'text/csv');
   }
   function _pmImportCsv(text){
@@ -2782,17 +2794,21 @@ function onParsed(){
     _pm.csvMsg=parts.join(' ');
     _pmRender(_pm.target);
   }
-  function downloadConvReport(){
-    if(!CONV_RESULT||!_pm.parsed){showErr(tr('conv.no_result'));return;}
+  function _convReportHtml(){
+    if(!CONV_RESULT||!_pm.parsed)return null;
     const r=_pm.applied?_pmRowsFor(_pm.applied,_pm.appliedModel):null;
     const sm=FwPortMap.detectSourceModel(_pm.parsed);
     const review=[];
     CONV_RESULT.split('\n').forEach((l,i)=>{ if(/REVIEW|UNRESOLVED/.test(l))review.push({line:i+1,text:l.trim()}); });
-    const html=buildConvReportHtml({ srcVendor:_CONV_NAMES[_pm.src]||_pm.src, srcModel:sm?((FwPortMap.getModel(sm.vendor,sm.id)||{}).label||sm.id):'',
+    return buildConvReportHtml({ srcVendor:_CONV_NAMES[_pm.src]||_pm.src, srcModel:sm?((FwPortMap.getModel(sm.vendor,sm.id)||{}).label||sm.id):'',
       dstVendor:_CONV_NAMES[_pm.target]||_pm.target, dstModel:r?r.model.label:'', vdom:_pm.vdom, time:new Date().toLocaleString(tkLocale()),
       rows:r?r.rows:[], extraNotes:r?r.extraNotes:[],
       loss:Converter.getConversionLoss(_pm.parsed,_pm.target), caveats:Converter.getConversionCaveats(_pm.parsed,_pm.target,_pm.applied?{portModel:_pm.appliedModel}:null,tr),
       review:review.slice(0,500), reviewTotal:review.length, verify:_pm.verify||null, auditCmp:_pm.auditCmp||null });
+  }
+  function downloadConvReport(){
+    const html=_convReportHtml();
+    if(html==null){showErr(tr('conv.no_result'));return;}
     Reporter.download(html,`fw_conversion_report_${_pm.target}_${dateStr()}.html`,'text/html');
   }
   window.downloadConvReport=downloadConvReport;
@@ -2805,6 +2821,27 @@ function onParsed(){
     Reporter.download(CONV_RESULT,`fw_converted_${CONV_TARGET}_${dateStr()}.${ext}`,'text/plain');
   }
   window.downloadConv=downloadConv;
+  // 汰換交接包（XN288）：工單、轉換結果、轉換報告、埠對應表打包成一個 zip；已套用同型號的對應時工單用套用後的對應
+  function buildConvBundle(){
+    const st=_wzState();
+    if(!st.converted||!_pm.model||!window.ToolkitData)return null;
+    const map=_pm.applied&&_pm.appliedModel===_pm.model?_pm.applied:null;
+    const wo=_repWorkOrderMd(_pm.target,_pm.model,map), html=_convReportHtml(), csv=_pmCsvText();
+    const files=[];
+    if(wo)files.push({name:'workorder.md',text:wo.md});
+    files.push({name:`converted.${CONV_EXT[CONV_TARGET]||'txt'}`,text:CONV_RESULT});
+    if(html!=null)files.push({name:'conversion_report.html',text:html});
+    if(csv!=null)files.push({name:'portmap.csv',text:csv});
+    return files;
+  }
+  function downloadConvBundle(){
+    const files=buildConvBundle();
+    if(!files){showErr(tr('conv.no_result'));return;}
+    const blob=new Blob([window.ToolkitData.createZip(files)],{type:'application/zip'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`fw_handover_${CONV_TARGET}_${String(_pm.model).replace(/[^\w.-]+/g,'_')}_${dateStr()}.zip`;
+    document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
+  }
+  window.buildConvBundle=buildConvBundle; window.downloadConvBundle=downloadConvBundle;
 
   // FortiGate 匯入順序包（XN146）：依參照順序拆成編號檔案＋00_README_order.txt，打包成 zip
   function buildConvPack(){

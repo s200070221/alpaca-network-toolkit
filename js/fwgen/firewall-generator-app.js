@@ -14,9 +14,9 @@
 
   // 各表格的欄位：[鍵, 標題 key, 類型, 選項或 placeholder]
   const SECS = {
-    interfaces: { title: 'fg.sec_intf', row: () => ({ port: '', vlan: '', name: '', role: 'lan', ip: '', alias: '' }),
+    interfaces: { title: 'fg.sec_intf', row: () => ({ port: '', vlan: '', name: '', role: 'lan', mode: 'static', ip: '', alias: '' }),
       cols: [['port', 'fg.c_port', 'port'], ['vlan', 'fg.c_vlan', 'text', '', 'w-s'], ['name', 'fg.c_ifname', 'text', 'fg.ph_ifname'], ['role', 'fg.c_role', 'sel', () => [['wan', 'WAN'], ['lan', 'LAN'], ['dmz', 'DMZ']]],
-        ['ip', 'fg.c_ip', 'text', '192.0.2.1/24'], ['alias', 'fg.c_alias', 'text']] },
+        ['mode', 'fg.c_mode', 'sel', () => G.IF_MODES.map(m => [m, tr('fg.mode_' + m)])], ['ip', 'fg.c_ip', 'text', '192.0.2.1/24'], ['alias', 'fg.c_alias', 'text']] },
     addresses: { title: 'fg.sec_addr', row: () => ({ name: '', kind: 'subnet', value: '', members: '' }),
       cols: [['name', 'fg.c_name', 'text'], ['kind', 'fg.c_kind', 'sel', () => ['subnet', 'range', 'fqdn', 'group'].map(k => [k, tr('fg.k_' + k)])],
         ['value', 'fg.c_value', 'value']] },
@@ -48,7 +48,9 @@
   }
   function cell(sec, i, c, r) {
     const [k, lbl, type, extra, cls] = c, v = r[k], a = `data-sec="${sec}" data-row="${i}" data-k="${k}" aria-label="${esc(tr(lbl))}"`;
-    if (type === 'sel') return `<select class="txt" ${a}>${opts(extra(), v)}</select>`;
+    if (type === 'sel') return `<select class="txt" ${a}>${opts(extra(), k === 'mode' ? G.ifMode(r) : v)}</select>`;
+    // 介面 IP（XN287）：DHCP／PPPoE 由對方配發，欄位停用
+    if (sec === 'interfaces' && k === 'ip' && G.ifMode(r) !== 'static') return `<input class="txt" ${a} value="" disabled placeholder="${esc(tr('fg.mode_' + G.ifMode(r)))}">`;
     if (type === 'chk') return `<input type="checkbox" ${a}${v ? ' checked' : ''}>`;
     if (type === 'intf') return `<select class="txt" ${a}>${opts(ifNames().map(n => [n, n]), v, true)}</select>`;
     if (type === 'port') {
@@ -114,7 +116,7 @@
   }
   function renderAll() { renderBase(); SEC_ORDER.forEach(renderSec); renderLists(); renderErrs(); renderLanSug(); }
   // log 草稿的 LAN 位址建議（XN283）：LAN 介面 IP 仍空白時才顯示
-  function lanRow() { return F.interfaces.find(i => i.role === 'lan' && !String(i.ip || '').trim()); }
+  function lanRow() { return F.interfaces.find(i => i.role === 'lan' && G.ifMode(i) === 'static' && !String(i.ip || '').trim()); }
   // 其他內部網段（UX85）：取型號資料埠中還沒被介面使用的第一個；沒有型號資料時用慣用名稱
   function freePort() {
     const used = new Set(F.interfaces.map(i => i.port)), ps = G.dataPorts(F.target, F.model);
@@ -148,7 +150,7 @@
   let LAST_RB = null, LAST_CAV = [], LAST_P = null, STALE = false, MSG = null, LAN_SUG = null, LAST_RB_FORM = null, LAST_NOIP = [];
   // 產生後表單又被修改：輸出標為過期並停用複製／下載／送出，直到重新產生
   function markDirty() { if (OUT && !STALE) { STALE = true; MSG = null; renderOut(); } }
-  function catName(k) { return tr(SECS[k].title); }
+  function catName(k) { return k === 'ifmode' ? tr('fg.c_mode') : tr(SECS[k].title); }
   function renderOut() {
     const has = !!OUT;
     $('fg-out').textContent = has ? OUT : tr('fg.out_empty');
@@ -213,7 +215,7 @@
     el.hidden = false;
     if (r.run) { el.className = 'notice'; el.textContent = tr('fg.rb_run'); return; }
     if (r.error) { el.className = 'notice bad'; el.textContent = T('fg.rb_fail', { e: r.error }); return; }
-    const ks = SEC_ORDER.filter(k => r.res[k] && r.res[k].want), ok = ks.filter(k => !r.res[k].missing.length);
+    const ks = ['interfaces', 'ifmode', ...SEC_ORDER.slice(1)].filter(k => r.res[k] && r.res[k].want), ok = ks.filter(k => !r.res[k].missing.length);
     const lim = ks.filter(k => r.res[k].limited), diff = ks.filter(k => r.res[k].missing.length && !r.res[k].limited);
     const L = xs => xs.map(k => T('fg.cat_n', { cat: catName(k), got: r.res[k].got, want: r.res[k].want })).join(tr('fg.sep'));
     el.className = diff.length ? 'notice bad' : 'notice ok';
