@@ -299,7 +299,7 @@
   // 從防火牆分析帶入（XN265）
   function fromAnalyzer(d) {
     if (!d || !d.parsed || typeof d.parsed !== 'object') return false;
-    const r = G.parsedToForm(d.parsed, String(d.target || ''), String(d.model || ''));
+    const r = G.parsedToForm(d.parsed, String(d.target || ''), String(d.model || ''), { keepModel: d.pickModel === true });
     loadForm(r.form);
     LOST = { host: r.form.hostname, vendor: G.targetInfo(r.form.target)[1], items: r.lost, design: d.from === 'design' };
     renderLost();

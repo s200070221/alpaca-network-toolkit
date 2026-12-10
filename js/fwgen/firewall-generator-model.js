@@ -310,7 +310,8 @@
     const m = modelsFor(target).find(x => norm(x.id) === k || norm(x.label) === k);
     return m ? m.id : '';
   }
-  function parsedToForm(p, target, rawModel) {
+  // opts.keepModel：使用者明確指定的型號（汰換建議）即使有埠不在型號內也保留，由檢查標出該列
+  function parsedToForm(p, target, rawModel, opts) {
     p = p || {};
     const tg = TARGETS.some(t => t[0] === target) ? target : 'fortigate';
     const f = { hostname: String((p.deviceInfo && p.deviceInfo.hostname) || '').replace(/[^A-Za-z0-9_.\-]/g, '_').slice(0, 63) || 'FW-1', target: tg,
@@ -321,14 +322,46 @@
     const arr = a => Array.isArray(a) ? a : [];
     const cap = (sec, xs) => { if (xs.length > MAX_ROWS) { L('trunc', sec); return xs.slice(0, MAX_ROWS); } return xs; };
     const s = v => (v == null ? '' : String(v)).trim(), dash = v => (s(v) === '-' ? '' : s(v));
+    // 介面（UX80）：FortiOS VLAN 只有 vlanid＋interface（沒有 set type vlan）；Juniper／Cisco 子介面名稱為「埠/編號.單元」，
+    // 單元帶 VLAN 編號時為 VLAN 列，否則埠名取點前；硬體／軟體交換器只帶入第一個成員埠（其餘成員列出）；
+    // 沒有位址、沒被規則／路由／埠轉發參照、也不是 VLAN 父埠的實體埠（未使用的埠、FortiLink 成員等）不帶入
+    const refTok = new Set();
+    const toks = v => (Array.isArray(v) ? v.join(' ') : String(v == null ? '' : v)).split(/[\s,]+/).map(x => x.replace(/^"|"$/g, '')).filter(x => x && x !== '-');
+    const addRef = v => toks(v).forEach(x => refTok.add(x.toLowerCase()));
+    arr(p.policies).forEach(r => { addRef(r.srcIntf); addRef(r.dstIntf); });
+    arr(p.routes).forEach(r => addRef(r.device));
+    arr(p.nat).forEach(n => addRef(n.extIntf));
+    const unitOf = n => { const m = n.match(/^(.+\/\d+)\.(\d+)$/); return m ? { base: m[1], unit: m[2] } : null; };
+    const rows = [];
     cap('interfaces', arr(p.interfaces)).forEach(i => {
-      const type = s(i.type).toLowerCase(), name = s(i.name);
+      const type = s(i.type).toLowerCase(), name = s(i.name), vid = dash(i.vlanId), u = unitOf(name);
       if (!name) return;
-      const isVlan = type === 'vlan' && dash(i.interface) && /^\d+$/.test(dash(i.vlanId));
+      const parent = dash(i.interface) || (u && /^\d+$/.test(vid) ? u.base : '');
+      const isVlan = !!parent && /^\d+$/.test(vid) && (type === 'vlan' || !type || type === '-' || type === 'physical');
       if (!isVlan && type && !/^(physical|hard-switch|switch|ethernet|port|-)$/.test(type)) { L('intf', name); return; }
       const role = ({ WAN: 'wan', LAN: 'lan', DMZ: 'dmz' })[s(i.role).toUpperCase()] || (/^(wan|outside|untrust|internet|ppp)/i.test(name) ? 'wan' : /dmz/i.test(name) ? 'dmz' : 'lan');
-      f.interfaces.push(isVlan ? { port: dash(i.interface), vlan: dash(i.vlanId), name, role, ip: cidrOf(i.ip, i.mask), alias: dash(i.alias) }
-        : { port: name, vlan: '', name: dash(i.nameif), role, ip: cidrOf(i.ip, i.mask), alias: dash(i.alias) });
+      const ip = cidrOf(i.ip, i.mask), base = { role, ip, alias: dash(i.alias) };
+      if (isVlan) { rows.push(Object.assign({ port: parent, vlan: vid, name }, base)); return; }
+      if (/switch$/.test(type)) {
+        // FortiOS 硬體／軟體交換器的成員在 switchGroups（介面本身的 members 為空）
+        const g = arr(p.switchGroups).find(x => x && s(x.name) === name);
+        const ms = toks(i.members).length ? toks(i.members) : toks(g && g.members);
+        if (!ms.length) { rows.push(Object.assign({ port: name, vlan: '', name: '' }, base)); return; }   // 不知道成員時沿用介面名稱當埠
+        if (ms.length > 1) L('intf_sw', `${name} (${ms.slice(1).join(' ')})`);
+        rows.push(Object.assign({ port: ms[0], vlan: '', name, sw: true }, base)); return;
+      }
+      const port = u && (u.unit === '0' || !vid) ? u.base : name;
+      rows.push(Object.assign({ port, vlan: '', name: dash(i.nameif) || (port !== name ? name : ''), mode: s(i.mode).toLowerCase() }, base));
+    });
+    const vlanParents = new Set(rows.filter(r => r.vlan).map(r => r.port));
+    const swPorts = new Set(rows.filter(r => r.sw).map(r => r.port));
+    rows.forEach(r => {
+      const sw = r.sw, mode = r.mode; delete r.sw; delete r.mode;
+      if (!r.vlan && !sw && swPorts.has(r.port) && !r.ip) return;   // 交換器成員本身另列一筆時略過，避免同埠重複
+      const used = r.vlan || sw || r.ip || /^(dhcp|pppoe)$/.test(mode || '') || vlanParents.has(r.port)
+        || [r.port, r.name].some(x => x && refTok.has(x.toLowerCase()));
+      if (!used) { L('intf_unused', r.port); return; }
+      f.interfaces.push(r);
     });
     cap('addresses', arr(p.addresses)).forEach(a => {
       const name = s(a.name), cat = s(a.category), type = s(a.type).toLowerCase();
@@ -421,7 +454,7 @@
     f.vips.forEach(v => fixI(v, 'extIntf'));
     f.routes.forEach(r => fixI(r, 'device'));
     const pc = portChoices(f.target, f.model);
-    if (f.model && pc.length && f.interfaces.some(i => i.port && !pc.includes(i.port))) f.model = '';
+    if (f.model && pc.length && !(opts && opts.keepModel) && f.interfaces.some(i => i.port && !pc.includes(i.port))) f.model = '';
     return { form: f, lost: Object.keys(lost).map(k => lost[k]) };
   }
 

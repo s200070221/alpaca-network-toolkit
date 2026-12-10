@@ -1234,7 +1234,9 @@ function onParsed(){
   window._triggerLangRefresh=function(){
     // 雲端解析器產生的說明依介面語言重組（UX72），要在重繪前
     if(PARSED && typeof CloudSGParser!=='undefined') CloudSGParser.localize(PARSED);
-    if(CURRENT_SECTION && PARSED) showSection(CURRENT_SECTION);
+    // 只在分析結果頁重繪目前 section；轉換／匯出／權限／比對頁切換語言時不跳回結果頁（UX80）
+    const vd=$('view-data');
+    if(CURRENT_SECTION && PARSED && vd && vd.style.display!=='none') showSection(CURRENT_SECTION);
     renderReportBar();
     if(window._fwRenderFwwwBar)window._fwRenderFwwwBar();
     // perms view 也重繪（若已開啟）
@@ -4302,15 +4304,15 @@ function onParsed(){
     // 指定型號（XN270 汰換建議）：介面先依埠對應建議改成該型號的埠名，產生器不必再手動對應
     if(target&&modelId&&typeof FwPortMap!=='undefined'){ const sg=FwPortMap.suggestMap(PARSED,target,modelId); if(sg)P=FwPortMap.applyMap(PARSED,sg.map,target)||PARSED; }
     const pick=(a,ks)=>(Array.isArray(a)?a:[]).map(x=>{const o={};ks.forEach(k=>{const v=x&&x[k];if(Array.isArray(v))o[k]=v.slice(0,500).map(String).join(', ');else if(v!=null&&typeof v!=='object')o[k]=String(v);});return o;});
-    const payload={ts:Date.now(),target:target||CONV_SRC_VENDOR,model:modelId||String((P.deviceInfo||{}).model||''),parsed:{
+    const payload={ts:Date.now(),pickModel:!!(target&&modelId),target:target||CONV_SRC_VENDOR,model:modelId||String((P.deviceInfo||{}).model||''),parsed:{
       deviceInfo:{hostname:String((P.deviceInfo||{}).hostname||''),model:String((P.deviceInfo||{}).model||'')},
-      interfaces:pick(P.interfaces,['name','ip','mask','type','vlanId','interface','role','alias','nameif']),
+      interfaces:pick(P.interfaces,['name','ip','mask','type','vlanId','interface','role','alias','nameif','members','mode']),
       addresses:pick(P.addresses,['name','category','type','subnet','startIp','endIp','fqdn','members']),
       services:pick(P.services,['name','category','proto','tcpPorts','udpPorts']),
       policies:pick(P.policies,['name','srcIntf','dstIntf','srcAddr','dstAddr','service','action','nat','logtraffic','status']),
       routes:pick(P.routes,['type','dst','gateway','device','distance']),
       nat:pick(P.nat,['type','name','extIp','extIntf','mapIp','extPort','mapPort','proto','portFwd']),
-      users:pick(P.users,['type','name','accessLevel']),vpn:(P.vpn||[]).map(()=>({}))}};
+      users:pick(P.users,['type','name','accessLevel']),switchGroups:pick(P.switchGroups,['name','members']),vpn:(P.vpn||[]).map(()=>({}))}};
     let wrote=false;
     try{localStorage.setItem('_netAnalyzer_fwParsedModel',JSON.stringify(payload));wrote=true;}catch(e){alert(tr('err.sendFail'));return;}
     const w=window.open('firewall-config-generator.html','_blank');
