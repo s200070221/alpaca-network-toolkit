@@ -115,11 +115,19 @@
   function renderAll() { renderBase(); SEC_ORDER.forEach(renderSec); renderLists(); renderErrs(); renderLanSug(); }
   // log 草稿的 LAN 位址建議（XN283）：LAN 介面 IP 仍空白時才顯示
   function lanRow() { return F.interfaces.find(i => i.role === 'lan' && !String(i.ip || '').trim()); }
+  // 其他內部網段（UX85）：取型號資料埠中還沒被介面使用的第一個；沒有型號資料時用慣用名稱
+  function freePort() {
+    const used = new Set(F.interfaces.map(i => i.port)), ps = G.dataPorts(F.target, F.model);
+    const cand = ps.length ? ps : F.target === 'fortigate' ? ['dmz', 'internal2'] : ['lan2', 'lan3'];
+    return cand.find(p => !used.has(p)) || '';
+  }
   function renderLanSug() {
     const el = $('fg-lan-sug'); if (!el) return;
-    el.hidden = !(LAN_SUG && lanRow());
+    const main = LAN_SUG && LAN_SUG.ip && lanRow(), alts = (LAN_SUG && LAN_SUG.alts) || [], port = freePort();
+    el.hidden = !(main || (alts.length && port));
     if (el.hidden) { el.textContent = ''; return; }
-    el.innerHTML = `<span>${esc(T('fg.lan_sug', { net: LAN_SUG.net, n: LAN_SUG.hits, ip: LAN_SUG.ip }))}</span> <button type="button" class="btn btn-sm" data-fg-lansug>${esc(tr('fg.lan_sug_apply'))}</button>`;
+    el.innerHTML = (main ? `<div><span>${esc(T('fg.lan_sug', { net: LAN_SUG.net, n: LAN_SUG.hits, ip: LAN_SUG.ip }))}</span> <button type="button" class="btn btn-sm" data-fg-lansug>${esc(tr('fg.lan_sug_apply'))}</button></div>` : '')
+      + (port ? alts.map((a, i) => `<div><span>${esc(T('fg.lan_sug_alt', { net: a.net, n: a.hits }))}</span> <button type="button" class="btn btn-sm" data-fg-lanadd="${i}">${esc(T('fg.lan_sug_add', { port }))}</button></div>`).join('') : '');
   }
 
   function fillStatic() {
@@ -130,10 +138,14 @@
     $('fg-lang-sel').innerHTML = '<option value="">🥚</option>' + TK_LANG_BTNS.slice(3).map(b => `<option value="${b[0]}"${b[0] === lang ? ' selected' : ''}>${esc(b[1])}</option>`).join('');
     if (window.renderToolkitVersion) window.renderToolkitVersion(lang);
   }
-  function setLang(l) { lang = l; saveLangPref(l); fillStatic(); renderAll(); renderOut(); refreshCaveats().then(renderOut); }
+  function setLang(l) {
+    lang = l; saveLangPref(l); fillStatic(); renderAll(); renderOut(); refreshCaveats().then(renderOut);
+    // 讀回的健檢項目名稱由防火牆分析依語言產生：切換語言後重新讀回（UX85）
+    if (OUT && !STALE && LAST_RB && !LAST_RB.run && !LAST_RB.error && LAST_RB_FORM) readback(OUT, OUT_TARGET, LAST_RB_FORM);
+  }
 
   // ── 產生 ──
-  let LAST_RB = null, LAST_CAV = [], LAST_P = null, STALE = false, MSG = null, LAN_SUG = null;
+  let LAST_RB = null, LAST_CAV = [], LAST_P = null, STALE = false, MSG = null, LAN_SUG = null, LAST_RB_FORM = null, LAST_NOIP = [];
   // 產生後表單又被修改：輸出標為過期並停用複製／下載／送出，直到重新產生
   function markDirty() { if (OUT && !STALE) { STALE = true; MSG = null; renderOut(); } }
   function catName(k) { return tr(SECS[k].title); }
@@ -236,7 +248,7 @@
     try { await tkLoadScript('js/firewall/firewall-analyzer-converter.js'); } catch (e) { MSG = { raw: String(e.message || e), bad: true }; renderMsg(); return false; }
     const p = G.formToParsed(F);
     OUT = Converter.convert(p, F.target); OUT_TARGET = F.target; STALE = false;
-    LAST_P = p;
+    LAST_P = p; LAST_NOIP = G.noIpInterfaces(F);
     await refreshCaveats();
     say('fg.gen_ok', { vendor: G.targetInfo(F.target)[1], n: OUT.split('\n').length });
     LAST_RB = { run: true }; renderOut();
@@ -248,6 +260,8 @@
     if (!LAST_P || typeof Converter === 'undefined') return;
     const trFn = await caveatTr();
     try { LAST_CAV = Converter.getConversionCaveats(LAST_P, OUT_TARGET, null, trFn); } catch (e) { LAST_CAV = []; }
+    // IP 空白的介面（UX85）：產生的設定不含位址，讀回也不比對
+    if (LAST_NOIP.length) LAST_CAV.unshift(T('fg.cav_noip', { n: LAST_NOIP.length, list: tkJoin(LAST_NOIP.slice(0, 5)) + (LAST_NOIP.length > 5 ? '…' : '') }));
   }
   // 訊息存 key 與參數，切換語言時依新語言重組；raw 為例外訊息原文
   function say(k, p, bad) { MSG = k ? { k, p, bad } : null; renderMsg(); }
@@ -277,6 +291,7 @@
     return frameReady;
   }
   async function readback(text, vendor, form) {
+    LAST_RB_FORM = form;
     let r;
     try {
       const fr = await analyzerFrame(), id = ++seq;
@@ -423,7 +438,7 @@
     const keep = document.querySelector('#fg-policies [data-tpl]'); if (keep) keep.value = id;
     say(r.vip ? 'fg.tpl_vip' : 'fg.tpl_added', { n: r.added, vip: r.vip });
   }
-  function loadForm(f) { F = f; LOST = null; ORIG = null; ERRS = []; OUT = ''; STALE = false; LAST_RB = null; LAST_CAV = []; LAST_P = null; MSG = null; LAN_SUG = null; renderAll(); renderOut(); }
+  function loadForm(f) { F = f; LOST = null; ORIG = null; ERRS = []; OUT = ''; STALE = false; LAST_RB = null; LAST_CAV = []; LAST_P = null; MSG = null; LAN_SUG = null; LAST_RB_FORM = null; LAST_NOIP = []; renderAll(); renderOut(); }
 
   function init() {
     fillStatic(); renderAll(); renderOut();
@@ -472,7 +487,15 @@
     document.addEventListener('click', e => {
       const t = e.target && e.target.closest ? e.target : null; if (!t) return;
       if (t.closest('[data-fg-regen]')) { generate(); return; }
-      if (t.closest('[data-fg-lansug]')) { const r = lanRow(); if (r && LAN_SUG) { r.ip = LAN_SUG.ip; LAN_SUG = null; markDirty(); renderAll(); } }
+      if (t.closest('[data-fg-lansug]')) { const r = lanRow(); if (r && LAN_SUG) { r.ip = LAN_SUG.ip; LAN_SUG.ip = ''; markDirty(); renderAll(); } }
+      const add = t.closest('[data-fg-lanadd]');
+      if (add && LAN_SUG && LAN_SUG.alts) {
+        const a = LAN_SUG.alts[+add.getAttribute('data-fg-lanadd')], port = freePort();
+        if (!a || !port) return;
+        const r = G.addLanSubnet(F, port, a.ip, a.net);
+        F = r.form; LAN_SUG.alts = LAN_SUG.alts.filter(x => x !== a);
+        markDirty(); renderAll(); say('fg.lan_added', { port, ip: a.ip, n: r.moved });
+      }
     });
     $('fg-demo').addEventListener('click', () => loadForm(G.demoForm()));
     $('fg-clear').addEventListener('click', () => { if (confirm(tr('fg.clear_confirm'))) loadForm(empty()); });

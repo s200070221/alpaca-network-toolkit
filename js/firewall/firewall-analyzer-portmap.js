@@ -80,6 +80,15 @@
     vpn: ['iface'],
   };
   const tokensOf = v => (Array.isArray(v) ? v : String(v == null ? '' : v).split(/[\s,]+/)).map(s => String(s).trim().toLowerCase()).filter(s => s && s !== '-');
+  // 點分遮罩轉前綴長度（UX85）：255.255.255.252 → 30；不連續或無法解析時回傳 null
+  function maskLen(m) {
+    const s = String(m || '').trim();
+    if (/^\d{1,2}$/.test(s) && +s <= 32) return +s;
+    const p = s.split('.');
+    if (p.length !== 4 || !p.every(x => /^\d{1,3}$/.test(x) && +x <= 255)) return null;
+    const bin = p.map(x => (+x).toString(2).padStart(8, '0')).join('');
+    return /^1*0*$/.test(bin) ? bin.indexOf('0') < 0 ? 32 : bin.indexOf('0') : null;
+  }
   function portUsage(parsed) {
     const ifs = (parsed && parsed.interfaces) || [];
     const juniper = /juniper/i.test((parsed && parsed.vendor) || '');
@@ -96,7 +105,7 @@
         [i.nameif, i.zone, i._zone].forEach(x => { if (!dash(x)) labels.add(String(x).toLowerCase()); });
         addZone(i.zone); addZone(i._zone); addZone(i.nameif);
         if (juniper && !dash(i._vdom)) { labels.add(String(i._vdom).toLowerCase()); addZone(i._vdom); }
-        if (!dash(i.ip) && i.ip !== '0.0.0.0') ips.push(i.ip + (dash(i.mask) ? '' : '/' + i.mask));
+        if (!dash(i.ip) && i.ip !== '0.0.0.0') { const ml = dash(i.mask) ? null : maskLen(i.mask); ips.push(i.ip + (dash(i.mask) ? '' : '/' + (ml != null ? ml : i.mask))); }
         else if (/^(dhcp|pppoe)$/i.test(i.mode || '')) ips.push(String(i.mode).toUpperCase());
         const a = !dash(i.alias) && i.alias !== i.name ? i.alias : !dash(i.desc) ? i.desc : '';
         if (a && !alias.includes(a)) alias.push(String(a));

@@ -681,12 +681,42 @@
       const net = ip.replace(/\.\d+$/, '');
       cnt[net] = (cnt[net] || 0) + 1;
     }));
-    const best = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b))[0];
-    if (!best) return null;
-    let host = [1, 254].find(h => !used.has(best + '.' + h));
-    for (let h = 2; !host && h < 254; h++) if (!used.has(best + '.' + h)) host = h;
-    if (!host) return null;
-    return { net: best + '.0/24', ip: best + '.' + host + '/24', hits: cnt[best] };
+    const nets = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b));
+    const pick = n => {
+      let host = [1, 254].find(h => !used.has(n + '.' + h));
+      for (let h = 2; !host && h < 254; h++) if (!used.has(n + '.' + h)) host = h;
+      return host ? { net: n + '.0/24', ip: n + '.' + host + '/24', hits: cnt[n] } : null;
+    };
+    const all = nets.map(pick).filter(Boolean);
+    if (!all.length) return null;
+    // alts（UX85）：第 2、3 多的網段，可另外新增成內部介面
+    return Object.assign(all[0], { alts: all.slice(1, 3) });
+  }
+  // IP 空白的介面名稱（UX85）：產生的設定不含這些介面的位址
+  function noIpInterfaces(form) {
+    return ((form && form.interfaces) || []).filter(r => !String(r.ip || '').trim()).map(rowIfName).filter(Boolean);
+  }
+  // 新增內部介面並搬移規則（UX85）：規則某一側是 LAN 介面、且該側位址物件全部在 net 內時改用新介面
+  function addLanSubnet(form, port, ip, net) {
+    const f = JSON.parse(JSON.stringify(form)), c = parseCidr(net);
+    f.interfaces.push({ port, vlan: '', name: '', role: 'lan', ip, alias: '' });
+    if (!c) return { form: f, moved: 0 };
+    const nn = port, lans = new Set(f.interfaces.filter(r => r.role === 'lan' && rowIfName(r) !== nn).map(rowIfName));
+    const val = Object.create(null);
+    f.addresses.forEach(a => { const k = String(a.name || '').trim(); if (k) val[k] = a; });
+    const sz = Math.pow(2, 32 - c.bits), lo = ipN(c.ip) - (ipN(c.ip) % sz);
+    const inNet = names => {
+      const xs = String(names || '').split(',').map(s => s.trim()).filter(Boolean);
+      return xs.length > 0 && xs.every(n => { const a = val[n], h = a && a.kind === 'subnet' ? parseCidr(a.value) : null; return h && h.bits >= c.bits && ipN(h.ip) >= lo && ipN(h.ip) < lo + sz; });
+    };
+    let moved = 0;
+    f.policies.forEach(p => {
+      let hit = false;
+      if (lans.has(p.src) && inNet(p.srcAddr)) { p.src = nn; hit = true; }
+      if (lans.has(p.dst) && inNet(p.dstAddr)) { p.dst = nn; hit = true; }
+      if (hit) moved++;
+    });
+    return { form: f, moved };
   }
   // opts.ports {wan, lan}：表單沒有介面時（UX83）先建立 WAN／LAN 兩個介面（IP 留空），規則進出介面依位址內外部判斷
   function logRowsToForm(form, rows, max, opts) {
@@ -741,7 +771,7 @@
     return { form: f, added, skipped };
   }
 
-  const api = { formToCsv, csvToForm, parsePasteAddresses, parsePasteServices, shadowedPolicies, formChanges, healthMarks, logRowsToForm, lanSuggest, LOG_MAX_POL, TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
+  const api = { formToCsv, csvToForm, parsePasteAddresses, parsePasteServices, shadowedPolicies, formChanges, healthMarks, logRowsToForm, lanSuggest, noIpInterfaces, addLanSubnet, LOG_MAX_POL, TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
   if (typeof window !== 'undefined') window.FwGenModel = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
