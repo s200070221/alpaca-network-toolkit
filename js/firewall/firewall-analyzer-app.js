@@ -2821,12 +2821,11 @@ function onParsed(){
     Reporter.download(CONV_RESULT,`fw_converted_${CONV_TARGET}_${dateStr()}.${ext}`,'text/plain');
   }
   window.downloadConv=downloadConv;
-  // 汰換交接包（XN288）：工單、轉換結果、轉換報告、埠對應表打包成一個 zip；已套用同型號的對應時工單用套用後的對應
+  // 汰換交接包（XN288）：工單、轉換結果、轉換報告、埠對應表打包成一個 zip；工單與對應表都用精靈目前的對應（UX86）
   function buildConvBundle(){
     const st=_wzState();
     if(!st.converted||!_pm.model||!window.ToolkitData)return null;
-    const map=_pm.applied&&_pm.appliedModel===_pm.model?_pm.applied:null;
-    const wo=_repWorkOrderMd(_pm.target,_pm.model,map), html=_convReportHtml(), csv=_pmCsvText();
+    const wo=_repWorkOrderMd(_pm.target,_pm.model,_pm.map||null), html=_convReportHtml(), csv=_pmCsvText();
     const files=[];
     if(wo)files.push({name:'workorder.md',text:wo.md});
     files.push({name:`converted.${CONV_EXT[CONV_TARGET]||'txt'}`,text:CONV_RESULT});

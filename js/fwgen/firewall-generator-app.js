@@ -147,7 +147,7 @@
   }
 
   // ── 產生 ──
-  let LAST_RB = null, LAST_CAV = [], LAST_P = null, STALE = false, MSG = null, LAN_SUG = null, LAST_RB_FORM = null, LAST_NOIP = [];
+  let LAST_RB = null, LAST_CAV = [], LAST_P = null, STALE = false, MSG = null, LAN_SUG = null, LAST_RB_FORM = null, LAST_NOIP = [], LAST_GW = [];
   // 產生後表單又被修改：輸出標為過期並停用複製／下載／送出，直到重新產生
   function markDirty() { if (OUT && !STALE) { STALE = true; MSG = null; renderOut(); } }
   function catName(k) { return k === 'ifmode' ? tr('fg.c_mode') : tr(SECS[k].title); }
@@ -250,7 +250,7 @@
     try { await tkLoadScript('js/firewall/firewall-analyzer-converter.js'); } catch (e) { MSG = { raw: String(e.message || e), bad: true }; renderMsg(); return false; }
     const p = G.formToParsed(F);
     OUT = Converter.convert(p, F.target); OUT_TARGET = F.target; STALE = false;
-    LAST_P = p; LAST_NOIP = G.noIpInterfaces(F);
+    LAST_P = p; LAST_NOIP = G.noIpInterfaces(F); LAST_GW = G.unreachableRoutes(F);
     await refreshCaveats();
     say('fg.gen_ok', { vendor: G.targetInfo(F.target)[1], n: OUT.split('\n').length });
     LAST_RB = { run: true }; renderOut();
@@ -263,6 +263,7 @@
     const trFn = await caveatTr();
     try { LAST_CAV = Converter.getConversionCaveats(LAST_P, OUT_TARGET, null, trFn); } catch (e) { LAST_CAV = []; }
     // IP 空白的介面（UX85）：產生的設定不含位址，讀回也不比對
+    if (LAST_GW.length) LAST_CAV.unshift(T('fg.cav_gw', { list: tkJoin(LAST_GW.slice(0, 5)) + (LAST_GW.length > 5 ? '…' : '') }));
     if (LAST_NOIP.length) LAST_CAV.unshift(T('fg.cav_noip', { n: LAST_NOIP.length, list: tkJoin(LAST_NOIP.slice(0, 5)) + (LAST_NOIP.length > 5 ? '…' : '') }));
   }
   // 訊息存 key 與參數，切換語言時依新語言重組；raw 為例外訊息原文
@@ -440,7 +441,7 @@
     const keep = document.querySelector('#fg-policies [data-tpl]'); if (keep) keep.value = id;
     say(r.vip ? 'fg.tpl_vip' : 'fg.tpl_added', { n: r.added, vip: r.vip });
   }
-  function loadForm(f) { F = f; LOST = null; ORIG = null; ERRS = []; OUT = ''; STALE = false; LAST_RB = null; LAST_CAV = []; LAST_P = null; MSG = null; LAN_SUG = null; LAST_RB_FORM = null; LAST_NOIP = []; renderAll(); renderOut(); }
+  function loadForm(f) { F = f; LOST = null; ORIG = null; ERRS = []; OUT = ''; STALE = false; LAST_RB = null; LAST_CAV = []; LAST_P = null; MSG = null; LAN_SUG = null; LAST_RB_FORM = null; LAST_NOIP = []; LAST_GW = []; renderAll(); renderOut(); }
 
   function init() {
     fillStatic(); renderAll(); renderOut();

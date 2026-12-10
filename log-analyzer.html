@@ -200,7 +200,7 @@ section.card{scroll-margin-top:64px}
 .exp-menu-panel button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:7px 10px;cursor:pointer;color:var(--text);font-family:inherit;font-size:12px;font-weight:600}
 .exp-menu-panel button:hover,.exp-menu-panel button:focus-visible{background:var(--surface2)}
 .exp-menu-panel small{display:block;font-size:11px;font-weight:400;color:var(--text-dim);margin-top:2px;white-space:normal}
-@media (max-width:720px){.next-bar>*{flex:none}.nb-nav{margin-left:0}.nb-nav button{min-height:32px}.exp-menu[open]{flex-basis:100%}.exp-menu-panel{position:static;width:auto;margin-top:6px;box-shadow:none}.exp-menu-panel button{min-height:32px}}
+@media (max-width:720px){.next-bar>*{flex:none}.next-bar>[data-zero-note]{flex:1 1 100%;min-width:0}.nb-nav{margin-left:0}.nb-nav button{min-height:32px}.exp-menu[open]{flex-basis:100%}.exp-menu-panel{position:static;width:auto;margin-top:6px;box-shadow:none}.exp-menu-panel button{min-height:32px}}
 
 </style>
 <link rel="stylesheet" href="css/toolkit-common.css">
@@ -253,7 +253,7 @@ section.card{scroll-margin-top:64px}
       <span id="progress-label" class="progress-indicator"><span class="progress-spinner"></span><span id="progress-text"></span></span>
     </div>
     <div class="btn-row" id="file-metadata-row" style="font-size:11px;color:var(--text-dim);display:none">
-      <span id="file-metadata-label"></span>
+      <span id="file-metadata-label" style="overflow-wrap:anywhere;min-width:0"></span>
       <button class="btn" id="btn-export-file-metadata"></button>
     </div>
     <!-- 進階設定（門檻、地理/ASN 風險勾選、選擇性偵測開關）預設收合，讓匯入區第一眼只看到貼上/上傳/分析；

@@ -714,6 +714,13 @@
   function noIpInterfaces(form) {
     return ((form && form.interfaces) || []).filter(r => ifMode(r) === 'static' && !String(r.ip || '').trim()).map(rowIfName).filter(Boolean);
   }
+  // 閘道不在任何固定 IP 介面網段內的路由（UX86）：例如出口介面改成 DHCP／PPPoE 後仍留著原本的靜態閘道；回傳目的網段
+  function unreachableRoutes(form) {
+    const nets = ((form && form.interfaces) || []).filter(r => ifMode(r) === 'static').map(r => parseCidr(r.ip)).filter(c => c && c.bits < 32);
+    const inNet = v => nets.some(c => { const sz = Math.pow(2, 32 - c.bits), lo = ipN(c.ip) - (ipN(c.ip) % sz); return v >= lo && v < lo + sz; });
+    return ((form && form.routes) || []).filter(r => { const g = String(r.gateway || '').trim(); return isIp(g) && !inNet(ipN(g)); })
+      .map(r => String(r.dst || '').trim()).filter(Boolean);
+  }
   // 新增內部介面並搬移規則（UX85）：規則某一側是 LAN 介面、且該側位址物件全部在 net 內時改用新介面
   function addLanSubnet(form, port, ip, net) {
     const f = JSON.parse(JSON.stringify(form)), c = parseCidr(net);
@@ -790,7 +797,7 @@
     return { form: f, added, skipped };
   }
 
-  const api = { IF_MODES, ifMode, formToCsv, csvToForm, parsePasteAddresses, parsePasteServices, shadowedPolicies, formChanges, healthMarks, logRowsToForm, lanSuggest, noIpInterfaces, addLanSubnet, LOG_MAX_POL, TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
+  const api = { IF_MODES, ifMode, unreachableRoutes, formToCsv, csvToForm, parsePasteAddresses, parsePasteServices, shadowedPolicies, formChanges, healthMarks, logRowsToForm, lanSuggest, noIpInterfaces, addLanSubnet, LOG_MAX_POL, TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
   if (typeof window !== 'undefined') window.FwGenModel = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

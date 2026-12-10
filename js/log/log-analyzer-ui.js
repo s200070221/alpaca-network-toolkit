@@ -797,6 +797,7 @@ function fwqBtn(tuple, e) {
   return `<button class="fwq-btn" onclick="sendToFirewallQuery(${arg})" title="${esc(tr('fwq.btn_tip'))}" aria-label="${esc(tr('fwq.btn_tip'))}">🛡</button> `;
 }
 function renderResults(keepLimit) {
+  if (FW_DRAFT.key && !sameDraftKey(FW_DRAFT.key, fwDraftKey())) resetFwDraft();
   if (keepLimit !== true) RESULTS_LIMIT = RESULTS_PAGE_SIZE;
   renderReportBar();
   const thead = document.querySelector('#results-table thead');
@@ -1166,12 +1167,20 @@ function renderIssues() {
 }
 
 // 規則草稿勾選面板（XN289）：依目前篩選列出彙整後的連線，預設全勾，只送出勾選的列
-let FW_DRAFT = { rows: [], checked: [], total: 0 };
+let FW_DRAFT = { rows: [], checked: [], total: 0, key: null };
+// 面板內容對應的篩選條件（UX86）：搜尋、時間範圍、檔案篩選與事件陣列本身；任一改變時面板內容就過期
+const fwDraftKey = () => [document.getElementById('results-search').value.trim(), JSON.stringify(TIMELINE_RANGE_FILTER || null), RESULTS_FILE_FILTER || '', EVENTS];
+const sameDraftKey = (a, b) => !!a && !!b && a.every((x, i) => x === b[i]);
+function resetFwDraft() {
+  FW_DRAFT = { rows: [], checked: [], total: 0, key: null };
+  const box = document.getElementById('fw-draft-box');
+  if (box) { box.open = false; box.hidden = true; }
+}
 function openFwDraftPanel() {
   const filtered = filterEventsBySourceFile(filterEventsByTimeRange(filterEvents(EVENTS, document.getElementById('results-search').value.trim()), TIMELINE_RANGE_FILTER), RESULTS_FILE_FILTER);
   const b = buildFwRuleDraft(filtered);
-  if (!b.rows.length) { alert(tr('fwq.rule_draft_none')); return; }
-  FW_DRAFT = { rows: b.rows, checked: b.rows.map(() => true), total: b.total };
+  if (!b.rows.length) { resetFwDraft(); alert(tr('fwq.rule_draft_none')); return; }
+  FW_DRAFT = { rows: b.rows, checked: b.rows.map(() => true), total: b.total, key: fwDraftKey() };
   renderFwDraft();
   const box = document.getElementById('fw-draft-box');
   box.hidden = false; box.open = true;
