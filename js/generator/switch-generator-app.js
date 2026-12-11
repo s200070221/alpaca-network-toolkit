@@ -52,6 +52,13 @@ function setLang(lang){
   if(window.ifrRender)ifrRender();  // 介面改名提示列（XN216，convert-ui.js）
   if(typeof renderBulkView==='function')renderBulkView();  // 批量結果清單隨語言重繪
   if(window.genWizard)genWizard.refresh();  // 精靈摘要與不支援說明（XN252）
+  renderFromFwgen();
+}
+// 防火牆設定產生器送來的 VLAN（UX89）：說明來源並提醒上行埠是預設值，切換語言時重繪
+function renderFromFwgen(){
+  const d=window._swFromFwgen;
+  if(!d)return;
+  showImportMsg(tr('msg.fromFwgen').replace('{n}',d.n).replace('{p}',d.p).replace('{ports}',tkJoin(d.ports)),false);
 }
 
 // ── theme ──────────────────────────────────────────────────────────
@@ -474,6 +481,11 @@ function _focusRemediationField(findingId){
     window._cwHandoffImported = true;
     applyHandoffModel(swModel);
     snapshotImportedModel();
+    if(swModel.from==='fwgen'){
+      const ifs=Array.isArray(p.interfaces)?p.interfaces:[];
+      window._swFromFwgen={n:Array.isArray(p.vlans)?p.vlans.length:0,p:ifs.length,ports:ifs.map(x=>String(x.name||'')).slice(0,4)};
+      renderFromFwgen();
+    }
     // LLDP／CDP 鄰居（XN46，交換器分析頁貼上的鄰居表）：只存記憶體，轉換卡片第一次顯示時才對到介面名稱
     window._swcNb = Array.isArray(p.lldp) && p.lldp.length ? { lldp: p.lldp } : null;
     if (swModel.focusFindingId) _focusRemediationField(swModel.focusFindingId);

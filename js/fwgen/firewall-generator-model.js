@@ -732,7 +732,10 @@
     const sz = Math.pow(2, 32 - c.bits), lo = ipN(c.ip) - (ipN(c.ip) % sz);
     const inNet = names => {
       const xs = String(names || '').split(',').map(s => s.trim()).filter(Boolean);
-      return xs.length > 0 && xs.every(n => { const a = val[n], h = a && a.kind === 'subnet' ? parseCidr(a.value) : null; return h && h.bits >= c.bits && ipN(h.ip) >= lo && ipN(h.ip) < lo + sz; });
+      const one = n => { const a = val[n], h = a && a.kind === 'subnet' ? parseCidr(a.value) : null; return h && h.bits >= c.bits && ipN(h.ip) >= lo && ipN(h.ip) < lo + sz; };
+      // 群組展開一層成員（UX89，log 帶入的多位址規則用群組）
+      const grp = n => { const a = val[n]; if (!a || a.kind !== 'group') return one(n); const ms = list(a.members); return ms.length > 0 && ms.every(one); };
+      return xs.length > 0 && xs.every(grp);
     };
     let moved = 0;
     f.policies.forEach(p => {
@@ -748,7 +751,7 @@
     const f = JSON.parse(JSON.stringify(form)), lim = max || LOG_MAX_POL;
     const addrN = new Set(f.addresses.map(a => String(a.name || '').trim())), svcN = new Set(f.services.map(s => String(s.name || '').trim()));
     const polN = new Set(f.policies.map(p => String(p.name || '').trim()));
-    const added = { addr: 0, svc: 0, pol: 0, intf: 0, nat: 0 };
+    const added = { addr: 0, svc: 0, pol: 0, intf: 0, nat: 0, grp: 0 };
     let skipped = 0, auto = null;
     const P = opts && opts.ports;
     if (!f.interfaces.length && P && P.wan && P.lan && P.wan !== P.lan) {
@@ -798,13 +801,22 @@
     // 放在「全部拒絕」規則之前，否則新規則一定被它擋住
     const catchAll = f.policies.findIndex(p => p.action === 'deny' && isAnyList(list(p.srcAddr)) && isAnyList(list(p.dstAddr)) && isAnyList(list(p.service)));
     const neu = [];
-    let seq = 1;
+    // 名稱看得出用途（UX89）：log-<來源介面>-<目的介面>-<協定><埠>，只留英數字＿．－、最長 31 字元，重複時加 -2、-3
+    const uniq = (base, used, max) => { let n = base, i = 2; while (used.has(n)) { const sf = '-' + i++; n = base.slice(0, max - sf.length) + sf; } used.add(n); return n; };
+    const safe = v => String(v || 'any').replace(/[^A-Za-z0-9_.-]/g, '_');
+    // 多個位址時建立位址群組（UX89），規則欄位只放群組名稱，避免逗號清單在輸入框被截斷
+    const ref = (ips, rule, side) => {
+      const ns = [...new Set(ips.map(host))];
+      if (ns.length === 1) return ns[0];
+      const gn = uniq('G_' + rule + '_' + side, addrN, 63);
+      f.addresses.push({ name: gn, kind: 'group', value: '', members: ns.join(', ') }); added.grp++;
+      return gn;
+    };
     list2.slice(0, lim).forEach(g => {
-      while (polN.has('log-' + seq)) seq++;
-      const name = 'log-' + seq; polN.add(name);
-      const si = [...new Set(g.srcs.map(intfOf))], di = [...new Set(g.dsts.map(intfOf))], dst = di.length === 1 ? di[0] : '';
+      const si = [...new Set(g.srcs.map(intfOf))], di = [...new Set(g.dsts.map(intfOf))], dst = di.length === 1 ? di[0] : '', src = si.length === 1 ? si[0] : '';
+      const name = uniq(('log-' + safe(src) + '-' + safe(dst) + '-' + g.proto + g.port).slice(0, 31), polN, 31);
       const nat = !!dst && wanN.has(dst) && g.dsts.every(x => !PRIV_RE.test(x));
-      neu.push({ name, src: si.length === 1 ? si[0] : '', dst, srcAddr: g.srcs.map(host).join(', '), dstAddr: g.dsts.map(host).join(', '), service: svc(g.proto, g.port), action: 'accept', nat, log: true });
+      neu.push({ name, src, dst, srcAddr: ref(g.srcs, name, 'src'), dstAddr: ref(g.dsts, name, 'dst'), service: svc(g.proto, g.port), action: 'accept', nat, log: true });
       added.pol++; if (nat) added.nat++;
     });
     if (catchAll >= 0) f.policies.splice(catchAll, 0, ...neu); else f.policies.push(...neu);

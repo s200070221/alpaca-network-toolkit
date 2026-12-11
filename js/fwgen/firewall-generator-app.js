@@ -206,7 +206,17 @@
     el.hidden = !LOST;
     if (!LOST) return;
     // log 帶入的訊息（UX87）也放頁首，與防火牆分析帶入一致
-    if (LOST.log) { el.textContent = T(LOST.log.k, LOST.log.p) + (LOST.log.p.nat ? ' ' + T('fg.from_log_nat', LOST.log.p) : '') + (LOST.log.p.deny ? ' ' + tr('fg.from_log_deny') : ''); return; }
+    // 一行摘要加條列（UX89），最後附「前往產生」
+    if (LOST.log) {
+      const p = LOST.log.p, li = [];
+      if (p.intf) li.push(T('fg.from_log_if', p));
+      if (p.grp) li.push(T('fg.from_log_grp', p));
+      if (p.nat) li.push(T('fg.from_log_nat', p));
+      if (p.deny) li.push(tr('fg.from_log_deny'));
+      li.push(tr('fg.from_log_chk'));
+      el.innerHTML = `<b>${esc(T('fg.from_log_sum', p))}</b><ul>${li.map(x => `<li>${esc(x)}</li>`).join('')}</ul><button type="button" class="btn btn-sm" style="margin-top:6px" data-fg-gogen>${esc(tr('fg.go_gen'))}</button>`;
+      return;
+    }
     el.innerHTML = `${esc(LOST.design ? T('fg.from_design', { n: F.interfaces.length }) : T('fg.from_fw', { host: LOST.host, vendor: LOST.vendor }))}`
       + (LOST.items.length ? `<br><b>${esc(tr('fg.lost_title'))}</b><ul>${LOST.items.map(x => `<li>${esc(T('fg.lost_' + x.k, { n: x.n, names: x.names.join(', ') + (x.n > x.names.length ? ' …' : '') }))}</li>`).join('')}</ul>` : '');
   }
@@ -424,7 +434,7 @@
     if (dn && dn.added) r.form = dn.form;
     loadForm(r.form);
     if (r.added.intf) { LAN_SUG = G.lanSuggest(rows); renderLanSug(); }
-    LOST = { log: { k: r.added.intf ? 'fg.from_log_intf' : 'fg.from_log', p: { n: r.added.pol, a: r.added.addr, s: r.added.svc, k: r.skipped, nat: r.added.nat, deny: !!(dn && dn.added), w: r.form.interfaces[0] ? rowIfName(r.form.interfaces[0]) : '', l: r.form.interfaces[1] ? rowIfName(r.form.interfaces[1]) : '' } }, items: [] };
+    LOST = { log: { p: { intf: r.added.intf > 0, grp: r.added.grp, n: r.added.pol, a: r.added.addr, s: r.added.svc, k: r.skipped, nat: r.added.nat, deny: !!(dn && dn.added), w: r.form.interfaces[0] ? rowIfName(r.form.interfaces[0]) : '', l: r.form.interfaces[1] ? rowIfName(r.form.interfaces[1]) : '' } }, items: [] };
     renderLost();
     return true;
   }
@@ -432,7 +442,7 @@
   function sendToSwitch() {
     const h = G.switchHandoff(F);
     if (!h) return false;
-    try { localStorage.setItem('_netAnalyzer_swParsedModel', JSON.stringify({ ts: Date.now(), parsed: h.parsed, vendor: h.parsed.vendor, name: h.parsed.sys.hostname })); } catch (e) { say('fg.to_sw_fail', {}, true); return false; }
+    try { localStorage.setItem('_netAnalyzer_swParsedModel', JSON.stringify({ ts: Date.now(), parsed: h.parsed, vendor: h.parsed.vendor, name: h.parsed.sys.hostname, from: 'fwgen' })); } catch (e) { say('fg.to_sw_fail', {}, true); return false; }
     const w = window.open('switch-config-generator.html', '_blank');
     if (!w) { try { localStorage.removeItem('_netAnalyzer_swParsedModel'); } catch (e) {} say('fg.to_sw_fail', {}, true); return false; }
     try { w.opener = null; } catch (e) {}
@@ -507,6 +517,7 @@
     document.addEventListener('click', e => {
       const t = e.target && e.target.closest ? e.target : null; if (!t) return;
       if (t.closest('[data-fg-regen]')) { generate(); return; }
+      if (t.closest('[data-fg-gogen]')) { $('fg-gen-card').scrollIntoView({ block: 'start', behavior: 'smooth' }); $('fg-gen').focus({ preventScroll: true }); return; }
       if (t.closest('[data-fg-lansug]')) { const r = lanRow(); if (r && LAN_SUG) { r.ip = LAN_SUG.ip; LAN_SUG.ip = ''; markDirty(); renderAll(); } }
       const add = t.closest('[data-fg-lanadd]');
       if (add && LAN_SUG && LAN_SUG.alts) {
