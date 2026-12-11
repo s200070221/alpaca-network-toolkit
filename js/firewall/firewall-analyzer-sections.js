@@ -1428,7 +1428,7 @@ function buildConvPortMapHtml(o){
     const cur=o.sug.map[sp.name]||'';
     const opts=`<option value="">${tr('pm.unmapped_opt')}</option>`+m.ports.map(p=>`<option value="${esc(p.name)}"${p.name===cur?' selected':''}>${esc(p.name)} (${esc(p.speed)} ${esc(p.media)})${esc(tag(p))}</option>`).join('');
     const ws=(byPort[sp.name]||[]).map(w=>`<div style="color:var(--orange)">⚠ ${pmWarnText(w)}</div>`).join('');
-    h+=`<tr${unused?' data-pm-unused style="opacity:.6"':''}><td class="mono">${esc(sp.name)}</td><td style="font-size:11px">${use||'-'}</td><td class="mono" style="font-size:11px;white-space:normal;max-width:260px">${esc(pmAddrText(u))||'-'}</td><td style="font-size:11px">${esc(pmRefsText(u))||'-'}</td><td><select data-pm="port" data-src="${esc(sp.name)}" style="${sel}">${opts}</select></td><td style="font-size:11px">${ws||'-'}</td></tr>`;
+    h+=`<tr${unused?' data-pm-unused style="opacity:.6"':''}><td class="mono">${esc(sp.name)}</td><td style="font-size:11px">${use||'-'}</td><td class="mono" style="font-size:11px;white-space:normal;max-width:260px">${esc(pmAddrText(u))||'-'}</td><td style="font-size:11px">${esc(pmRefsText(u))||'-'}</td><td><select data-pm="port" data-src="${esc(sp.name)}" style="${sel}">${opts}</select></td><td style="font-size:11px;white-space:normal;max-width:none;min-width:220px">${ws||'-'}</td></tr>`;
   });
   h+='</tbody></table></div>';
   const srcNames=new Set(o.sug.ports.map(p=>p.name));

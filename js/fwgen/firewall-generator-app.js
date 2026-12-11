@@ -205,6 +205,8 @@
     const el = $('fg-lost');
     el.hidden = !LOST;
     if (!LOST) return;
+    // log 帶入的訊息（UX87）也放頁首，與防火牆分析帶入一致
+    if (LOST.log) { el.textContent = T(LOST.log.k, LOST.log.p) + (LOST.log.p.nat ? ' ' + T('fg.from_log_nat', LOST.log.p) : ''); return; }
     el.innerHTML = `${esc(LOST.design ? T('fg.from_design', { n: F.interfaces.length }) : T('fg.from_fw', { host: LOST.host, vendor: LOST.vendor }))}`
       + (LOST.items.length ? `<br><b>${esc(tr('fg.lost_title'))}</b><ul>${LOST.items.map(x => `<li>${esc(T('fg.lost_' + x.k, { n: x.n, names: x.names.join(', ') + (x.n > x.names.length ? ' …' : '') }))}</li>`).join('')}</ul>` : '');
   }
@@ -415,11 +417,12 @@
     const rows = d && Array.isArray(d.rows) ? d.rows.slice(0, 200).filter(r => r && typeof r === 'object')
       .map(r => ({ src: String(r.src || ''), dst: String(r.dst || ''), proto: String(r.proto || ''), port: String(r.port || ''), count: Number.isFinite(+r.count) ? +r.count : 1 })) : [];
     if (!rows.length) return false;
-    const r = G.logRowsToForm(empty(), rows, 0, { ports: logPorts(empty()) });
+    const r = G.logRowsToForm(empty(), rows, 0, { ports: logPorts(empty()), merge: d.merge === true });
     if (!r.added.pol) return false;
     loadForm(r.form);
     if (r.added.intf) { LAN_SUG = G.lanSuggest(rows); renderLanSug(); }
-    say(r.added.intf ? 'fg.from_log_intf' : 'fg.from_log', { n: r.added.pol, a: r.added.addr, s: r.added.svc, k: r.skipped, w: r.form.interfaces[0] ? rowIfName(r.form.interfaces[0]) : '', l: r.form.interfaces[1] ? rowIfName(r.form.interfaces[1]) : '' });
+    LOST = { log: { k: r.added.intf ? 'fg.from_log_intf' : 'fg.from_log', p: { n: r.added.pol, a: r.added.addr, s: r.added.svc, k: r.skipped, nat: r.added.nat, w: r.form.interfaces[0] ? rowIfName(r.form.interfaces[0]) : '', l: r.form.interfaces[1] ? rowIfName(r.form.interfaces[1]) : '' } }, items: [] };
+    renderLost();
     return true;
   }
   // 從防火牆分析帶入（XN265）

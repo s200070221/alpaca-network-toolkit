@@ -200,6 +200,7 @@ section.card{scroll-margin-top:64px}
 .exp-menu-panel button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:7px 10px;cursor:pointer;color:var(--text);font-family:inherit;font-size:12px;font-weight:600}
 .exp-menu-panel button:hover,.exp-menu-panel button:focus-visible{background:var(--surface2)}
 .exp-menu-panel small{display:block;font-size:11px;font-weight:400;color:var(--text-dim);margin-top:2px;white-space:normal}
+#fw-draft-box{scroll-margin-top:72px}
 @media (max-width:720px){.next-bar>*{flex:none}.next-bar>[data-zero-note]{flex:1 1 100%;min-width:0}.nb-nav{margin-left:0}.nb-nav button{min-height:32px}.exp-menu[open]{flex-basis:100%}.exp-menu-panel{position:static;width:auto;margin-top:6px;box-shadow:none}.exp-menu-panel button{min-height:32px}}
 
 </style>
@@ -573,7 +574,7 @@ section.card{scroll-margin-top:64px}
       <summary id="t-fwd-title" style="cursor:pointer;font-weight:600"></summary>
       <div class="hint" id="fwd-hint"></div>
       <div id="fwd-list" class="geo-risk-checks"></div>
-      <div class="btn-row"><button class="btn" id="btn-fwd-all"></button><button class="btn" id="btn-fwd-none"></button><span id="fwd-count" style="font-size:11px;color:var(--text-dim)"></span><button class="btn" id="btn-fwd-send" style="margin-left:auto"></button></div>
+      <div class="btn-row"><button class="btn" id="btn-fwd-all"></button><button class="btn" id="btn-fwd-none"></button><span id="fwd-count" style="font-size:11px;color:var(--text-dim)"></span><label id="fwd-merge-lbl" style="margin-left:auto;font-size:12px;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" id="fwd-merge"><span id="t-fwd-merge"></span></label><button class="btn" id="btn-fwd-send"></button></div>
     </details>
     <div class="tbl-wrap"><table id="results-table"><thead></thead><tbody></tbody></table></div>
   </section>

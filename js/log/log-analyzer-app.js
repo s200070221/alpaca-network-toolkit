@@ -1098,7 +1098,7 @@ document.getElementById('btn-fw-batch').onclick = sendFwBatchQuery;
 document.getElementById('btn-fw-draft').onclick = openFwDraftPanel;
 document.getElementById('btn-fwd-all').onclick = () => setFwDraftAll(true);
 document.getElementById('btn-fwd-none').onclick = () => setFwDraftAll(false);
-document.getElementById('btn-fwd-send').onclick = () => sendFwRuleDraft(pickDraftRows(FW_DRAFT.rows, FW_DRAFT.checked));
+document.getElementById('btn-fwd-send').onclick = () => sendFwRuleDraft(pickDraftRows(FW_DRAFT.rows, FW_DRAFT.checked), document.getElementById('fwd-merge').checked);
 document.getElementById('btn-export-file-metadata').onclick = doExportFileMetadata;
 document.getElementById('btn-mitre-layer').onclick = () => doExportMitreLayer();
 document.getElementById('btn-export-ioc').onclick = () => doExportIOCs();

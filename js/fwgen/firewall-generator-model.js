@@ -748,7 +748,7 @@
     const f = JSON.parse(JSON.stringify(form)), lim = max || LOG_MAX_POL;
     const addrN = new Set(f.addresses.map(a => String(a.name || '').trim())), svcN = new Set(f.services.map(s => String(s.name || '').trim()));
     const polN = new Set(f.policies.map(p => String(p.name || '').trim()));
-    const added = { addr: 0, svc: 0, pol: 0, intf: 0 };
+    const added = { addr: 0, svc: 0, pol: 0, intf: 0, nat: 0 };
     let skipped = 0, auto = null;
     const P = opts && opts.ports;
     if (!f.interfaces.length && P && P.wan && P.lan && P.wan !== P.lan) {
@@ -780,7 +780,20 @@
       if (g) { if (!g.srcs.includes(r.src)) g.srcs.push(r.src); g.count += +r.count || 1; }
       else groups.set(k, { dst: r.dst, proto, port, srcs: [r.src], count: +r.count || 1 });
     });
-    const list2 = [...groups.values()].sort((a, b) => b.count - a.count);
+    let list2 = [...groups.values()];
+    // 合併（UX87）：來源介面、目的介面、協定、埠相同的群組合成一條，來源與目的取聯集（範圍比逐筆大）
+    if (opts && opts.merge === true) {
+      const mg = new Map();
+      list2.forEach(g => {
+        const si = [...new Set(g.srcs.map(intfOf))], k = (si.length === 1 ? si[0] : '*') + '|' + intfOf(g.dst) + '|' + g.proto + '|' + g.port, m = mg.get(k);
+        if (m) { g.srcs.forEach(x => { if (!m.srcs.includes(x)) m.srcs.push(x); }); if (!m.dsts.includes(g.dst)) m.dsts.push(g.dst); m.count += g.count; }
+        else mg.set(k, { dsts: [g.dst], proto: g.proto, port: g.port, srcs: g.srcs.slice(), count: g.count });
+      });
+      list2 = [...mg.values()];
+    } else list2.forEach(g => { g.dsts = [g.dst]; });
+    list2.sort((a, b) => b.count - a.count);
+    // 出網規則預設勾來源 NAT（UX87）：目的介面為 WAN 角色且目的不是私有位址
+    const wanN = new Set(f.interfaces.filter(r => r.role === 'wan').map(rowIfName).filter(Boolean));
     skipped += Math.max(0, list2.length - lim);
     // 放在「全部拒絕」規則之前，否則新規則一定被它擋住
     const catchAll = f.policies.findIndex(p => p.action === 'deny' && isAnyList(list(p.srcAddr)) && isAnyList(list(p.dstAddr)) && isAnyList(list(p.service)));
@@ -789,9 +802,10 @@
     list2.slice(0, lim).forEach(g => {
       while (polN.has('log-' + seq)) seq++;
       const name = 'log-' + seq; polN.add(name);
-      const si = [...new Set(g.srcs.map(intfOf))];
-      neu.push({ name, src: si.length === 1 ? si[0] : '', dst: intfOf(g.dst), srcAddr: g.srcs.map(host).join(', '), dstAddr: host(g.dst), service: svc(g.proto, g.port), action: 'accept', nat: false, log: true });
-      added.pol++;
+      const si = [...new Set(g.srcs.map(intfOf))], di = [...new Set(g.dsts.map(intfOf))], dst = di.length === 1 ? di[0] : '';
+      const nat = !!dst && wanN.has(dst) && g.dsts.every(x => !PRIV_RE.test(x));
+      neu.push({ name, src: si.length === 1 ? si[0] : '', dst, srcAddr: g.srcs.map(host).join(', '), dstAddr: g.dsts.map(host).join(', '), service: svc(g.proto, g.port), action: 'accept', nat, log: true });
+      added.pol++; if (nat) added.nat++;
     });
     if (catchAll >= 0) f.policies.splice(catchAll, 0, ...neu); else f.policies.push(...neu);
     return { form: f, added, skipped };

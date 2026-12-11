@@ -942,11 +942,12 @@ function pickDraftRows(rows, checked) {
   return (rows || []).filter((r, i) => !!(checked && checked[i]));
 }
 // rows：面板勾選後的列（XN289）
-function sendFwRuleDraft(rows) {
+// merge（UX87）：產生器把相同介面與服務的流量合成一條規則
+function sendFwRuleDraft(rows, merge) {
   const b = { rows: rows || [] };
   if (!b.rows.length) { alert(tr('fwq.rule_draft_none')); return; }
   // 一次性交接 key（TTL 見 toolkit-common TK_HANDOFF_TTL），彈出視窗被攔截時立刻清掉
-  try { localStorage.setItem('_netAnalyzer_fwRuleDraft', JSON.stringify({ ts: Date.now(), rows: b.rows })); } catch (e) { alert(tr('err.storage_full')); return; }
+  try { localStorage.setItem('_netAnalyzer_fwRuleDraft', JSON.stringify({ ts: Date.now(), rows: b.rows, merge: merge === true })); } catch (e) { alert(tr('err.storage_full')); return; }
   const w = window.open('firewall-config-generator.html', '_blank');
   if (!w) { try { localStorage.removeItem('_netAnalyzer_fwRuleDraft'); } catch (e) {} alert(tr('err.popup_blocked')); }
 }

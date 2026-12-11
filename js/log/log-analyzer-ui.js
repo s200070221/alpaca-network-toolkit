@@ -1199,6 +1199,8 @@ function renderFwDraft() {
   document.getElementById('btn-fwd-all').textContent = tr('fwq.draft_all');
   document.getElementById('btn-fwd-none').textContent = tr('fwq.draft_none');
   document.getElementById('btn-fwd-send').textContent = tr('fwq.draft_send');
+  document.getElementById('t-fwd-merge').textContent = tr('fwq.draft_merge');
+  document.getElementById('fwd-merge-lbl').title = tr('fwq.draft_merge_d');
   const cut = FW_DRAFT.total > FW_DRAFT.rows.length ? ' ' + tr('fwq.draft_cut').replace('{total}', FW_DRAFT.total).replace('{n}', FW_DRAFT.rows.length) : '';
   document.getElementById('fwd-hint').textContent = tr('fwq.draft_hint') + cut;
   list.innerHTML = FW_DRAFT.rows.map((r, i) => `<label style="display:block" class="mono"><input type="checkbox" data-fwd="${i}"${FW_DRAFT.checked[i] ? ' checked' : ''}> ${esc(r.src)} → ${esc(r.dst)} ${esc(r.proto)}/${esc(r.port)} <span style="color:var(--text-dim)">×${esc(r.count)}</span></label>`).join('');
