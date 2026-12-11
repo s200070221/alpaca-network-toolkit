@@ -180,8 +180,11 @@ body[data-theme="light"] .notice{color:#92400e}
 @keyframes matrixDrop{0%{transform:translateY(-120%);}100%{transform:translateY(110vh);}}
 
 /* ── 表單驗證 UI ── */
-.validation-panel{position:fixed;bottom:72px;right:20px;z-index:5000;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;max-width:320px;max-height:400px;overflow-y:auto;box-shadow:0 4px 16px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .2s;font-size:11px}
+.validation-panel{position:fixed;bottom:104px;right:20px;z-index:5000;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;max-width:320px;max-height:400px;overflow-y:auto;box-shadow:0 4px 16px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .2s;font-size:11px}
 .validation-panel.show{opacity:1;pointer-events:auto}
+/* 匯入驗證框放在羊駝與羊駝提示上方（UX88），各寬度跟著 .mini-alpaca／.mini-alpaca-hint 的位置 */
+@media(max-width:1439px){.validation-panel{bottom:160px}}
+@media(max-width:720px){.validation-panel{bottom:152px}}
 .validation-panel h3{font-size:12px;font-weight:700;margin-bottom:8px;color:var(--accent)}
 .validation-item{margin-bottom:6px;padding:6px;border-radius:4px;border-left:3px solid;font-family:Menlo,'Courier New',monospace}
 .validation-item.error{border-color:var(--red);background:rgba(239,68,68,.1);color:var(--red)}

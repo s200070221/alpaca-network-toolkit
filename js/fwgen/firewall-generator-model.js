@@ -820,7 +820,9 @@
     const vlans = [], seen = new Set(), byPort = new Map();
     rows.forEach(r => {
       const id = String(+r.vlan), port = String(r.port).trim();
-      if (!seen.has(id)) { seen.add(id); vlans.push({ id, name: (String(r.alias || '').trim() || rowIfName(r)).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 32) || 'VLAN' + id }); }
+      // 名稱只留英數字＿－；別名過濾後沒有英數字（例如中文別名）時改用介面名稱，再不行用 VLAN<編號>（UX88）
+      const clean = v => { const t = String(v || '').trim().replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 32); return /[A-Za-z0-9]/.test(t) ? t : ''; };
+      if (!seen.has(id)) { seen.add(id); vlans.push({ id, name: clean(r.alias) || clean(rowIfName(r)) || 'VLAN' + id }); }
       if (!byPort.has(port)) byPort.set(port, []);
       if (!byPort.get(port).includes(id)) byPort.get(port).push(id);
     });

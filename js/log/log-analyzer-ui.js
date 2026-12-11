@@ -1186,6 +1186,9 @@ function openFwDraftPanel() {
   renderFwDraft();
   const box = document.getElementById('fw-draft-box');
   box.hidden = false; box.open = true;
+  // 捲動時讓開頂端黏住的提示列（手機寬度為兩列，UX88）
+  const nb = document.querySelector('.next-bar');
+  if (nb && getComputedStyle(nb).display !== 'none') box.style.scrollMarginTop = Math.ceil(nb.getBoundingClientRect().height + 8) + 'px';
   if (box.scrollIntoView) box.scrollIntoView({ block: 'nearest' });
 }
 function setFwDraftAll(v) { FW_DRAFT.checked = FW_DRAFT.rows.map(() => v); renderFwDraft(); }
