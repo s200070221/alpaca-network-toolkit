@@ -2822,6 +2822,34 @@ function onParsed(){
   }
   window.downloadConv=downloadConv;
   // 汰換交接包（XN288）：工單、轉換結果、轉換報告、埠對應表打包成一個 zip；工單與對應表都用精靈目前的對應（UX86）
+  // 回退計畫（XN294）：備份與還原指令只列有把握的廠牌，其餘寫「用該廠牌管理介面」
+  const ROLLBACK_CMD={
+    fortigate:['execute backup config tftp <file> <server>','execute restore config tftp <file> <server>'],
+    ciscoasa:['copy running-config tftp:','copy tftp: startup-config\nreload'],
+    paloalto:['save config to <file>','load config from <file>\ncommit'],
+    juniper:['save /var/tmp/<file>','load override /var/tmp/<file>\ncommit']
+  };
+  function _rollbackMd(target,modelId,origName){
+    if(!PARSED)return null;
+    const f=FwPortMap.rollbackFacts(PARSED), colon=tkCjkUi()?'：':': ', sv=_CONV_NAMES[_pm.src]||PARSED.vendor||_pm.src, tv=_CONV_NAMES[target]||target;
+    const T=(k,o)=>{ let s=tr(k); Object.keys(o||{}).forEach(x=>{ s=s.split('{'+x+'}').join(String(o[x])); }); return s; };
+    const cmd=ROLLBACK_CMD[_pm.src];
+    const L=[`# ${tr('rb.title')}`,'',
+      `- ${tr('rb.device')}${colon}${f.host}`+(f.model&&f.model!=='-'?tkParen(f.model):''),
+      `- ${sv} → ${tv}`+(modelId?tkParen(modelId):''),'',
+      `## ${tr('rb.pre')}`,'',
+      `1. ${tr('rb.pre_backup')}`+(cmd?`\n\n   \`\`\`\n   ${cmd[0].split('\n').join('\n   ')}\n   \`\`\``:''),
+      `2. ${T('rb.pre_counts',{i:f.interfaces,r:f.routes,p:f.policies,n:f.nat,v:f.vpn})}`,
+      `3. ${T('rb.pre_orig',{file:origName})}`,'',
+      `## ${tr('rb.post')}`,'',
+      `1. ${tr('rb.post_counts')}`,
+      `2. ${tr('rb.post_test')}`,'',
+      `## ${tr('rb.back')}`,'',
+      `1. ${tr('rb.back_cable')}`,
+      `2. `+(cmd?tr('rb.back_restore')+`\n\n   \`\`\`\n   ${cmd[1].split('\n').join('\n   ')}\n   \`\`\``:T('rb.back_generic',{vendor:sv})),
+      `3. ${tr('rb.back_arp')}`,''];
+    return L.join('\n');
+  }
   function buildConvBundle(){
     const st=_wzState();
     if(!st.converted||!_pm.model||!window.ToolkitData)return null;
@@ -2831,6 +2859,9 @@ function onParsed(){
     files.push({name:`converted.${CONV_EXT[CONV_TARGET]||'txt'}`,text:CONV_RESULT});
     if(html!=null)files.push({name:'conversion_report.html',text:html});
     if(csv!=null)files.push({name:'portmap.csv',text:csv});
+    // 原設定與回退計畫（XN294）：原設定是使用者自己的檔案，只放進本機下載的 zip
+    const orig=_convRawMap()[_pm.src], on=`original.${CONV_EXT[_pm.src]||'txt'}`;
+    if(typeof orig==='string'&&orig){ files.push({name:on,text:orig}); const rb=_rollbackMd(_pm.target,_pm.model,on); if(rb)files.push({name:'rollback.md',text:rb}); }
     return files;
   }
   function downloadConvBundle(){

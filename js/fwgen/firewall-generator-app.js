@@ -114,7 +114,7 @@
     box.innerHTML = `<b>${esc(T('fg.errs_title', { n: ERRS.length }))}</b><ul>` + ERRS.map(e => `<li><a href="#" data-goto="${e.sec}" data-row="${e.row}">`
       + (e.sec === 'base' ? '' : esc(T('fg.at', { sec: tr(SECS[e.sec].title), row: e.row + 1 }))) + esc(T('fg.err_' + e.code, { v: e.arg })) + '</a></li>').join('') + '</ul>';
   }
-  function renderAll() { renderBase(); SEC_ORDER.forEach(renderSec); renderLists(); renderErrs(); renderLanSug(); }
+  function renderAll() { renderBase(); SEC_ORDER.forEach(renderSec); renderLists(); renderErrs(); renderLanSug(); $('fg-to-sw').hidden = !G.switchHandoff(F); }
   // log 草稿的 LAN 位址建議（XN283）：LAN 介面 IP 仍空白時才顯示
   function lanRow() { return F.interfaces.find(i => i.role === 'lan' && G.ifMode(i) === 'static' && !String(i.ip || '').trim()); }
   // 其他內部網段（UX85）：取型號資料埠中還沒被介面使用的第一個；沒有型號資料時用慣用名稱
@@ -206,7 +206,7 @@
     el.hidden = !LOST;
     if (!LOST) return;
     // log 帶入的訊息（UX87）也放頁首，與防火牆分析帶入一致
-    if (LOST.log) { el.textContent = T(LOST.log.k, LOST.log.p) + (LOST.log.p.nat ? ' ' + T('fg.from_log_nat', LOST.log.p) : ''); return; }
+    if (LOST.log) { el.textContent = T(LOST.log.k, LOST.log.p) + (LOST.log.p.nat ? ' ' + T('fg.from_log_nat', LOST.log.p) : '') + (LOST.log.p.deny ? ' ' + tr('fg.from_log_deny') : ''); return; }
     el.innerHTML = `${esc(LOST.design ? T('fg.from_design', { n: F.interfaces.length }) : T('fg.from_fw', { host: LOST.host, vendor: LOST.vendor }))}`
       + (LOST.items.length ? `<br><b>${esc(tr('fg.lost_title'))}</b><ul>${LOST.items.map(x => `<li>${esc(T('fg.lost_' + x.k, { n: x.n, names: x.names.join(', ') + (x.n > x.names.length ? ' …' : '') }))}</li>`).join('')}</ul>` : '');
   }
@@ -419,10 +419,24 @@
     if (!rows.length) return false;
     const r = G.logRowsToForm(empty(), rows, 0, { ports: logPorts(empty()), merge: d.merge === true });
     if (!r.added.pol) return false;
+    // 最後加一條全部拒絕並記錄（XN292，沿用範本 deny_log）
+    const dn = d.deny === true ? G.applyTemplate(r.form, 'deny_log') : null;
+    if (dn && dn.added) r.form = dn.form;
     loadForm(r.form);
     if (r.added.intf) { LAN_SUG = G.lanSuggest(rows); renderLanSug(); }
-    LOST = { log: { k: r.added.intf ? 'fg.from_log_intf' : 'fg.from_log', p: { n: r.added.pol, a: r.added.addr, s: r.added.svc, k: r.skipped, nat: r.added.nat, w: r.form.interfaces[0] ? rowIfName(r.form.interfaces[0]) : '', l: r.form.interfaces[1] ? rowIfName(r.form.interfaces[1]) : '' } }, items: [] };
+    LOST = { log: { k: r.added.intf ? 'fg.from_log_intf' : 'fg.from_log', p: { n: r.added.pol, a: r.added.addr, s: r.added.svc, k: r.skipped, nat: r.added.nat, deny: !!(dn && dn.added), w: r.form.interfaces[0] ? rowIfName(r.form.interfaces[0]) : '', l: r.form.interfaces[1] ? rowIfName(r.form.interfaces[1]) : '' } }, items: [] };
     renderLost();
+    return true;
+  }
+  // VLAN 送到交換器設定產生器（XN293）：沿用 _netAnalyzer_swParsedModel 交接，新分頁被擋下時立刻清掉
+  function sendToSwitch() {
+    const h = G.switchHandoff(F);
+    if (!h) return false;
+    try { localStorage.setItem('_netAnalyzer_swParsedModel', JSON.stringify({ ts: Date.now(), parsed: h.parsed, vendor: h.parsed.vendor, name: h.parsed.sys.hostname })); } catch (e) { say('fg.to_sw_fail', {}, true); return false; }
+    const w = window.open('switch-config-generator.html', '_blank');
+    if (!w) { try { localStorage.removeItem('_netAnalyzer_swParsedModel'); } catch (e) {} say('fg.to_sw_fail', {}, true); return false; }
+    try { w.opener = null; } catch (e) {}
+    say('fg.to_sw_sent', { n: h.n, p: h.p });
     return true;
   }
   // 從防火牆分析帶入（XN265）
@@ -517,6 +531,7 @@
     $('fg-csv-tpl').addEventListener('click', csvTemplate);
     $('fg-csv-export').addEventListener('click', csvExport);
     $('fg-csv-import').addEventListener('click', () => $('fg-csv-file').click());
+    $('fg-to-sw').addEventListener('click', sendToSwitch);
     $('fg-csv-file').addEventListener('change', e => { csvImport(e.target.files[0]); e.target.value = ''; });
     $('fg-changes-copy').addEventListener('click', () => {
       const b = $('fg-changes-copy'), txt = $('fg-changes-text').textContent, done = () => { b.textContent = tr('fg.copied'); setTimeout(() => { b.textContent = tr('fg.chg_copy'); }, 1500); };
@@ -546,6 +561,6 @@
     if (lg && fromLog(lg)) return;
     if (/[?&]demo=1(?:&|$)/.test(location.search)) { loadForm(G.demoForm()); generate(); }
   }
-  window.FwGenApp = { redraw: () => { fillStatic(); renderAll(); renderOut(); }, generate, loadForm, fromAnalyzer, applyTpl, importText: t => importForm(new Blob([t])), csvImportText, fromLog, pasteAdd, changes: () => ORIG ? G.formChanges(ORIG, F) : null, getForm: () => F, getOutput: () => OUT, setLang };
+  window.FwGenApp = { redraw: () => { fillStatic(); renderAll(); renderOut(); }, generate, loadForm, fromAnalyzer, applyTpl, importText: t => importForm(new Blob([t])), csvImportText, fromLog, pasteAdd, changes: () => ORIG ? G.formChanges(ORIG, F) : null, getForm: () => F, sendToSwitch, getOutput: () => OUT, setLang };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

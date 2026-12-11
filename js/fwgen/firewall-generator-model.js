@@ -811,7 +811,27 @@
     return { form: f, added, skipped };
   }
 
-  const api = { IF_MODES, ifMode, unreachableRoutes, formToCsv, csvToForm, parsePasteAddresses, parsePasteServices, shadowedPolicies, formChanges, healthMarks, logRowsToForm, lanSuggest, noIpInterfaces, addLanSubnet, LOG_MAX_POL, TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
+  // 送到交換器設定產生器（XN293）：VLAN 子介面 → 交換器 VLAN；每個帶 VLAN 的防火牆實體埠對應一個交換器 trunk 埠。
+  // 形狀與拓樸設計頁 generatorModel() 相同；交換器廠牌與埠名為預設值，使用者在產生器改成實際的
+  function switchHandoff(form) {
+    const f = form || {}, host = String(f.hostname || '').trim() || 'FW-1';
+    const rows = (f.interfaces || []).filter(r => /^\d+$/.test(String(r.vlan || '').trim()) && +r.vlan >= 1 && +r.vlan <= 4094 && String(r.port || '').trim());
+    if (!rows.length) return null;
+    const vlans = [], seen = new Set(), byPort = new Map();
+    rows.forEach(r => {
+      const id = String(+r.vlan), port = String(r.port).trim();
+      if (!seen.has(id)) { seen.add(id); vlans.push({ id, name: (String(r.alias || '').trim() || rowIfName(r)).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 32) || 'VLAN' + id }); }
+      if (!byPort.has(port)) byPort.set(port, []);
+      if (!byPort.get(port).includes(id)) byPort.get(port).push(id);
+    });
+    const interfaces = [...byPort.entries()].map(([port, ids], i) => {
+      const v = ids.sort((a, b) => a - b).join(',');
+      return { name: 'GigabitEthernet1/0/' + (i + 1), type: 'physical', mode: 'trunk', vlans: v, vlan: v, nativeVlan: '', desc: ('to ' + host + ' ' + port).slice(0, 80), shutdown: false };
+    });
+    return { parsed: { vendor: 'cisco', sys: { hostname: (host + '-SW').slice(0, 63) }, vlans, interfaces, lacp: [] }, n: vlans.length, p: interfaces.length };
+  }
+
+  const api = { switchHandoff, IF_MODES, ifMode, unreachableRoutes, formToCsv, csvToForm, parsePasteAddresses, parsePasteServices, shadowedPolicies, formChanges, healthMarks, logRowsToForm, lanSuggest, noIpInterfaces, addLanSubnet, LOG_MAX_POL, TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
   if (typeof window !== 'undefined') window.FwGenModel = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

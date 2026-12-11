@@ -470,7 +470,12 @@
   // 埠對應表 CSV（XN44）與轉換前後稽核比對（XN45）在共用 toolkit-data.js
   const { buildMapCsv, parseMapCsv, applyMapRows, compareAudit } = ToolkitData;
 
-  const api = { portNeed, fitModels, replacementPlan, replacementRows, replacementWorkOrder, vendorName, natEntries, compareNat, vendorKey, modelsOf, getModel, sourcePorts, portUsage, detectSourceModel, reservedOf, suggestMap, portMapWarnings, applyMap, verifyConversion, sampleIp, sampleSvc, VERIFY_MAX, buildMapCsv, parseMapCsv, applyMapRows, compareAudit };
+  // 回退計畫用的數量（XN294）：切換前記錄、切換後比對
+  function rollbackFacts(parsed) {
+    const p = parsed || {}, n = k => Array.isArray(p[k]) ? p[k].length : 0, di = p.deviceInfo || {};
+    return { host: String(di.hostname || 'firewall'), model: String(di.model || ''), interfaces: n('interfaces'), routes: n('routes'), policies: n('policies'), nat: n('nat'), vpn: n('vpn') };
+  }
+  const api = { rollbackFacts, portNeed, fitModels, replacementPlan, replacementRows, replacementWorkOrder, vendorName, natEntries, compareNat, vendorKey, modelsOf, getModel, sourcePorts, portUsage, detectSourceModel, reservedOf, suggestMap, portMapWarnings, applyMap, verifyConversion, sampleIp, sampleSvc, VERIFY_MAX, buildMapCsv, parseMapCsv, applyMapRows, compareAudit };
   if (typeof window !== 'undefined') window.FwPortMap = api;
   return api;
 })();

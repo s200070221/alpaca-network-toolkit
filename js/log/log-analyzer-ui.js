@@ -1180,7 +1180,9 @@ function openFwDraftPanel() {
   const filtered = filterEventsBySourceFile(filterEventsByTimeRange(filterEvents(EVENTS, document.getElementById('results-search').value.trim()), TIMELINE_RANGE_FILTER), RESULTS_FILE_FILTER);
   const b = buildFwRuleDraft(filtered);
   if (!b.rows.length) { resetFwDraft(); alert(tr('fwq.rule_draft_none')); return; }
-  FW_DRAFT = { rows: b.rows, checked: b.rows.map(() => true), total: b.total, key: fwDraftKey() };
+  // 已有防火牆設定對照結果時（XN291），設定上已放行的列預設不勾
+  const vs = draftVerdicts(b.rows, FW_VERDICTS);
+  FW_DRAFT = { rows: b.rows, verdicts: vs, checked: vs.map(v => v !== 'accept'), total: b.total, key: fwDraftKey() };
   renderFwDraft();
   const box = document.getElementById('fw-draft-box');
   box.hidden = false; box.open = true;
@@ -1201,9 +1203,13 @@ function renderFwDraft() {
   document.getElementById('btn-fwd-send').textContent = tr('fwq.draft_send');
   document.getElementById('t-fwd-merge').textContent = tr('fwq.draft_merge');
   document.getElementById('fwd-merge-lbl').title = tr('fwq.draft_merge_d');
+  document.getElementById('t-fwd-deny').textContent = tr('fwq.draft_deny');
   const cut = FW_DRAFT.total > FW_DRAFT.rows.length ? ' ' + tr('fwq.draft_cut').replace('{total}', FW_DRAFT.total).replace('{n}', FW_DRAFT.rows.length) : '';
-  document.getElementById('fwd-hint').textContent = tr('fwq.draft_hint') + cut;
-  list.innerHTML = FW_DRAFT.rows.map((r, i) => `<label style="display:block" class="mono"><input type="checkbox" data-fwd="${i}"${FW_DRAFT.checked[i] ? ' checked' : ''}> ${esc(r.src)} → ${esc(r.dst)} ${esc(r.proto)}/${esc(r.port)} <span style="color:var(--text-dim)">×${esc(r.count)}</span></label>`).join('');
+  const vs = FW_DRAFT.verdicts || [];
+  document.getElementById('fwd-hint').textContent = tr('fwq.draft_hint') + cut + (vs.some(Boolean) ? ' ' + tr('fwq.draft_v_hint') : '');
+  const VC = { accept: 'var(--green)', deny: 'var(--red)', mixed: 'var(--orange)', unknown: 'var(--text-dim)' };
+  list.innerHTML = FW_DRAFT.rows.map((r, i) => `<label style="display:block" class="mono"><input type="checkbox" data-fwd="${i}"${FW_DRAFT.checked[i] ? ' checked' : ''}> ${esc(r.src)} → ${esc(r.dst)} ${esc(r.proto)}/${esc(r.port)} <span style="color:var(--text-dim)">×${esc(r.count)}</span>`
+    + (vs[i] ? ` <span data-fwd-v="${esc(vs[i])}" style="font-size:11px;color:${VC[vs[i]]}">${esc(tr('fwq.draft_v_' + vs[i]))}</span>` : '') + `</label>`).join('');
   list.querySelectorAll('input[data-fwd]').forEach(cb => { cb.onchange = () => { FW_DRAFT.checked[+cb.dataset.fwd] = cb.checked; updateFwDraftCount(); }; });
   updateFwDraftCount();
 }
