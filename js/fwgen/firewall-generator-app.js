@@ -230,7 +230,10 @@
       li.push(tr('fg.from_log_chk'));
       // 略過的流量與原因（XN297）
       const sk = LOST.log.skip || [], flow = x => x.src || x.dst ? `${x.src} → ${x.dst} ${x.proto}${x.port ? '/' + x.port : ''} ×${x.count}${tr('fg.colon')}` : '';
-      const skHtml = sk.length ? `<details data-fg-skip><summary>${esc(T('fg.skip_title', { n: sk.length }))}</summary><ul>${sk.map(x => `<li>${esc(flow(x) + tr('fg.skip_' + x.why))}</li>`).join('')}</ul></details>` : '';
+      // 重繪前記住展開狀態（UX90），切換語言時不會收合
+      const prev = el.querySelector('details[data-fg-skip]');
+      if (prev) LOST.log.skipOpen = prev.open;
+      const skHtml = sk.length ? `<details data-fg-skip${LOST.log.skipOpen ? ' open' : ''}><summary>${esc(T('fg.skip_title', { n: sk.length }))}</summary><ul>${sk.map(x => `<li>${esc(flow(x) + tr('fg.skip_' + x.why))}</li>`).join('')}</ul></details>` : '';
       el.innerHTML = `<b>${esc(T('fg.from_log_sum', p))}</b><ul>${li.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${skHtml}<button type="button" class="btn btn-sm" style="margin-top:6px" data-fg-gogen>${esc(tr('fg.go_gen'))}</button>`;
       return;
     }

@@ -853,6 +853,7 @@
   function applyVipSuggest(form, sugs) {
     const f = JSON.parse(JSON.stringify(form)), used = new Set([...f.vips.map(v => v.name), ...f.addresses.map(a => a.name)].map(n => String(n || '').trim()));
     let n = 0;
+    const old = new Set();
     (sugs || []).forEach(s => {
       const p = f.policies[s.row];
       if (!p) return;
@@ -860,9 +861,16 @@
       while (used.has(name)) name = 'VIP_' + s.mapIp + '_' + s.port + '-' + k++;
       used.add(name);
       f.vips.push({ name, extIntf: s.extIntf, extIp: '', mapIp: s.mapIp, proto: s.proto, extPort: s.port, mapPort: s.port });
+      old.add(String(p.dstAddr || '').trim());
       p.dstAddr = name; n++;
     });
-    return { form: f, added: n };
+    // 原本的目的物件若是 log 帶入建立的 H_<IP>、且已沒有規則或群組參照，一併移除（UX90）
+    const refs = new Set();
+    f.policies.forEach(p => list(p.srcAddr).concat(list(p.dstAddr)).forEach(x => refs.add(x)));
+    f.addresses.forEach(a => { if (a.kind === 'group') list(a.members).forEach(x => refs.add(x)); });
+    const drop = new Set([...old].filter(x => /^H_\d{1,3}(\.\d{1,3}){3}$/.test(x) && !refs.has(x)));
+    f.addresses = f.addresses.filter(a => !drop.has(String(a.name || '').trim()));
+    return { form: f, added: n, removed: drop.size };
   }
   // log 流量對照規則（XN296）：每筆流量依規則順序找第一條命中的規則；放行算涵蓋，拒絕或沒有命中列為未涵蓋
   function logCoverage(form, rows) {

@@ -2247,6 +2247,11 @@ const Converter = (() => {
       lines.push('exit');
       ruleBlocks.push(lines.join('\n'));
     });
+    // 沒被規則參照的位址物件與群組也宣告（UX90），與其他目標廠牌一致；any／all／none 略過，不支援的類型 addrDecl 回傳 null
+    (parsed.addresses||[]).forEach(a=>{
+      if(!a||(a.category!=='address'&&a.category!=='address-group')||/^(any|all|none)$/i.test(String(a.name||'')))return;
+      addrDecl(a.name,a._vdom,new Set());
+    });
     // 物件先宣告、群組在後（群組成員須已存在；巢狀群組在遞迴時已先輸出子群組）
     if(addrObjLines.length){L.push(...addrObjLines);L.push('');}
     if(addrGrpLines.length){L.push(...addrGrpLines);L.push('');}
