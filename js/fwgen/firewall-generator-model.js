@@ -753,6 +753,9 @@
     const polN = new Set(f.policies.map(p => String(p.name || '').trim()));
     const added = { addr: 0, svc: 0, pol: 0, intf: 0, nat: 0, grp: 0 };
     let skipped = 0, auto = null;
+    // 略過的流量與原因（XN297）：ip 非 IPv4、proto 非 TCP／UDP、port 埠號不正確或為範圍、limit 超過規則上限
+    const skippedRows = [];
+    const skip = (r, why) => { skipped++; if (skippedRows.length < 200) skippedRows.push({ src: String(r && r.src || ''), dst: String(r && r.dst || ''), proto: String(r && r.proto || ''), port: String(r && r.port || ''), count: +(r && r.count) || 1, why }); };
     const P = opts && opts.ports;
     if (!f.interfaces.length && P && P.wan && P.lan && P.wan !== P.lan) {
       // WAN 預設 DHCP（XN287）：log 看不出 WAN 位址，先用 DHCP 讓設定可直接套用
@@ -778,7 +781,9 @@
     const groups = new Map();
     (rows || []).forEach(r => {
       const proto = String(r && r.proto || '').toUpperCase(), port = String(r && r.port || '').trim();
-      if (!r || !isIp(r.src) || !isIp(r.dst) || (proto !== 'TCP' && proto !== 'UDP') || !portSpec(port) || port.indexOf('-') >= 0) { skipped++; return; }
+      if (!r || !isIp(r.src) || !isIp(r.dst)) { skip(r, 'ip'); return; }
+      if (proto !== 'TCP' && proto !== 'UDP') { skip(r, 'proto'); return; }
+      if (!portSpec(port) || port.indexOf('-') >= 0) { skip(r, 'port'); return; }
       const k = r.dst + '|' + proto + '|' + port, g = groups.get(k);
       if (g) { if (!g.srcs.includes(r.src)) g.srcs.push(r.src); g.count += +r.count || 1; }
       else groups.set(k, { dst: r.dst, proto, port, srcs: [r.src], count: +r.count || 1 });
@@ -797,7 +802,7 @@
     list2.sort((a, b) => b.count - a.count);
     // 出網規則預設勾來源 NAT（UX87）：目的介面為 WAN 角色且目的不是私有位址
     const wanN = new Set(f.interfaces.filter(r => r.role === 'wan').map(rowIfName).filter(Boolean));
-    skipped += Math.max(0, list2.length - lim);
+    list2.slice(lim).forEach(g => skip({ src: g.srcs.join(', '), dst: g.dsts.join(', '), proto: g.proto, port: g.port, count: g.count }, 'limit'));
     // 放在「全部拒絕」規則之前，否則新規則一定被它擋住
     const catchAll = f.policies.findIndex(p => p.action === 'deny' && isAnyList(list(p.srcAddr)) && isAnyList(list(p.dstAddr)) && isAnyList(list(p.service)));
     const neu = [];
@@ -820,7 +825,67 @@
       added.pol++; if (nat) added.nat++;
     });
     if (catchAll >= 0) f.policies.splice(catchAll, 0, ...neu); else f.policies.push(...neu);
-    return { form: f, added, skipped };
+    return { form: f, added, skipped, skippedRows };
+  }
+
+  // 外部連入規則建議埠轉發（XN295）：WAN → LAN／DMZ、目的為單一私有主機、單一 TCP／UDP 埠、還沒有對應的埠轉發
+  function vipSuggest(form) {
+    const f = form || {}, role = Object.create(null), addr = Object.create(null), svcs = Object.create(null);
+    (f.interfaces || []).forEach(r => { const n = rowIfName(r); if (n) role[n] = r.role; });
+    (f.addresses || []).forEach(a => { const n = String(a.name || '').trim(); if (n) addr[n] = a; });
+    (f.services || []).forEach(x => { const n = String(x.name || '').trim(); if (n) svcs[n] = x; });
+    const mapped = new Set((f.vips || []).map(v => String(v.mapIp || '').trim()));
+    const out = [];
+    (f.policies || []).forEach((p, row) => {
+      if (p.action === 'deny' || role[String(p.src || '').trim()] !== 'wan' || !/^(lan|dmz)$/.test(role[String(p.dst || '').trim()] || '')) return;
+      const da = list(p.dstAddr), sv = list(p.service);
+      if (da.length !== 1 || sv.length !== 1) return;
+      const a = addr[da[0]], c = a && a.kind === 'subnet' ? parseCidr(a.value) : null, x = svcs[sv[0]];
+      if (!c || c.bits !== 32 || !PRIV_RE.test(c.ip) || mapped.has(c.ip) || !x) return;
+      const proto = String(x.proto || '').toLowerCase(), port = String(x.ports || '').trim();
+      if ((proto !== 'tcp' && proto !== 'udp') || !/^\d{1,5}$/.test(port)) return;
+      mapped.add(c.ip);
+      out.push({ row, rule: String(p.name || ''), mapIp: c.ip, proto, port, extIntf: String(p.src).trim() });
+    });
+    return out;
+  }
+  // 建立建議的埠轉發並把規則目的改成埠轉發名稱；外部 IP 留空由驗證提醒使用者填
+  function applyVipSuggest(form, sugs) {
+    const f = JSON.parse(JSON.stringify(form)), used = new Set([...f.vips.map(v => v.name), ...f.addresses.map(a => a.name)].map(n => String(n || '').trim()));
+    let n = 0;
+    (sugs || []).forEach(s => {
+      const p = f.policies[s.row];
+      if (!p) return;
+      let name = 'VIP_' + s.mapIp + '_' + s.port, k = 2;
+      while (used.has(name)) name = 'VIP_' + s.mapIp + '_' + s.port + '-' + k++;
+      used.add(name);
+      f.vips.push({ name, extIntf: s.extIntf, extIp: '', mapIp: s.mapIp, proto: s.proto, extPort: s.port, mapPort: s.port });
+      p.dstAddr = name; n++;
+    });
+    return { form: f, added: n };
+  }
+  // log 流量對照規則（XN296）：每筆流量依規則順序找第一條命中的規則；放行算涵蓋，拒絕或沒有命中列為未涵蓋
+  function logCoverage(form, rows) {
+    const f = form || {}, AR = addrRanges(f), SR = svcRanges(f), vipIp = Object.create(null);
+    (f.vips || []).forEach(v => { const n = String(v.name || '').trim(); if (n && isIp(v.mapIp)) vipIp[n] = ipN(String(v.mapIp).trim()); });
+    const nets = (f.interfaces || []).map(r => ({ n: rowIfName(r), c: parseCidr(r.ip) })).filter(x => x.n && x.c && x.c.bits < 32);
+    // 位址所在的介面；推斷不出時回傳空字串，不檢查介面
+    const intfOf = v => { const h = nets.find(x => { const sz = Math.pow(2, 32 - x.c.bits), lo = ipN(x.c.ip) - (ipN(x.c.ip) % sz); return v >= lo && v < lo + sz; }); return h ? h.n : ''; };
+    const addrHit = (L, v) => isAnyList(L) || L.some(x => (AR[x] && AR[x].some(r => r[0] <= v && v <= r[1])) || vipIp[x] === v);
+    const svcHit = (L, proto, port) => isAnyList(L) || L.some(x => SR[x] && SR[x].proto === proto && SR[x].lo <= port && port <= SR[x].hi);
+    const intfHit = (e, act) => { e = String(e || '').trim(); return !e || ANY.test(e) || !act || e === act; };
+    const pols = (f.policies || []).map(p => ({ src: p.src, dst: p.dst, sa: list(p.srcAddr), da: list(p.dstAddr), sv: list(p.service), deny: p.action === 'deny' }));
+    const hits = pols.map(() => ({ flows: 0, count: 0 })), uncovered = [];
+    (rows || []).forEach(r => {
+      const proto = String(r && r.proto || '').toUpperCase(), port = String(r && r.port || '').trim();
+      if (!r || !isIp(r.src) || !isIp(r.dst) || (proto !== 'TCP' && proto !== 'UDP') || !/^\d{1,5}$/.test(port)) return;
+      const s = ipN(String(r.src).trim()), d = ipN(String(r.dst).trim()), pn = +port, cnt = +r.count || 1;
+      const si = intfOf(s), di = intfOf(d);
+      const i = pols.findIndex(p => intfHit(p.src, si) && intfHit(p.dst, di) && addrHit(p.sa, s) && addrHit(p.da, d) && svcHit(p.sv, proto, pn));
+      if (i >= 0) { hits[i].flows++; hits[i].count += cnt; }
+      if (i < 0 || pols[i].deny) uncovered.push({ src: r.src, dst: r.dst, proto, port, count: cnt, by: i });
+    });
+    return { hits, uncovered };
   }
 
   // 送到交換器設定產生器（XN293）：VLAN 子介面 → 交換器 VLAN；每個帶 VLAN 的防火牆實體埠對應一個交換器 trunk 埠。
@@ -842,10 +907,13 @@
       const v = ids.sort((a, b) => a - b).join(',');
       return { name: 'GigabitEthernet1/0/' + (i + 1), type: 'physical', mode: 'trunk', vlans: v, vlan: v, nativeVlan: '', desc: ('to ' + host + ' ' + port).slice(0, 80), shutdown: false };
     });
-    return { parsed: { vendor: 'cisco', sys: { hostname: (host + '-SW').slice(0, 63) }, vlans, interfaces, lacp: [] }, n: vlans.length, p: interfaces.length };
+    // 每個 VLAN 附一個 access 埠範例（XN298），接在 trunk 埠後面，最多 24 個
+    const p = interfaces.length;
+    vlans.slice(0, 24).forEach((v, i) => interfaces.push({ name: 'GigabitEthernet1/0/' + (p + i + 1), type: 'physical', mode: 'access', vlans: v.id, vlan: v.id, nativeVlan: '', desc: 'example access VLAN ' + v.id, shutdown: false }));
+    return { parsed: { vendor: 'cisco', sys: { hostname: (host + '-SW').slice(0, 63) }, vlans, interfaces, lacp: [] }, n: vlans.length, p, a: interfaces.length - p };
   }
 
-  const api = { switchHandoff, IF_MODES, ifMode, unreachableRoutes, formToCsv, csvToForm, parsePasteAddresses, parsePasteServices, shadowedPolicies, formChanges, healthMarks, logRowsToForm, lanSuggest, noIpInterfaces, addLanSubnet, LOG_MAX_POL, TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
+  const api = { vipSuggest, applyVipSuggest, logCoverage, switchHandoff, IF_MODES, ifMode, unreachableRoutes, formToCsv, csvToForm, parsePasteAddresses, parsePasteServices, shadowedPolicies, formChanges, healthMarks, logRowsToForm, lanSuggest, noIpInterfaces, addLanSubnet, LOG_MAX_POL, TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
   if (typeof window !== 'undefined') window.FwGenModel = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

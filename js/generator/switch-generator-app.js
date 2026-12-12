@@ -58,7 +58,7 @@ function setLang(lang){
 function renderFromFwgen(){
   const d=window._swFromFwgen;
   if(!d)return;
-  showImportMsg(tr('msg.fromFwgen').replace('{n}',d.n).replace('{p}',d.p).replace('{ports}',tkJoin(d.ports)),false);
+  showImportMsg(tr('msg.fromFwgen').replace('{n}',d.n).replace('{p}',d.p).replace('{a}',d.a).replace('{ports}',tkJoin(d.ports)),false);
 }
 
 // ── theme ──────────────────────────────────────────────────────────
@@ -483,7 +483,9 @@ function _focusRemediationField(findingId){
     snapshotImportedModel();
     if(swModel.from==='fwgen'){
       const ifs=Array.isArray(p.interfaces)?p.interfaces:[];
-      window._swFromFwgen={n:Array.isArray(p.vlans)?p.vlans.length:0,p:ifs.length,ports:ifs.map(x=>String(x.name||'')).slice(0,4)};
+      // trunk 為上行埠、access 為範例埠（XN298）
+      const tr2=ifs.filter(x=>x.mode==='trunk');
+      window._swFromFwgen={n:Array.isArray(p.vlans)?p.vlans.length:0,p:tr2.length,a:ifs.filter(x=>x.mode==='access').length,ports:tr2.map(x=>String(x.name||'')).slice(0,4)};
       renderFromFwgen();
     }
     // LLDP／CDP 鄰居（XN46，交換器分析頁貼上的鄰居表）：只存記憶體，轉換卡片第一次顯示時才對到介面名稱

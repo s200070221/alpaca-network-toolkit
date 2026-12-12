@@ -78,14 +78,19 @@
       if (hm[i]) tip.push(hm[i].labels.join(' / '));
       return (cls.length ? ` class="${cls.join(' ')}"` : '') + (tip.length ? ` title="${esc(tip.join('\n'))}"` : '');
     };
-    const head = S.cols.map(c => `<th>${esc(tr(c[1]))}</th>`).join('') + '<th></th>';
-    const body = rows.map((r, i) => `<tr data-r="${i}"${rowAttr(i)}>${S.cols.map(c => `<td data-label="${esc(tr(c[1]))}">${cell(sec, i, c, r)}</td>`).join('')}<td class="fg-del"><button type="button" class="btn btn-sm" data-del="${sec}" data-row="${i}" title="${esc(tr('fg.del'))}" aria-label="${esc(tr('fg.del'))}">✕</button></td></tr>`).join('');
+    // log 流量對照（XN296）：規則表多一欄涵蓋組數／次數，未涵蓋的流量列在表格上方
+    const cov = sec === 'policies' && LOG_ROWS ? G.logCoverage(F, LOG_ROWS) : null;
+    const covTd = i => cov ? `<td data-label="${esc(tr('fg.c_loghits'))}" data-fg-hits="${i}" style="white-space:nowrap">${cov.hits[i] && cov.hits[i].flows ? esc(T('fg.loghits_n', cov.hits[i])) : '—'}</td>` : '';
+    const head = S.cols.map(c => `<th>${esc(tr(c[1]))}</th>`).join('') + (cov ? `<th>${esc(tr('fg.c_loghits'))}</th>` : '') + '<th></th>';
+    const body = rows.map((r, i) => `<tr data-r="${i}"${rowAttr(i)}>${S.cols.map(c => `<td data-label="${esc(tr(c[1]))}">${cell(sec, i, c, r)}</td>`).join('')}${covTd(i)}<td class="fg-del"><button type="button" class="btn btn-sm" data-del="${sec}" data-row="${i}" title="${esc(tr('fg.del'))}" aria-label="${esc(tr('fg.del'))}">✕</button></td></tr>`).join('');
     const shNote = sh.length ? `<div class="notice" data-shadow-note>${esc(T('fg.shadow_n', { n: sh.length }))} ${sh.map(x => `<a href="#" data-goto="policies" data-row="${x.row}">${esc(T('fg.at', { sec: '', row: x.row + 1 }).trim() || '#' + (x.row + 1))} ${esc(T('fg.shadow_' + x.kind, { by: x.by + 1 }))}</a>`).join('；')}</div>` : '';
     const paste = (sec === 'addresses' || sec === 'services')
       ? ` <button type="button" class="btn btn-sm" data-paste-toggle="${sec}" aria-expanded="${!!PASTE[sec].open}">${esc(tr('fg.paste'))}</button>`
         + `<div class="fg-paste" data-paste-box="${sec}"${PASTE[sec].open ? '' : ' hidden'}><textarea data-paste-text="${sec}" spellcheck="false" aria-label="${esc(tr('fg.paste'))}" placeholder="${esc(tr(sec === 'addresses' ? 'fg.paste_ph_addr' : 'fg.paste_ph_svc'))}">${esc(PASTE[sec].text)}</textarea><button type="button" class="btn btn-sm" data-paste="${sec}">${esc(tr('fg.paste_add'))}</button></div>`
       : '';
-    $('fg-' + sec).innerHTML = `<h2>${esc(tr(S.title))} <span class="hint">(${rows.length})</span></h2>` + (S.note ? `<p class="hint">${esc(tr(S.note))}</p>` : '') + shNote
+    const un = cov ? cov.uncovered : [];
+    const unNote = un.length ? `<div class="notice bad" data-log-uncov>${esc(T('fg.log_uncov', { n: un.length }))}<ul>${un.slice(0, 10).map(x => `<li>${esc(`${x.src} → ${x.dst} ${x.proto}/${x.port} ×${x.count}`)}${esc(tkParen(x.by >= 0 ? T('fg.log_uncov_by', { row: x.by + 1 }) : tr('fg.log_uncov_none')))}</li>`).join('')}</ul>${un.length > 10 ? '…' : ''}</div>` : '';
+    $('fg-' + sec).innerHTML = `<h2>${esc(tr(S.title))} <span class="hint">(${rows.length})</span></h2>` + (S.note ? `<p class="hint">${esc(tr(S.note))}</p>` : '') + shNote + unNote
       + (rows.length ? `<div class="tbl-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>` : '')
       + `<button type="button" class="btn btn-sm" data-add="${sec}">${esc(tr('fg.add'))}</button>` + paste
       + (sec === 'policies' ? ` <span class="fg-tpl"><label>${esc(tr('fg.tpl_label'))} <select data-tpl>${G.TEMPLATES.map(t => `<option value="${t}">${esc(tr('fg.tpl_' + t))}</option>`).join('')}</select></label> <button type="button" class="btn btn-sm" data-tpl-apply>${esc(tr('fg.tpl_apply'))}</button></span>` : '');
@@ -114,7 +119,14 @@
     box.innerHTML = `<b>${esc(T('fg.errs_title', { n: ERRS.length }))}</b><ul>` + ERRS.map(e => `<li><a href="#" data-goto="${e.sec}" data-row="${e.row}">`
       + (e.sec === 'base' ? '' : esc(T('fg.at', { sec: tr(SECS[e.sec].title), row: e.row + 1 }))) + esc(T('fg.err_' + e.code, { v: e.arg })) + '</a></li>').join('') + '</ul>';
   }
-  function renderAll() { renderBase(); SEC_ORDER.forEach(renderSec); renderLists(); renderErrs(); renderLanSug(); $('fg-to-sw').hidden = !G.switchHandoff(F); }
+  // 外部連入規則建議埠轉發（XN295）
+  function renderVipSug() {
+    const el = $('fg-vip-sug'); if (!el) return;
+    const sg = G.vipSuggest(F);
+    el.hidden = !sg.length;
+    el.innerHTML = sg.length ? `<span>${esc(T('fg.vip_sug', { n: sg.length }))}</span><ul>${sg.map(x => `<li>${esc(`${x.rule}${tr('fg.colon')}${x.mapIp} ${x.proto.toUpperCase()}/${x.port}`)}</li>`).join('')}</ul><button type="button" class="btn btn-sm" data-fg-vipall>${esc(tr('fg.vip_sug_btn'))}</button>` : '';
+  }
+  function renderAll() { renderBase(); SEC_ORDER.forEach(renderSec); renderLists(); renderErrs(); renderLanSug(); renderVipSug(); $('fg-to-sw').hidden = !G.switchHandoff(F); }
   // log 草稿的 LAN 位址建議（XN283）：LAN 介面 IP 仍空白時才顯示
   function lanRow() { return F.interfaces.find(i => i.role === 'lan' && G.ifMode(i) === 'static' && !String(i.ip || '').trim()); }
   // 其他內部網段（UX85）：取型號資料埠中還沒被介面使用的第一個；沒有型號資料時用慣用名稱
@@ -148,6 +160,8 @@
 
   // ── 產生 ──
   let LAST_RB = null, LAST_CAV = [], LAST_P = null, STALE = false, MSG = null, LAN_SUG = null, LAST_RB_FORM = null, LAST_NOIP = [], LAST_GW = [];
+  // 從 log 帶入的流量（XN296），只存記憶體，載入其他表單時清除
+  let LOG_ROWS = null;
   // 產生後表單又被修改：輸出標為過期並停用複製／下載／送出，直到重新產生
   function markDirty() { if (OUT && !STALE) { STALE = true; MSG = null; renderOut(); } }
   function catName(k) { return k === 'ifmode' ? tr('fg.c_mode') : tr(SECS[k].title); }
@@ -214,7 +228,10 @@
       if (p.nat) li.push(T('fg.from_log_nat', p));
       if (p.deny) li.push(tr('fg.from_log_deny'));
       li.push(tr('fg.from_log_chk'));
-      el.innerHTML = `<b>${esc(T('fg.from_log_sum', p))}</b><ul>${li.map(x => `<li>${esc(x)}</li>`).join('')}</ul><button type="button" class="btn btn-sm" style="margin-top:6px" data-fg-gogen>${esc(tr('fg.go_gen'))}</button>`;
+      // 略過的流量與原因（XN297）
+      const sk = LOST.log.skip || [], flow = x => x.src || x.dst ? `${x.src} → ${x.dst} ${x.proto}${x.port ? '/' + x.port : ''} ×${x.count}${tr('fg.colon')}` : '';
+      const skHtml = sk.length ? `<details data-fg-skip><summary>${esc(T('fg.skip_title', { n: sk.length }))}</summary><ul>${sk.map(x => `<li>${esc(flow(x) + tr('fg.skip_' + x.why))}</li>`).join('')}</ul></details>` : '';
+      el.innerHTML = `<b>${esc(T('fg.from_log_sum', p))}</b><ul>${li.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${skHtml}<button type="button" class="btn btn-sm" style="margin-top:6px" data-fg-gogen>${esc(tr('fg.go_gen'))}</button>`;
       return;
     }
     el.innerHTML = `${esc(LOST.design ? T('fg.from_design', { n: F.interfaces.length }) : T('fg.from_fw', { host: LOST.host, vendor: LOST.vendor }))}`
@@ -424,8 +441,11 @@
     return w && l ? { wan: w, lan: l } : f.target === 'fortigate' ? { wan: 'wan1', lan: 'internal' } : { wan: 'wan', lan: 'lan' };
   }
   function fromLog(d) {
-    const rows = d && Array.isArray(d.rows) ? d.rows.slice(0, 200).filter(r => r && typeof r === 'object')
-      .map(r => ({ src: String(r.src || ''), dst: String(r.dst || ''), proto: String(r.proto || ''), port: String(r.port || ''), count: Number.isFinite(+r.count) ? +r.count : 1 })) : [];
+    const raw = d && Array.isArray(d.rows) ? d.rows.slice(0, 200) : [];
+    const rows = raw.filter(r => r && typeof r === 'object')
+      .map(r => ({ src: String(r.src || ''), dst: String(r.dst || ''), proto: String(r.proto || ''), port: String(r.port || ''), count: Number.isFinite(+r.count) ? +r.count : 1 }));
+    // 交接內容格式不對的列也算略過（XN297）
+    const bad = raw.length - rows.length;
     if (!rows.length) return false;
     const r = G.logRowsToForm(empty(), rows, 0, { ports: logPorts(empty()), merge: d.merge === true });
     if (!r.added.pol) return false;
@@ -434,8 +454,10 @@
     if (dn && dn.added) r.form = dn.form;
     loadForm(r.form);
     if (r.added.intf) { LAN_SUG = G.lanSuggest(rows); renderLanSug(); }
-    LOST = { log: { p: { intf: r.added.intf > 0, grp: r.added.grp, n: r.added.pol, a: r.added.addr, s: r.added.svc, k: r.skipped, nat: r.added.nat, deny: !!(dn && dn.added), w: r.form.interfaces[0] ? rowIfName(r.form.interfaces[0]) : '', l: r.form.interfaces[1] ? rowIfName(r.form.interfaces[1]) : '' } }, items: [] };
-    renderLost();
+    LOG_ROWS = rows;
+    const skip = r.skippedRows.concat(Array.from({ length: bad }, () => ({ src: '', dst: '', proto: '', port: '', count: 1, why: 'bad' })));
+    LOST = { log: { skip, p: { intf: r.added.intf > 0, grp: r.added.grp, n: r.added.pol, a: r.added.addr, s: r.added.svc, k: r.skipped + bad, nat: r.added.nat, deny: !!(dn && dn.added), w: r.form.interfaces[0] ? rowIfName(r.form.interfaces[0]) : '', l: r.form.interfaces[1] ? rowIfName(r.form.interfaces[1]) : '' } }, items: [] };
+    renderAll(); renderLost();
     return true;
   }
   // VLAN 送到交換器設定產生器（XN293）：沿用 _netAnalyzer_swParsedModel 交接，新分頁被擋下時立刻清掉
@@ -446,7 +468,7 @@
     const w = window.open('switch-config-generator.html', '_blank');
     if (!w) { try { localStorage.removeItem('_netAnalyzer_swParsedModel'); } catch (e) {} say('fg.to_sw_fail', {}, true); return false; }
     try { w.opener = null; } catch (e) {}
-    say('fg.to_sw_sent', { n: h.n, p: h.p });
+    say('fg.to_sw_sent', { n: h.n, p: h.p, a: h.a });
     return true;
   }
   // 從防火牆分析帶入（XN265）
@@ -468,7 +490,7 @@
     const keep = document.querySelector('#fg-policies [data-tpl]'); if (keep) keep.value = id;
     say(r.vip ? 'fg.tpl_vip' : 'fg.tpl_added', { n: r.added, vip: r.vip });
   }
-  function loadForm(f) { F = f; LOST = null; ORIG = null; ERRS = []; OUT = ''; STALE = false; LAST_RB = null; LAST_CAV = []; LAST_P = null; MSG = null; LAN_SUG = null; LAST_RB_FORM = null; LAST_NOIP = []; LAST_GW = []; renderAll(); renderOut(); }
+  function loadForm(f) { F = f; LOST = null; ORIG = null; ERRS = []; OUT = ''; STALE = false; LAST_RB = null; LAST_CAV = []; LAST_P = null; MSG = null; LAN_SUG = null; LAST_RB_FORM = null; LAST_NOIP = []; LAST_GW = []; LOG_ROWS = null; renderAll(); renderOut(); }
 
   function init() {
     fillStatic(); renderAll(); renderOut();
@@ -517,6 +539,7 @@
     document.addEventListener('click', e => {
       const t = e.target && e.target.closest ? e.target : null; if (!t) return;
       if (t.closest('[data-fg-regen]')) { generate(); return; }
+      if (t.closest('[data-fg-vipall]')) { const r = G.applyVipSuggest(F, G.vipSuggest(F)); F = r.form; markDirty(); renderAll(); say('fg.vip_added', { n: r.added }); return; }
       if (t.closest('[data-fg-gogen]')) { $('fg-gen-card').scrollIntoView({ block: 'start', behavior: 'smooth' }); $('fg-gen').focus({ preventScroll: true }); return; }
       if (t.closest('[data-fg-lansug]')) { const r = lanRow(); if (r && LAN_SUG) { r.ip = LAN_SUG.ip; LAN_SUG.ip = ''; markDirty(); renderAll(); } }
       const add = t.closest('[data-fg-lanadd]');
