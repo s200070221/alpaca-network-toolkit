@@ -2528,8 +2528,9 @@ function buildPriorityHtml(items, limit, title) {
       const sub = i.parts ? i.parts.map(x => x.label).join(' ＋ ') : '';
       const cve = i.cves && i.cves.length ? ' <span class="mono" style="font-size:11px;color:var(--text-dim)">' + i.cves.map(esc).join(', ') + '</span>' + fwCveMore(i) : '';
       h += `<li data-prio-key="${esc(i.key)}" style="margin:4px 0;font-size:12px">${sevPill} ${esc(i.label)}${i.parts ? '' : ' <span style="color:var(--text-dim)">(' + esc(String(i.count)) + ')</span>'}${cve}` +
-        (sub ? `<div style="font-size:11px;color:var(--text-dim)">${esc(sub)}</div>` : '') +
-        ` <button class="btn btn-ghost btn-sm" data-prio-go="${esc(i.target)}" style="margin-left:6px">${esc(tr('prio.go'))}</button></li>`;
+        // 「前往」放在標題同一行，合併項目的說明小字在下方（UX91：原本按鈕被擠到說明之後單獨一行）
+        ` <button class="btn btn-ghost btn-sm" data-prio-go="${esc(i.target)}" style="margin-left:6px">${esc(tr('prio.go'))}</button>` +
+        (sub ? `<div style="font-size:11px;color:var(--text-dim)">${esc(sub)}</div>` : '') + '</li>';
     });
     return h + '</ol></div>';
   }

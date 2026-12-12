@@ -22,6 +22,8 @@ function setLang(code) {
     if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') el.placeholder = tr(k);
     else el.textContent = tr(k);
   });
+  // 全域搜尋框寬度有限，提示文字只放短字，完整範圍放滑鼠提示（UX91）
+  var gs = document.getElementById('global-search-inp'); if (gs) gs.title = tr('search.global_title');
   document.querySelectorAll('.lang-btn').forEach(function(b) { b.classList.toggle('active', b.dataset.lang === code); });
   _onLangChange();
 }

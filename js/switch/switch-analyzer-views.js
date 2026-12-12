@@ -53,13 +53,28 @@ function renderOverviewVerdict(){
     +`<div><div style="font-size:14px;font-weight:700">${esc(tr('ov.verdict_health').replace('{score}',h.score))}</div><div style="font-size:12px;color:var(--text-dim)">${esc(tr('exec.grade_'+h.grade))}</div></div></div>`;
   if(top.length){
     o+=`<div style="font-weight:600;font-size:12px;margin:10px 0 4px">${esc((allTop.length>top.length?tr('ov.verdict_top_of').replace('{total}',allTop.length):tr('ov.verdict_top_n')).replace('{n}',top.length))}</div><ol style="margin:0;padding-left:20px">`
-      +top.map(i=>`<li data-ov-key="${esc(i.id||'')}" style="margin:3px 0;font-size:12px">${i.sev==='crit'?pill('down',tr('audit.risk_high')):pill('warn',tr('audit.risk_mid'))} ${esc(i.label)} <span style="color:var(--text-dim)">(${esc(String(i.count))})</span></li>`).join('')+'</ol>';
+      +top.map(i=>`<li data-ov-key="${esc(i.id||'')}" style="margin:3px 0;font-size:12px">${i.sev==='crit'?pill('down',tr('audit.risk_high')):pill('warn',tr('audit.risk_mid'))} ${esc(i.label)} <span style="color:var(--text-dim)">(${esc(String(i.count))})</span> <button class="btn btn-ghost btn-sm" data-ov-go="${esc(i.id||'')}" style="margin-left:6px">${esc(tr('ov.verdict_go'))}</button></li>`).join('')+'</ol>';
   }else o+=`<div style="margin-top:8px;font-size:12px;color:var(--green)">✓ ${esc(tr('ov.verdict_zero'))}</div>`;
   const btn=(fn,k)=>`<button class="btn btn-ghost btn-sm" onclick="${fn}">${esc(tr(k))}</button>`;
   // 看稽核、匯出報告、去識別化分享已在頂端提示列 #next-bar（renderNextBar），這裡只留轉廠牌
   o+=`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">`+btn('_sendToGenerator(null, true)','ov.verdict_convert')+'</div></div>';
   return o;
 }
+// 總覽「先處理」的「前往」（UX91）：切到稽核頁並捲到該項；韌體漏洞捲到漏洞卡，其他找稽核表同 id 的列
+function _swGoAudit(id){
+  navGo('audit');
+  setTimeout(()=>{
+    let el=id==='firmware-kev'?document.getElementById('vuln-card'):null;
+    if(!el)el=[...document.querySelectorAll('[data-audit-id]')].find(x=>x.getAttribute('data-audit-id')===id);
+    if(el&&el.closest('tr'))el=el.closest('tr');
+    if(el){el.scrollIntoView({block:'center'});el.style.outline='2px solid var(--accent)';setTimeout(()=>{el.style.outline='';},1600);}
+  },50);
+}
+window._swGoAudit=_swGoAudit;
+document.addEventListener('click',e=>{
+  const b=e.target&&e.target.closest?e.target.closest('[data-ov-go]'):null;
+  if(b)_swGoAudit(b.getAttribute('data-ov-go'));
+});
 function renderOverview(){
   const p=parsed,irf=p.irf,stack=p.stack;
   const ph=p.interfaces.filter(i=>i.type==='physical'||i.type==='stack');

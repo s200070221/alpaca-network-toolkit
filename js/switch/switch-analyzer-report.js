@@ -407,7 +407,7 @@ function swAuditReviewer(){try{return localStorage.getItem(SW_AUDIT_REVIEWER_LS)
 function swSetAuditReviewer(v){_swReviewerMem=v;try{localStorage.setItem(SW_AUDIT_REVIEWER_LS,v);}catch(e){}}
 function renderAuditMarkCell(id,m){
   const opt=st=>`<option value="${st}"${(m.status||'open')===st?' selected':''}>${esc(tr('wp.status_'+st))}</option>`;
-  return `<select aria-label="${esc(tr('wp.col_status'))}" onchange="swSetAuditMark('${id}','status',this.value)" style="font-size:11px;padding:2px 4px;margin-bottom:3px">${AUDIT_MARK_STATUSES.map(opt).join('')}</select>`
+  return `<select data-audit-id="${esc(id)}" aria-label="${esc(tr('wp.col_status'))}" onchange="swSetAuditMark('${id}','status',this.value)" style="font-size:11px;padding:2px 4px;margin-bottom:3px">${AUDIT_MARK_STATUSES.map(opt).join('')}</select>`
     +`<input value="${esc(m.note||'')}" placeholder="${esc(tr('wp.note_ph'))}" aria-label="${esc(tr('wp.col_note'))}" onchange="swSetAuditMark('${id}','note',this.value)" style="font-size:11px;padding:2px 4px;width:120px;display:block">`;
 }
 // 稽核前後期比較（AC）：基準檔由使用者自行下載保存（不存瀏覽器），比較結果只顯示在畫面上

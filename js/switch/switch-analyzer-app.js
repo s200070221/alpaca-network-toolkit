@@ -676,7 +676,10 @@ function buildSumCards(){
     ...((parsed.lacp||[]).length?[['LACP/LAG',(parsed.lacp||[]).length,'var(--accent)','lacp']]:[]),
     ...((parsed.dhcp||[]).length?[['DHCP Pool',(parsed.dhcp||[]).length,'var(--teal)','dhcp']]:[]),
   // UX32：數值為 0 的卡片排到後面並淡化（例如單機的堆疊成員、沒用到的 Hybrid／VRF），先看到有內容的項目
-  ].map((c,i)=>[c,i]).sort((a,b)=>((a[0][1]===0)-(b[0][1]===0))||a[1]-b[1]).map(([[l,v,c,nav]])=>{const cl=(nav?' clickable':'')+(v===0?' sum-zero':'');const oc=nav?` onclick="navGo('${nav}')"`:'';return`<div class="sum-card${cl}"${oc}><div class="sl">${l}</div><div class="sv" style="color:${c}">${v}</div></div>`;}).join('');
+  // UX91：數值為 0 的項目不再佔一張卡片，收成卡片下方一行「未設定：…」
+  ].reduce((acc,c)=>{acc[c[1]===0?1:0].push(c);return acc;},[[],[]]).map((g,zero)=>zero
+    ?(g.length?`<div class="sum-zero-line">${esc(tr('sum.zero_line').replace('{list}',tkJoin(g.map(c=>c[0]))))}</div>`:'')
+    :g.map(([l,v,c,nav])=>{const oc=nav?` onclick="navGo('${nav}')"`:'';return`<div class="sum-card${nav?' clickable':''}"${oc}><div class="sl">${l}</div><div class="sv" style="color:${c}">${v}</div></div>`;}).join('')).join('');
 }
 function navGo(view){
   currentView=view;
