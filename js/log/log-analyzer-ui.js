@@ -862,6 +862,7 @@ function renderResults(keepLimit) {
     tbody.innerHTML = `<tr><td colspan="${7 + extraCount}" class="empty">${tr(EVENTS.length ? 'results.no_match' : 'results.empty')}</td></tr>`;
   } else {
     const page = resultsPageInfo(sorted.length, RESULTS_LIMIT);
+    const colL = { src: tr('results.col_src'), dst: tr('results.col_dst'), port: tr('results.col_port'), proto: tr('results.col_proto'), url: tr('results.col_url'), sourcefile: tr('results.col_sourcefile') };
     tbody.innerHTML = sorted.slice(0, page.shown).map(e => {
       const notes = (e.notes || []).map(noteKeyForCategory).filter(Boolean);
       const notesHtml = notes.length
@@ -870,16 +871,17 @@ function renderResults(keepLimit) {
       const tuple = getEventNetTuple(e);
       const urlDisplay = [e.httpMethod, e.url].filter(Boolean).join(' ');
       const ef = e.fields || {};
-      const extraCells = (showSrc ? `<td>${esc(ipWithName(tuple.src, ef.srcName, ef.srcUser))}</td>` : '')
-        + (showDst ? `<td>${esc(ipWithName(tuple.dst, ef.dstName, ef.dstUser))}</td>` : '')
-        + (showPort ? `<td>${esc(tuple.port)}</td>` : '')
-        + (showProto ? `<td>${esc(tuple.proto)}</td>` : '')
-        + (showUrl ? `<td>${esc(urlDisplay)}</td>` : '')
-        + (showFile ? `<td>${esc(e.sourceFile || '-')}</td>` : '');
+      // data-label／ev-inl／ev-msg：手機寬度改卡片時使用（UX94），桌面表格不受影響
+      const extraCells = (showSrc ? `<td data-label="${esc(colL.src)}">${esc(ipWithName(tuple.src, ef.srcName, ef.srcUser))}</td>` : '')
+        + (showDst ? `<td data-label="${esc(colL.dst)}">${esc(ipWithName(tuple.dst, ef.dstName, ef.dstUser))}</td>` : '')
+        + (showPort ? `<td data-label="${esc(colL.port)}">${esc(tuple.port)}</td>` : '')
+        + (showProto ? `<td data-label="${esc(colL.proto)}">${esc(tuple.proto)}</td>` : '')
+        + (showUrl ? `<td data-label="${esc(colL.url)}">${esc(urlDisplay)}</td>` : '')
+        + (showFile ? `<td data-label="${esc(colL.sourcefile)}">${esc(e.sourceFile || '-')}</td>` : '');
       return `<tr>
-      <td><span class="badge ${sevClass(e.severityNorm)}">${tr(SEV_KEY_MAP[e.severityNorm])}</span></td>
-      <td>${esc(fmtTime(e.timestamp))}</td><td>${esc(e.host)}</td><td>${esc(e.format)}</td>
-      <td>${esc(tr(CAT_KEY_MAP[e.category] || 'cat.other'))}</td><td>${notesHtml}</td>${extraCells}<td>${fwqBtn(tuple, e)}${esc(eventDisplayMsg(e))}</td></tr>`;
+      <td class="ev-inl"><span class="badge ${sevClass(e.severityNorm)}">${tr(SEV_KEY_MAP[e.severityNorm])}</span></td>
+      <td class="ev-inl">${esc(fmtTime(e.timestamp))}</td><td class="ev-inl ev-host">${esc(e.host)}</td><td class="ev-inl ev-fmt">${esc(e.format)}</td>
+      <td class="ev-cat">${esc(tr(CAT_KEY_MAP[e.category] || 'cat.other'))}</td><td class="ev-notes">${notesHtml}</td>${extraCells}<td class="ev-msg">${fwqBtn(tuple, e)}${esc(eventDisplayMsg(e))}</td></tr>`;
     }).join('') + (page.remaining > 0
       ? `<tr class="results-more-row"><td colspan="${7 + extraCount}" class="empty">${esc(tr('results.showing').replace('{shown}', page.shown).replace('{total}', sorted.length))} <button class="btn" onclick="showMoreResults()">${esc(tr('results.show_more').replace('{n}', Math.min(RESULTS_PAGE_SIZE, page.remaining)))}</button></td></tr>`
       : '');

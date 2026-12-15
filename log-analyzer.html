@@ -105,6 +105,20 @@ th.sortable-col:hover{color:var(--accent)}
   /* 手機寬度：範例原文另起一行，不和 👤／🔗 按鈕擠在同一行；搜尋框撐滿（UX73） */
   #issues-table .is-sample-text{display:block;margin-top:4px;font-family:monospace;font-size:11px;overflow-wrap:anywhere}
   #issues-search{width:100%!important;margin-left:0!important}
+  /* 事件清單手機改卡片（UX94）：嚴重度、時間、主機、格式一行，分類與訊息在下方 */
+  #results-table thead{display:none}
+  #results-table,#results-table tbody,#results-table tr{display:block;width:100%}
+  #results-table tr{border-bottom:1px solid var(--border);padding:6px 4px}
+  #results-table td{display:block;border:0;padding:2px 0;min-width:0;white-space:normal}
+  #results-table td.ev-inl{display:inline-block;margin-right:8px;vertical-align:middle;font-size:12px}
+  #results-table td.ev-host{font-weight:600}
+  #results-table td.ev-fmt{color:var(--text-dim)}
+  #results-table td.ev-cat{font-size:12px}
+  #results-table td.ev-notes:empty{display:none}
+  #results-table td[data-label]::before{content:attr(data-label) ": "; color:var(--text-dim); font-size:11px}
+  html:lang(zh) #results-table td[data-label]::before, html:lang(ja) #results-table td[data-label]::before{content:attr(data-label) "："}
+  #results-table td.ev-msg{font-family:monospace;font-size:11px;overflow-wrap:anywhere;margin-top:2px}
+  #results-table td.empty{text-align:left}
 }
 .badge{display:inline-block;padding:1px 7px;border-radius:20px;font-size:11px;font-weight:700}
 .badge.Critical{background:rgba(239,68,68,.18);color:var(--red)}

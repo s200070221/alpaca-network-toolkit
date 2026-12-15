@@ -1396,6 +1396,25 @@
   // 媒介只在看得出來時標 sfp（埠名含 sfp／qsfp／osfp，或自訂型號標 sfp），其餘為 unknown（依現場選用），
   // 不臆測單模／多模或 DAC。summary 依速率＋媒介計條數，optics＝SFP 端的數量（需要的光模組數）
   const SFP_NAME_RE = /sfp|qsfp|osfp/i;
+  // ── 從型號名稱辨識光纖埠（UX94）：內建型號沒有 sfp 旗標，改從名稱的「N×速率G 媒介」「N×媒介 速率G」「NSFP+」片段判斷。
+  // 回傳全部片段都是 SFP 類的速率（bps）；同一速率另有非 SFP 片段（如 10GBASE-T、沒寫媒介的 N×1G）時不列入，看不出來就不臆測
+  const SFP_MEDIA_BPS = { 'SFP': 1e9, 'SFP+': 1e10, 'SFP28': 2.5e10, 'SFP56': 5e10, 'QSFP+': 4e10, 'QSFP28': 1e11, 'QSFP56': 2e11, 'QSFP112': 4e11, 'QSFP-DD': 4e11, 'OSFP': 4e11 };
+  const SFP_MEDIA_SRC = '(QSFP-DD|Q?SFP(?:\\+|28|56|112)?|OSFP)';
+  function modelSfpSpeeds(label) {
+    const s = String(label || ''), sfp = new Set(), other = new Set();
+    const med = x => SFP_MEDIA_BPS[String(x).toUpperCase()] || 0;
+    let m;
+    // N×速率G [媒介]：例如 48×10G SFP+、24×10GBASE-T（後者沒有媒介＝非 SFP）
+    const reA = new RegExp('(\\d+)\\s*[×x]\\s*(\\d+(?:\\.\\d+)?)G(?:\\s*' + SFP_MEDIA_SRC + '(?![\\w+]))?', 'gi');
+    while ((m = reA.exec(s))) (m[3] ? sfp : other).add(+m[2] * 1e9);
+    // N×媒介 [速率G 或 1G/10G]：例如 32×SFP+ 1G/10G、2×SFP+（沒寫速率時依媒介）
+    const reB = new RegExp('(\\d+)\\s*[×x]\\s*' + SFP_MEDIA_SRC + '(?![\\w+])(?:\\s*(?:\\d+G\\/)*(\\d+)G\\b)?', 'gi');
+    while ((m = reB.exec(s))) { const b = m[3] ? +m[3] * 1e9 : med(m[2]); if (b) sfp.add(b); }
+    // NSFP+ 黏在一起（HPE／Aruba 型號寫法）：例如 4SFP+、48SFP28、6QSFP+，速率依媒介
+    const reC = new RegExp('(?:^|[\\s\\-(])\\d+' + SFP_MEDIA_SRC + '(?![\\w+])', 'gi');
+    while ((m = reC.exec(s))) { const b = med(m[1]); if (b) sfp.add(b); }
+    return [...sfp].filter(b => !other.has(b)).sort((x, y) => x - y);
+  }
   // 線材媒介分類（td.bom_media_* 的後綴，test_i18n_dynamic 會列舉）
   const BOM_MEDIA = ['sfp', 'mixed', 'unknown'];
   function cableBom(d) {
@@ -1405,12 +1424,20 @@
       return cache.get(dev).get(port) || null;
     };
     const hostOf = id => (devById(d, id) || {}).hostname || '';
-    const isSfp = (port, po) => !!((po && po.sfp) || SFP_NAME_RE.test(port));
+    // 型號名稱看得出光纖的速率（堆疊依該埠所屬成員的型號）
+    const sfpBps = new Map();
+    const modelSfp = (dev, po) => {
+      const x = devById(d, dev); if (!x || !po) return false;
+      const v = (po.member > 1 && x.memberModels && x.memberModels[po.member - 1]) || x.model, key = x.vendor + '|' + v;
+      if (!sfpBps.has(key)) sfpBps.set(key, modelSfpSpeeds((findModel(x.vendor, v) || {}).label));
+      return sfpBps.get(key).includes(speedBps(po.speed));
+    };
+    const isSfp = (dev, port, po) => !!((po && po.sfp) || SFP_NAME_RE.test(port) || modelSfp(dev, po));
     const rows = d.links.map((l, i) => {
       const pa = portOf(l.a.dev, l.a.port), pb = portOf(l.b.dev, l.b.port);
       const sa = pa ? speedBps(pa.speed) : null, sb = pb ? speedBps(pb.speed) : null;
       const slow = sa && sb ? (sa <= sb ? pa : pb) : (sa ? pa : sb ? pb : null);
-      const fa = isSfp(l.a.port, pa), fb = isSfp(l.b.port, pb), g = l.lag ? lagById(d, l.lag) : null;
+      const fa = isSfp(l.a.dev, l.a.port, pa), fb = isSfp(l.b.dev, l.b.port, pb), g = l.lag ? lagById(d, l.lag) : null;
       return {
         no: 'C' + String(i + 1).padStart(3, '0'),
         a: { host: hostOf(l.a.dev), port: l.a.port, speed: pa ? pa.speed : '' },
@@ -1627,7 +1654,7 @@
     designSteps, nextHostname, suggestPorts, quickLagPlan, wizardVlans, wizardDesign, wizDefaultModels, WIZ_MAX_ACC, roleRank,
     addLag, lagWhy, LAG_WHY, LAG_WHY_HINTS, removeLag, LAG_MODES, LAG_NUM_MAX,
     parseVlanList, vlanText, addVlan, removeVlan, normCfg, setEndCfg, linkIssues, linkState, LINK_ISSUE_TYPES, ISSUE_LEVEL, generatorModel, diffWorkOrder,
-    cableBom, uplinkStats, portPlan, shutFreeSummary, PP_USES, designDiff, DIFF_TYPES, DIFF_STATUS,
+    cableBom, modelSfpSpeeds, uplinkStats, portPlan, shutFreeSummary, PP_USES, designDiff, DIFF_TYPES, DIFF_STATUS,
   };
   if (typeof window !== 'undefined') window.TopoDesigner = api;
   if (typeof document === 'undefined' || typeof LANG_TD === 'undefined') return;

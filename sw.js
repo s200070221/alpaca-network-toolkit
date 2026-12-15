@@ -134,6 +134,7 @@ const FILES = [
   'js/generator/switch-generator-bulk.js',
   'js/generator/switch-generator-app.js',
   'js/generator/switch-generator-wizard.js',
+  'js/generator/switch-generator-cardrows.js',
   'js/generator/switch-generator-convert-ui.js',
   'js/generator/switch-generator-arista.js',
   'js/generator/switch-generator-aruba-cx.js',

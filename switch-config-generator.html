@@ -42,6 +42,7 @@
 <link rel="preload" as="script" href="js/generator/switch-generator-app.js">
 <link rel="preload" as="script" href="js/generator/switch-generator-wizard.js">
 <link rel="preload" as="script" href="js/generator/switch-generator-convert-ui.js">
+<link rel="preload" as="script" href="js/generator/switch-generator-cardrows.js">
 <!-- preload:end -->
 <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
 <title id="h-title">交換器設定產生器 — Comware</title>
@@ -103,6 +104,16 @@ table{width:100%;border-collapse:collapse;font-size:12px}
 table.tbl{display:block;overflow-x:auto;white-space:nowrap}
 /* UX46：欄位多的表格右邊還有欄位時，右緣內容淡出提示可橫捲；捲到底就不淡出（class 由 -app.js 依捲動位置切換） */
 table.tbl.tbl-more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
+/* UX94：手機寬度設定表格改卡片（data-label 由 switch-generator-cardrows.js 依 thead 填入；介面表維持橫捲） */
+@media(max-width:720px){
+  table.card-rows,table.card-rows tbody{display:block;white-space:normal;overflow:visible;-webkit-mask-image:none;mask-image:none}
+  table.card-rows thead{display:none}
+  table.card-rows tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;border:1px solid var(--border);border-radius:8px;padding:8px;margin-bottom:8px}
+  table.card-rows td{display:block;padding:0;border:0;min-width:0}
+  table.card-rows td[data-label]::before{content:attr(data-label);display:block;font-size:11px;color:var(--text-dim);margin-bottom:2px}
+  table.card-rows td input:not([type=checkbox]),table.card-rows td select,table.card-rows td textarea{width:100%;min-width:0;box-sizing:border-box}
+  table.card-rows td:not([data-label]){grid-column:1/-1;text-align:right}
+}
 #iface-table .i-mode{min-width:96px}
 th{text-align:left;color:var(--text-mid);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--border);font-size:11px}
 td{padding:5px 6px;border-bottom:1px solid var(--border)}
@@ -1515,6 +1526,7 @@ end</pre>
 <script src="js/generator/switch-generator-app.js"></script>
 <script src="js/generator/switch-generator-wizard.js"></script>
 <script src="js/generator/switch-generator-convert-ui.js"></script>
+<script src="js/generator/switch-generator-cardrows.js"></script>
 </body>
 </html>
 
