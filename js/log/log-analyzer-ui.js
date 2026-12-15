@@ -1057,7 +1057,7 @@ function importSigmaFiles(files) {
     const fails = [];
     items.forEach(it => {
       const r = parseSigmaRule(it.text);
-      if (r.error) { fails.push(it.name + '：' + sigmaErrorText(r)); return; }
+      if (r.error) { fails.push(it.name + tr('sample.sep') + sigmaErrorText(r)); return; }
       customDetectRules.push({ id: ++_customRuleIdSeq, name: r.title, enabled: true, severity: r.severity, matchType: 'sigma', pattern: it.text, formatFilter: '', stage: '' });
       n++;
     });
@@ -1330,7 +1330,7 @@ function showActorProfile(actor) {
     + p.hours.map((n, h) => `<div title="${h}:00 · ${n}" style="flex:1;background:var(--accent);opacity:${n ? 0.35 + 0.65 * n / maxH : 0.12};height:${n ? Math.max(4, Math.round(56 * n / maxH)) : 2}px"></div>`).join('')
     + `</div><div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-dim)"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div>` : '';
   const peerRows = p.peers.map(x => `<tr><td class="mono"><a href="#actor-card" class="actor-link" onclick="showActorProfile(${esc(JSON.stringify(x.peer))});return false;">${esc(x.peer)}</a></td><td>${x.count}</td></tr>`).join('');
-  box.innerHTML = `<p><strong>${esc(a)}</strong>：${esc(summary)}${range}</p>`
+  box.innerHTML = `<p><strong>${esc(a)}</strong>${tkColon()}${esc(summary)}${range}</p>`
     + (p.owners.length ? `<p>${esc(tr('actor.owners'))}${esc(p.owners.join(', '))}</p>` : '')
     + hourBars
     + (peerRows ? `<h3>${esc(tr('actor.peers_title'))}</h3><div class="tbl-wrap"><table><thead><tr><th>${esc(tr('actor.col_peer'))}</th><th>${esc(tr('issues.col_count'))}</th></tr></thead><tbody>${peerRows}</tbody></table></div>` : '')
@@ -1387,7 +1387,7 @@ function renderServiceHealth() {
     '</tbody></table></div>' : '';
   const adv = ISSUES.filter(is => is.companions && is.companions.length);
   document.getElementById('svchealth-advice').innerHTML = adv.length ? `<h3 style="font-size:13px;margin:12px 0 4px">${esc(tr('svch.advice_title'))}</h3><p class="hint">${esc(tr('svch.advice_hint'))}</p><ul style="font-size:12px;margin:4px 0 0 18px">` +
-    adv.map(is => `<li><b>${esc(issueCategoryLabel(is.category))}</b>：${esc(issueSample(is))}<ul style="margin:2px 0 6px 16px">${is.companions.map(c => `<li>${esc(tr('comp.' + c))}</li>`).join('')}</ul></li>`).join('') + '</ul>' : '';
+    adv.map(is => `<li><b>${esc(issueCategoryLabel(is.category))}</b>${tkColon()}${esc(issueSample(is))}<ul style="margin:2px 0 6px 16px">${is.companions.map(c => `<li>${esc(tr('comp.' + c))}</li>`).join('')}</ul></li>`).join('') + '</ul>' : '';
   document.querySelector('#svchealth-cmds-table thead').innerHTML = `<tr><th>${esc(tr('svch.col_svc'))}</th><th>${esc(tr('svch.col_purpose'))}</th><th>${esc(tr('svch.col_cmd'))}</th></tr>`;
   document.querySelector('#svchealth-cmds-table tbody').innerHTML = SVC_CMDS.map(([s, k, c]) => `<tr><td>${esc(s.startsWith('svch.') ? tr(s) : s)}</td><td>${esc(tr(k))}</td><td style="font-family:monospace">${esc(c)}</td></tr>`).join('');
 }

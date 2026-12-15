@@ -117,7 +117,7 @@
     const tls = r.tls || {};
     if (Object.values(tls).some(v => v !== 'untested') || r.negotiated) {
       h += `<div class="cert-sub">${esc(tr('cert.tls_title'))}</div><div class="cert-tls">`
-        + ['1.0', '1.1', '1.2', '1.3'].map(k => `<span class="cert-tls-${esc(tls[k] || 'untested')}">TLS ${k}：${esc(tr('cert.tls_' + (tls[k] || 'untested')))}</span>`).join('')
+        + ['1.0', '1.1', '1.2', '1.3'].map(k => `<span class="cert-tls-${esc(tls[k] || 'untested')}">TLS ${k}${tkColon()}${esc(tr('cert.tls_' + (tls[k] || 'untested')))}</span>`).join('')
         + '</div>' + (r.negotiated && (r.negotiated.protocol || r.negotiated.cipher) ? `<div class="cert-hint">${esc(fmt('cert.negotiated', r.negotiated))}</div>` : '');
     }
     const urls = r.leaf ? r.leaf.ocsp.concat(r.leaf.crl) : [];

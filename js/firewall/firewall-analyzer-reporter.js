@@ -564,7 +564,7 @@ b{font-weight:600}small{color:#64748b;font-size:11px}
       if(!sd||!sd.enabled) return '';
       const modeLabel={'source-ip-based':tr('sdwan.mode_src_ip'),'weight-based':tr('sdwan.mode_weight'),'usage-based':tr('sdwan.mode_usage'),'measured-volume-based':tr('sdwan.mode_volume'),'auto':tr('sdwan.mode_auto')};
       let h='<div class="section"><div class="section-title">🔀 SD-WAN</div>';
-      h+=`<p style="margin-bottom:12px;font-size:12px;color:#475569">${tr('sdwan.lb_mode_label')}：${modeLabel[sd.lbMode]||esc(sd.lbMode)} | ${tr('sdwan.wan_links_label')}：${sd.members.length} | ${tr('sdwan.sla_probes_label')}：${sd.healthChecks.length} | ${tr('sdwan.rules_label')}：${sd.services.length}</p>`;
+      h+=`<p style="margin-bottom:12px;font-size:12px;color:#475569">${tr('sdwan.lb_mode_label')}${tkColon()}${modeLabel[sd.lbMode]||esc(sd.lbMode)} | ${tr('sdwan.wan_links_label')}${tkColon()}${sd.members.length} | ${tr('sdwan.sla_probes_label')}${tkColon()}${sd.healthChecks.length} | ${tr('sdwan.rules_label')}${tkColon()}${sd.services.length}</p>`;
       // Members
       h+=`<div style="font-size:11px;font-weight:600;color:#0369a1;margin-bottom:6px">${tr('sdwan.members_title')}</div><div class="overflow"><table>`;
       h+=`<thead><tr><th>ID</th><th>${tr('col.intf')}</th><th>Zone</th><th>${tr('col.gateway')}</th><th>${tr('col.priority')}</th><th>${tr('sdwan.col_weight')}</th><th>Cost</th><th>${tr('col.status')}</th><th>${tr('col.comment')}</th></tr></thead><tbody>`;
@@ -838,7 +838,7 @@ ${(()=>{ /* 型號與版本限制（XN144）：只有命中時才放；版本以
   const a = M.assess(parsed, ''); if (!a.supported || !a.items || !a.items.length) return '';
   return `<div class="card"><h2>${esc(tr('ml.title'))}</h2><p style="margin:4px 0">${esc(tr('ml.model').replace('{model}', a.model).replace('{series}', a.series).replace('{version}', a.version || '-'))}</p>`
     + `<table><thead><tr><th>${esc(tr('ml.col_limit'))}</th><th>${esc(tr('ml.col_status'))}</th><th>${esc(tr('ml.col_uses'))}</th><th>${esc(tr('ml.col_src'))}</th></tr></thead><tbody>`
-    + a.items.map(it => `<tr><td>${esc(tr('ml.lim_' + it.id))}</td><td>${esc(tr('ml.st_' + it.status).replace('{since}', it.since))}</td><td>${it.uses.map(u => esc(tr('ml.f_' + u.kind) + '：' + u.refs.slice(0, 10).join(', '))).join('<br>')}</td><td><a href="${esc(it.src)}">${esc(tr('ml.src'))}</a></td></tr>`).join('')
+    + a.items.map(it => `<tr><td>${esc(tr('ml.lim_' + it.id))}</td><td>${esc(tr('ml.st_' + it.status).replace('{since}', it.since))}</td><td>${it.uses.map(u => esc(tr('ml.f_' + u.kind) + tkColon() + u.refs.slice(0, 10).join(', '))).join('<br>')}</td><td><a href="${esc(it.src)}">${esc(tr('ml.src'))}</a></td></tr>`).join('')
     + `</tbody></table><p style="margin:4px 0;color:#64748b">${esc(tr('ml.asof').replace('{date}', a.asof))}</p></div>`; })()}
 ${(()=>{ /* 數量上限（XN145）：只有超過或接近時才放 */
   if (co) return '';
@@ -847,7 +847,7 @@ ${(()=>{ /* 數量上限（XN145）：只有超過或接近時才放 */
   const top = mv.supported ? mv.items.filter(i => i.level === 'over' || i.level === 'near') : []; if (!top.length) return '';
   return `<div class="card"><h2>${esc(tr('mv.title'))}</h2><p style="margin:4px 0">${esc(tr('mv.basis').replace('{model}', mv.code).replace('{version}', mv.version).replace('{date}', mv.asof))}</p>`
     + `<table><thead><tr><th>${esc(tr('mv.col_obj'))}</th><th>${esc(tr('mv.col_count'))}</th><th>${esc(tr('mv.col_scope'))}</th><th>${esc(tr('mv.col_level'))}</th></tr></thead><tbody>`
-    + top.map(it => `<tr><td>${esc(it.obj)}</td><td>${esc(it.count + ' / ' + it.limit)}</td><td>${esc(tr('mv.scope_' + it.scope) + (it.where ? '：' + it.where : ''))}</td><td>${esc(tr('mv.lv_' + it.level))}</td></tr>`).join('')
+    + top.map(it => `<tr><td>${esc(it.obj)}</td><td>${esc(it.count + ' / ' + it.limit)}</td><td>${esc(tr('mv.scope_' + it.scope) + (it.where ? tkColon() + it.where : ''))}</td><td>${esc(tr('mv.lv_' + it.level))}</td></tr>`).join('')
     + `</tbody></table><p style="margin:4px 0;color:#64748b">${esc(tr('mv.note'))} <a href="${esc(mv.src)}">${esc(tr('ml.src'))}</a></p></div>`; })()}
 ${(()=>{ /* Palo Alto／Juniper SRX 數量上限（XN150）：只有超過或接近時才放 */
   if (co) return '';

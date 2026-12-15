@@ -885,7 +885,7 @@ function renderLLDP(){
     if(LLDP_UNSUPPORTED.includes(parsed.vendor)){
       return`<div class="nodata"><p>⚠️ ${tr('lldp.vendor_unsupported')}</p></div>`;
     }
-    return`<div class="nodata"><p>${tr('msg.no_lldp')}</p><p style="margin-top:8px;font-size:12px;color:var(--text-muted)">${tr('lldp.cmd_hint')}：</p><ul style="margin:6px 0 0 16px;font-size:12px;color:var(--text-muted);line-height:2">${cmdHints.map(c=>`<li>${c}</li>`).join('')}</ul></div>`;
+    return`<div class="nodata"><p>${tr('msg.no_lldp')}</p><p style="margin-top:8px;font-size:12px;color:var(--text-muted)">${tr('lldp.cmd_hint')}${tkColon()}</p><ul style="margin:6px 0 0 16px;font-size:12px;color:var(--text-muted);line-height:2">${cmdHints.map(c=>`<li>${c}</li>`).join('')}</ul></div>`;
   }
   const btnStyle=(active)=>`padding:4px 12px;border-radius:4px;border:1px solid ${active?'var(--accent)':'var(--border)'};cursor:pointer;font-size:12px;background:${active?'var(--accent)':'var(--surface2)'};color:${active?'#fff':'var(--text-dim)'}`;
   const toggleHtml=`<div style="display:flex;gap:6px;margin-bottom:10px;align-items:center">

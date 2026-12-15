@@ -412,7 +412,7 @@ function renderDeidSummary() {
   const overflow = Object.keys(bucketSeen).filter(k => bucketSeen[k].size > 254);
   if (!items.length && !overflow.length) { el.style.display = 'none'; return; }
   let html = items.length
-    ? '<span class="sum-label">' + tr('deid.stat_replaced') + '：</span>' +
+    ? '<span class="sum-label">' + tr('deid.stat_replaced') + tkColon() + '</span>' +
       items.map(([n, l]) => `<span class="sum-item"><b>${n}</b>${l}</span>`).join('')
     : '';
   overflow.forEach(k => {
@@ -914,7 +914,7 @@ function exportLogReport(mode) {
   // 防火牆設定對照（XN131）：有對照結果時列出各問題的放行／阻擋組數
   const fwvRows = FW_VERDICTS.size ? ISSUES.map(is => ({ is, v: fwVerdictSummary(is.relatedEvents, FW_VERDICTS) })).filter(x => x.v.accept + x.v.deny + x.v.unknown) : [];
   const fwvReportHtml = fwvRows.length ? `<div class="card"><h2>${esc(tr('fwv.report_title'))}</h2><p style="font-size:12px;color:#555">${esc(tr('fwv.report_note'))}</p><ul style="padding-left:20px">${fwvRows.map(x =>
-    `<li style="margin:4px 0">${esc(issueCategoryLabel(x.is.category))}：${esc([x.v.accept ? tr('fwv.allow').replace('{n}', x.v.accept) : '', x.v.deny ? tr('fwv.deny').replace('{n}', x.v.deny) : '', x.v.unknown ? tr('fwv.unknown').replace('{n}', x.v.unknown) : ''].filter(Boolean).join(tkSep()))}${x.v.reachable ? ' — ' + esc(tr('fwv.reachable').replace('{n}', x.v.reachable)) : ''}${x.v.mismatch ? ' — ' + esc(tr('fwv.mismatch').replace('{n}', x.v.mismatch)) : ''}</li>`).join('')}</ul></div>` : '';
+    `<li style="margin:4px 0">${esc(issueCategoryLabel(x.is.category))}${tkColon()}${esc([x.v.accept ? tr('fwv.allow').replace('{n}', x.v.accept) : '', x.v.deny ? tr('fwv.deny').replace('{n}', x.v.deny) : '', x.v.unknown ? tr('fwv.unknown').replace('{n}', x.v.unknown) : ''].filter(Boolean).join(tkSep()))}${x.v.reachable ? ' — ' + esc(tr('fwv.reachable').replace('{n}', x.v.reachable)) : ''}${x.v.mismatch ? ' — ' + esc(tr('fwv.mismatch').replace('{n}', x.v.mismatch)) : ''}</li>`).join('')}</ul></div>` : '';
 
   let reportHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(tr('app.title'))} — ${esc(tr('report.title'))}</title>
 <style>${REPORT_CSS}</style></head><body><div class="wrap">

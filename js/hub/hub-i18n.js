@@ -164,7 +164,7 @@ const TOOLS = [
     color: '#a78bfa',
     icon:  '🔒',
     href:  'config-anonymizer.html',
-    vendors: ['FortiGate','FortiSwitch','Sophos','Check Point','Palo Alto','pfSense','SonicWall','MikroTik','Juniper','H3C Comware','H3C SecPath','HPE Comware','Cisco IOS/NX-OS/ASA/FTD','Arista','Aruba CX/ProCurve','Dell OS10','Extreme','Alcatel','Brocade','Zyxel USG/ATP','EdgeRouter (EdgeOS)','OpenWrt (UCI)','VyOS','Linux iptables/nftables','AWS Security Group','AWS Network ACL','Azure NSG','Azure Firewall Policy','GCP VPC Firewall','GCP Network Firewall Policy','Kubernetes NetworkPolicy','OCI Security List / NSG','Cisco Meraki MX','Cisco Business (CBS/SG)','NVIDIA Cumulus Linux','Allied Telesis AlliedWare Plus','Extreme VOSS / Fabric Engine','Wireless LAN Controller','WatchGuard Firebox','Ruijie RGOS','Planet Technology','Netgear M4300','Ubiquiti EdgeSwitch','SONiC','Netgate TNSR','Broadcom EFOS','Netgear Smart Managed Pro','$ca.vendor_generic','Windows NPS 設定匯出','Citrix NetScaler','F5 BIG-IP','.env / docker-compose'],
+    vendors: ['FortiGate','FortiSwitch','Sophos','Check Point','Palo Alto','pfSense','SonicWall','MikroTik','Juniper','H3C Comware','H3C SecPath','HPE Comware','Cisco IOS/NX-OS/ASA/FTD','Arista','Aruba CX/ProCurve','Dell OS10','Extreme','Alcatel','Brocade','Zyxel USG/ATP','EdgeRouter (EdgeOS)','OpenWrt (UCI)','VyOS','Linux iptables/nftables','AWS Security Group','AWS Network ACL','Azure NSG','Azure Firewall Policy','GCP VPC Firewall','GCP Network Firewall Policy','Kubernetes NetworkPolicy','OCI Security List / NSG','Cisco Meraki MX','Cisco Business (CBS/SG)','NVIDIA Cumulus Linux','Allied Telesis AlliedWare Plus','Extreme VOSS / Fabric Engine','Wireless LAN Controller','WatchGuard Firebox','Ruijie RGOS','Planet Technology','Netgear M4300','Ubiquiti EdgeSwitch','SONiC','Netgate TNSR','Broadcom EFOS','Netgear Smart Managed Pro','$ca.vendor_generic','Windows NPS (netsh nps export)','Citrix NetScaler','F5 BIG-IP','.env / docker-compose'],
     features: ['ca.f1','ca.f2','ca.f3','ca.f4'],
   },
   {
@@ -185,10 +185,10 @@ const TOOLS = [
     // 2026-09 全功能審查發現：log_analyzer 另已支援 Windows Event Log（wevtutil XML 匯出）／
     // Sysmon（沿用同一套 WinEvent parser），此清單同樣先前未同步補上
     // 2026-10-12（第十九輪）：比照防火牆卡片列出 log 工具已支援的廠牌與格式，並加上擬人化彩蛋
-    vendors: ['CEF (Common Event Format)','LEEF (Log Event Extended Format)','Syslog RFC3164/RFC5424','JSON/NDJSON','Windows Event Log','Winlogbeat / NXLog (Windows)','Sysmon','Web Access Log (Apache/Nginx/IIS)','DNS (BIND / dnsmasq / CoreDNS / Windows DNS)','DHCP (Windows DHCP / ISC dhcpd / dnsmasq)','Cisco ISE (802.1X / MAB)','Linux sshd / sudo','OpenVPN','strongSwan (charon)','FreeRADIUS','Windows NPS','Aruba ClearPass','GitLab (api／audit／application log)','PostgreSQL / MySQL','Ivanti Connect Secure / Pulse Secure','WatchGuard Firebox','Citrix NetScaler','QNAP NAS (QTS)','Veeam Backup & Replication','Zscaler Internet Access (NSS)','HashiCorp Vault (audit)','ModSecurity (audit log JSON)','F5 BIG-IP (Telemetry Streaming)','Cisco Meraki (syslog)','HPE Aruba CX (event log)','Stormshield SNS','FortiMail','FortiManager','VMware ESXi (syslog)','OpenLDAP / 389 Directory Server','Kubernetes Audit','HAProxy','Duo (Admin API)','Windows Firewall (pfirewall.log)','Squid proxy','AWS Network Firewall / Azure Firewall',
+    vendors: ['CEF (Common Event Format)','LEEF (Log Event Extended Format)','Syslog RFC3164/RFC5424','JSON/NDJSON','Windows Event Log','Winlogbeat / NXLog (Windows)','Sysmon','Web Access Log (Apache/Nginx/IIS)','DNS (BIND / dnsmasq / CoreDNS / Windows DNS)','DHCP (Windows DHCP / ISC dhcpd / dnsmasq)','Cisco ISE (802.1X / MAB)','Linux sshd / sudo','OpenVPN','strongSwan (charon)','FreeRADIUS','Windows NPS','Aruba ClearPass','GitLab (api/audit/application log)','PostgreSQL / MySQL','Ivanti Connect Secure / Pulse Secure','WatchGuard Firebox','Citrix NetScaler','QNAP NAS (QTS)','Veeam Backup & Replication','Zscaler Internet Access (NSS)','HashiCorp Vault (audit)','ModSecurity (audit log JSON)','F5 BIG-IP (Telemetry Streaming)','Cisco Meraki (syslog)','HPE Aruba CX (event log)','Stormshield SNS','FortiMail','FortiManager','VMware ESXi (syslog)','OpenLDAP / 389 Directory Server','Kubernetes Audit','HAProxy','Duo (Admin API)','Windows Firewall (pfirewall.log)','Squid proxy','AWS Network Firewall / Azure Firewall',
       'FortiGate','Palo Alto','Check Point','Cisco ASA/FTD','Juniper SRX','SonicWall','Sophos','MikroTik','H3C SecPath','pfSense','EdgeRouter (EdgeOS)','VyOS','Linux iptables/nftables','Cisco IOS ACL',
       'Suricata','Zeek','CrowdStrike Falcon','Microsoft Defender','Cisco Secure Endpoint',
-      'AWS VPC Flow Logs','AWS CloudTrail','AWS ELB','AWS S3 Access Log','Azure NSG／VNet Flow Logs','GCP VPC/Firewall Logs','Azure Activity / GCP Cloud Audit Logs','Entra ID / Okta / Google Workspace','Cisco Umbrella','Cloudflare Logpush'],
+      'AWS VPC Flow Logs','AWS CloudTrail','AWS ELB','AWS S3 Access Log','Azure NSG/VNet Flow Logs','GCP VPC/Firewall Logs','Azure Activity / GCP Cloud Audit Logs','Entra ID / Okta / Google Workspace','Cisco Umbrella','Cloudflare Logpush'],
     features: ['log.f1','log.f2','log.f3','log.f4'],
   },
 ];
@@ -280,7 +280,7 @@ const VENDOR_PERSONA_KEY = {
   'FreeRADIUS':'freeradius',
   'Windows NPS':'nps',
   'Aruba ClearPass':'clearpass',
-  'GitLab (api／audit／application log)':'gitlab',
+  'GitLab (api/audit/application log)':'gitlab',
   'PostgreSQL / MySQL':'dbauth',
   'Ivanti Connect Secure / Pulse Secure':'pcs',
   'Citrix NetScaler':'netscaler',
@@ -307,7 +307,7 @@ const VENDOR_PERSONA_KEY = {
   'GCP VPC/Firewall Logs':'gcp',
   'Entra ID / Okta / Google Workspace':'cloudauth',
   'Cisco Umbrella':'umbrella',
-  'Azure NSG／VNet Flow Logs':'azurensg',
+  'Azure NSG/VNet Flow Logs':'azurensg',
   'Azure NSG':'azurensg',
   'Cisco Meraki MX':'meraki',
   'OpenWrt (UCI)':'openwrt',
@@ -317,7 +317,7 @@ const VENDOR_PERSONA_KEY = {
   'Aruba CX/ProCurve':'arubaall',
   'Planet Technology':'planet',
   'WatchGuard Firebox':'watchguard',
-  'Windows NPS 設定匯出':'nps',
+  'Windows NPS (netsh nps export)':'nps',
   '.env / docker-compose':'appenv',
 };
 

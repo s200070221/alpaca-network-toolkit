@@ -1329,7 +1329,7 @@ function onParsed(){
           // 遮蔽規則數
           const shadowedCount = _shadowMap[r.id] ? _shadowMap[r.id].length : 0;
           const shadowedDisplay = shadowedCount > 0
-            ? `<td style="color:var(--red);font-weight:600"><span data-tip="${tr('shadow.tip_prefix')}：${_shadowMap[r.id].join(', ')}">${shadowedCount}${tr('unit.rules')}<sup style="font-size:8px;opacity:.45;margin-left:2px;cursor:help">ⓘ</sup></span></td>`
+            ? `<td style="color:var(--red);font-weight:600"><span data-tip="${tr('shadow.tip_prefix')}${tkColon()}${_shadowMap[r.id].join(', ')}">${shadowedCount}${tr('unit.rules')}<sup style="font-size:8px;opacity:.45;margin-left:2px;cursor:help">ⓘ</sup></span></td>`
             : '<td style="color:var(--text-dim)">-</td>';
           return `<tr>
             <td class="mono" style="color:var(--text-dim);text-align:center">${evalOrderDisplay}</td>
@@ -3473,7 +3473,7 @@ function onParsed(){
   function _wiRenderList() {
     const el = $('wi-list'); if (!el) return;
     const pols = (PARSED && PARSED.policies) || [];
-    el.innerHTML = _whatIf.map((c, n) => `<div style="font-size:12px;padding:3px 0">${n + 1}. ${esc(tr('whatif.op_' + c.op))}：${esc(pols[c.idx] ? _wiRuleLabel(pols[c.idx]) : '?')}`
+    el.innerHTML = _whatIf.map((c, n) => `<div style="font-size:12px;padding:3px 0">${n + 1}. ${esc(tr('whatif.op_' + c.op))}${tkColon()}${esc(pols[c.idx] ? _wiRuleLabel(pols[c.idx]) : '?')}`
       + (c.op === 'move' ? ` → ${esc(c.target === -1 ? tr('whatif.to_end') : tr('whatif.before').replace('{rule}', pols[c.target] ? _wiRuleLabel(pols[c.target]) : '?'))}` : '')
       + ` <button type="button" class="btn btn-ghost btn-sm" onclick="_wiRemove(${n})">✕</button></div>`).join('');
   }

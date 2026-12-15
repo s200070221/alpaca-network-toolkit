@@ -15,7 +15,7 @@ function swcAuditHtml(s,plain){
   if(s.auditRunning)return h+`<div style="font-size:12px;opacity:.7">${esc(tr('swac.running'))}</div></div>`;
   if(!s.audit)return h+`<div style="font-size:12px;opacity:.7">${esc(tr('swac.unavailable'))}${s.auditError?' '+esc(s.auditError):''}</div></div>`;
   const a=s.audit, hs=x=>x?`${esc(String(x.score))}${tkParen(esc(String(x.grade)))}`:'-';
-  h+=`<div style="font-size:11px;opacity:.75;margin-bottom:6px">${esc(tr('swac.note'))}</div><div style="font-size:13px;margin-bottom:6px">${esc(tr('swac.health'))}：${hs(a.health.before)} → ${hs(a.health.after)}</div>`;
+  h+=`<div style="font-size:11px;opacity:.75;margin-bottom:6px">${esc(tr('swac.note'))}</div><div style="font-size:13px;margin-bottom:6px">${esc(tr('swac.health'))}${tkColon()}${hs(a.health.before)} → ${hs(a.health.after)}</div>`;
   // 目標不評估的項目不計入轉換後健康度，分數變高可能只是少檢查幾項
   const ne=a.rows.filter(r=>r.status==='noeval').length;
   if(ne)h+=`<div style="font-size:11px;color:${plain?'#b45309':'var(--orange)'};margin-bottom:6px">⚠ ${esc(tr('swac.health_noeval').replace('{n}',ne))}</div>`;

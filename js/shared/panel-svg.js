@@ -174,7 +174,7 @@
       + `<input data-pnl-cu-name maxlength="40" placeholder="${xesc(T('pcu.name_ph'))}" style="width:260px;max-width:100%;font-size:12px;margin-bottom:4px"><br>`
       + `<textarea data-pnl-cu-def rows="5" spellcheck="false" style="width:100%;max-width:520px;font-family:monospace;font-size:11px" placeholder="GigabitEthernet1/0/{1-48} 1G poe&#10;TenGigabitEthernet1/1/{1-4} 10G sfp&#10;mgmt0 mgmt"></textarea><br>`
       + `<button style="${btn}" data-pnl-cu-save>${e(T('pcu.save'))}</button> <button style="${btn}" data-pnl-cu-example>${e(T('pcu.example'))}</button> <span data-pnl-cu-msg style="font-size:11px"></span>`;
-    if (list.length) h += `<div style="font-size:11px;margin-top:6px">${e(T('pcu.saved'))}` + list.map(m => `<div style="margin:2px 0"><b>${e(m.name)}</b>（${e(T('pcu.ports', { n: parseCustomModel(m.def).ports.length }))}） <button style="${btn}" data-pnl-cu-edit="${xesc(m.id)}">${e(T('pcu.edit'))}</button> <button style="${btn}" data-pnl-cu-del="${xesc(m.id)}">${e(T('pcu.del'))}</button></div>`).join('') + '</div>';
+    if (list.length) h += `<div style="font-size:11px;margin-top:6px">${e(T('pcu.saved'))}` + list.map(m => `<div style="margin:2px 0"><b>${e(m.name)}</b> (${e(T('pcu.ports', { n: parseCustomModel(m.def).ports.length }))}) <button style="${btn}" data-pnl-cu-edit="${xesc(m.id)}">${e(T('pcu.edit'))}</button> <button style="${btn}" data-pnl-cu-del="${xesc(m.id)}">${e(T('pcu.del'))}</button></div>`).join('') + '</div>';
     return h + '</details>';
   }
   if (typeof document !== 'undefined' && document.addEventListener) {

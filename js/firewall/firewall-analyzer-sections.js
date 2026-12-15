@@ -411,7 +411,7 @@ function buildWwanSectionHtml(ww, filterByVdom){
     </tr></tbody></table>`;
   }
   if(ww.systemModem&&ww.systemModem.pinInit&&ww.systemModem.pinInit!=='-'){
-    html+=`<div style="margin-top:16px;font-size:11px;color:var(--text-dim)">⚙ ${tr('wwan.modem_at')}：<span class="mono">${esc(String(ww.systemModem.pinInit).replace(/(\+CPIN=)"?[^",\s]*"?/gi,'$1****'))}</span></div>`;
+    html+=`<div style="margin-top:16px;font-size:11px;color:var(--text-dim)">⚙ ${tr('wwan.modem_at')}${tkColon()}<span class="mono">${esc(String(ww.systemModem.pinInit).replace(/(\+CPIN=)"?[^",\s]*"?/gi,'$1****'))}</span></div>`;
   }
   if(ww.dataplans?.length){
     html+=`<div style="margin-top:20px;font-size:12px;font-weight:600;color:var(--accent);margin-bottom:8px">📋 ${tr('wwan.dp_title')}</div>`;
@@ -724,15 +724,15 @@ function buildQuerySectionHtml(qvdoms, isFortiGate, qintfs, wiRules){
 // 第 5 欄：路由表輸出可直接貼回設備清單（FwPath.parseRouteTable() 支援的格式，依 ntc-templates 真實輸出查證）
 const PC_ROUTE_CMDS = [
   ['FortiGate', 'get router info routing-table all', 'get router info ospf neighbor', 'get router info bgp summary', true],
-  ['Palo Alto', 'show routing route（Advanced Routing：show advanced-routing route）', 'show routing protocol ospf neighbor', 'show routing protocol bgp summary', true],
+  ['Palo Alto', 'show routing route (Advanced Routing: show advanced-routing route)', 'show routing protocol ospf neighbor', 'show routing protocol bgp summary', true],
   ['Juniper SRX', 'show route', 'show ospf neighbor', 'show bgp summary', true],
-  ['Cisco ASA／FTD', 'show route', 'show ospf neighbor', 'show bgp summary', true],
-  ['Check Point（Gaia clish）', 'show route', 'show ospf neighbors', 'show bgp peers', true],
+  ['Cisco ASA/FTD', 'show route', 'show ospf neighbor', 'show bgp summary', true],
+  ['Check Point (Gaia clish)', 'show route', 'show ospf neighbors', 'show bgp peers', true],
   ['H3C SecPath', 'display ip routing-table', 'display ospf peer', 'display bgp peer ipv4', true],
   ['MikroTik RouterOS', '/ip route print detail', '/routing ospf neighbor print', '/routing bgp session print', true],
-  ['VyOS／EdgeRouter', 'show ip route', 'show ip ospf neighbor', 'show ip bgp summary', true],
-  ['pfSense／OPNsense', 'netstat -rn（Diagnostics → Routes）', 'vtysh -c "show ip ospf neighbor"（FRR）', 'vtysh -c "show ip bgp summary"（FRR）', false],
-  ['Linux（netfilter）', 'ip route', 'vtysh -c "show ip ospf neighbor"（FRR）', 'vtysh -c "show ip bgp summary"（FRR）', true],
+  ['VyOS/EdgeRouter', 'show ip route', 'show ip ospf neighbor', 'show ip bgp summary', true],
+  ['pfSense/OPNsense', 'netstat -rn (Diagnostics → Routes)', 'vtysh -c "show ip ospf neighbor" (FRR)', 'vtysh -c "show ip bgp summary" (FRR)', false],
+  ['Linux (netfilter)', 'ip route', 'vtysh -c "show ip ospf neighbor" (FRR)', 'vtysh -c "show ip bgp summary" (FRR)', true],
 ];
 function buildPathChainHtml(){
   const inp='padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg2);color:var(--text);font-size:12px';
@@ -1048,11 +1048,11 @@ function renderWifiSection(w) {
     <div style="font-size:28px;font-weight:800;color:${scoreColor};margin-bottom:4px">${s.avgSecScore}</div>
     <div style="font-size:11px;color:var(--text-dim);margin-bottom:10px">${tr('wifi.avg_score')}</div>
     <div style="font-size:12px">
-      ${s.criticalIssues ? `<div style="color:var(--red)">🚨 ${tr('wifi.critical_issues')}：${s.criticalIssues}${tr('unit.count')}</div>` : ''}
-      ${s.warnIssues     ? `<div style="color:var(--yellow)">⚠ ${tr('wifi.warn_issues')}：${s.warnIssues}${tr('unit.count')}</div>` : ''}
+      ${s.criticalIssues ? `<div style="color:var(--red)">🚨 ${tr('wifi.critical_issues')}${tkColon()}${s.criticalIssues}${tr('unit.count')}</div>` : ''}
+      ${s.warnIssues     ? `<div style="color:var(--yellow)">⚠ ${tr('wifi.warn_issues')}${tkColon()}${s.warnIssues}${tr('unit.count')}</div>` : ''}
       ${!s.criticalIssues && !s.warnIssues ? `<div style="color:var(--green)">${tr('wifi.no_issues')}</div>` : ''}
       ${s.wpa3Ssids ? `<div style="color:var(--green)">✅ ${s.wpa3Ssids} ${tr('wifi.ssid_use_wpa3')}</div>` : `<div style="color:var(--yellow)">${tr('wifi.no_wpa3')}</div>`}
-      <div style="color:var(--text-dim);margin-top:4px">${tr('wifi.hidden_ssid')}：${s.hiddenSsids}${tr('unit.count')} | ${tr('wifi.country_code')}：${esc(s.country)}</div>
+      <div style="color:var(--text-dim);margin-top:4px">${tr('wifi.hidden_ssid')}${tkColon()}${s.hiddenSsids}${tr('unit.count')} | ${tr('wifi.country_code')}${tkColon()}${esc(s.country)}</div>
     </div>
   </div>`;
 
@@ -1496,7 +1496,7 @@ function buildAuditCompareHtml(cmp){
   let h=`<div style="margin:14px 0;padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface2)">
     <div style="font-weight:700;font-size:13px;margin-bottom:6px">🛡 ${tr('ac.title')}</div>
     <div style="font-size:11px;color:var(--text-dim);margin-bottom:8px">${tr('ac.note')}</div>
-    <div style="font-size:13px;margin-bottom:8px">${tr('ac.health')}：${hs(hb)} → ${hs(ha)}</div>`;
+    <div style="font-size:13px;margin-bottom:8px">${tr('ac.health')}${tkColon()}${hs(hb)} → ${hs(ha)}</div>`;
   // 目標不評估的項目不計入轉換後健康度，分數變高可能只是少檢查幾項
   const ne=cmp.rows.filter(r=>r.status==='noeval').length;
   if(ne)h+=`<div style="font-size:11px;color:var(--orange);margin:-4px 0 8px">⚠ ${tr('ac.health_noeval').replace('{n}',ne)}</div>`;
@@ -1517,7 +1517,7 @@ function buildChangeImpactHtml(cmp){
   let h=`<div id="diff-impact" style="margin:0 0 14px;padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface2)">
     <div style="font-weight:700;font-size:13px;margin-bottom:6px">🛡 ${esc(tr('ci.title'))}</div>
     <div style="font-size:11px;color:var(--text-dim);margin-bottom:8px">${esc(tr('ci.note'))}</div>
-    <div style="font-size:13px;margin-bottom:8px">${esc(tr('ci.health'))}：${hs(hb)} → ${hs(ha)}</div>`;
+    <div style="font-size:13px;margin-bottom:8px">${esc(tr('ci.health'))}${tkColon()}${hs(hb)} → ${hs(ha)}</div>`;
   const rows=cmp.rows.filter(r=>CI_STATUS_COLOR[r.status]);
   if(!rows.length) return h+`<div style="font-size:12px;color:var(--green)">✓ ${esc(tr('ci.none'))}</div></div>`;
   h+=`<div class="tbl-wrap"><table class="data-tbl"><thead><tr><th>${tr('ac.col_item')}</th><th>${tr('ac.col_risk')}</th><th>${tr('ac.col_before')}</th><th>${tr('ac.col_after')}</th><th>${tr('ac.col_status')}</th></tr></thead><tbody>`

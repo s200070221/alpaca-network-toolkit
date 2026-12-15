@@ -380,7 +380,7 @@ function renderFixDetails(f,vendor){
   const cmd=buildSwitchFixCommands(f,vendor);
   return `<details style="margin-top:4px"><summary style="cursor:pointer;font-size:11px;color:var(--accent)">${esc(tr('fix.title'))}</summary>`
     +`<div style="font-size:12px;color:var(--text);margin:4px 0;line-height:1.5">${esc(why)}</div>`
-    +(cmd?`<div style="font-size:11px;color:var(--text-dim);margin-top:4px">${esc(tr('fix.cmd_title').replace('{vendor}',vendor==='cisco'?'Cisco IOS／IOS-XE':'Comware'))}</div>`
+    +(cmd?`<div style="font-size:11px;color:var(--text-dim);margin-top:4px">${esc(tr('fix.cmd_title').replace('{vendor}',vendor==='cisco'?'Cisco IOS/IOS-XE':'Comware'))}</div>`
       +`<pre style="margin:4px 0 0;padding:6px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;font-size:11px;line-height:1.5;white-space:pre-wrap;max-height:220px;overflow:auto">${esc(cmd)}</pre>`
       +`<div style="font-size:10px;color:var(--text-muted);margin-top:3px">${esc(tr('fix.cmd_note'))}</div>`:'')
     +`</details>`;
@@ -454,7 +454,7 @@ function renderChangeImpact(oldParsed,newParsed){
   let h=`<div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin:0 0 10px">
     <div style="font-size:13px;font-weight:600;margin-bottom:4px">🛡 ${esc(tr('ci.title'))}</div>
     <div style="font-size:11px;color:var(--text-dim);margin-bottom:6px">${esc(tr('ci.note'))}</div>
-    <div style="font-size:12px;margin-bottom:6px">${esc(tr('ci.health'))}：${esc(String(ho.score))}${tkParen(esc(ho.grade))} → ${esc(String(hw.score))}${tkParen(esc(hw.grade))}</div>`;
+    <div style="font-size:12px;margin-bottom:6px">${esc(tr('ci.health'))}${tkColon()}${esc(String(ho.score))}${tkParen(esc(ho.grade))} → ${esc(String(hw.score))}${tkParen(esc(hw.grade))}</div>`;
   if(!rows.length)return h+`<div style="font-size:12px;color:var(--green)">✓ ${esc(tr('ci.none'))}</div></div>`;
   return h+swAuditDiffTable(rows)+'</div>';
 }

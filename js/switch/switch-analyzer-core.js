@@ -22,6 +22,10 @@ function setLang(code) {
     if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') el.placeholder = tr(k);
     else el.textContent = tr(k);
   });
+  // 多行說明（UX92，支援清單廠牌卡片）：翻譯以換行分隔，逐行跳脫後用 <br> 接起
+  document.querySelectorAll('[data-i18n-lines]').forEach(function(el) {
+    el.innerHTML = String(tr(el.getAttribute('data-i18n-lines'))).split('\n').map(esc).join('<br>');
+  });
   // 全域搜尋框寬度有限，提示文字只放短字，完整範圍放滑鼠提示（UX91）
   var gs = document.getElementById('global-search-inp'); if (gs) gs.title = tr('search.global_title');
   document.querySelectorAll('.lang-btn').forEach(function(b) { b.classList.toggle('active', b.dataset.lang === code); });

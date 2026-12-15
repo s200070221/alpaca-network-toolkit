@@ -78,7 +78,7 @@ function renderEolCard(){
   h+=`<div class="tbl-wrap" style="overflow-x:auto"><table class="data-tbl"><thead><tr><th>${esc(tr('inv.col_host'))}</th><th>${esc(tr('inv.col_vendor'))}</th><th>${esc(tr('inv.col_model'))}</th><th>${esc(tr('inv.col_version'))}</th><th>${esc(tr('eol.col_status'))}</th><th>${esc(tr('eol.col_sale'))}</th><th>${esc(tr('eol.col_support'))}</th><th>${esc(tr('eol.col_days'))}</th><th>${esc(tr('eol.col_match'))}</th><th>${esc(tr('eol.col_note'))}</th></tr></thead><tbody>`+
     rows.map(r=>{const m=r.match;return `<tr><td><b>${esc(r.hostname||r.file)}</b></td><td>${esc(r.vendor)}</td><td>${esc(r.model||'-')}</td><td>${esc(r.version||'-')}</td><td>${st(r)}</td>
       <td>${esc(m?_eolDate(m.endOfSale):'')}</td><td>${esc(m?_eolDate(m.endOfSupport):'')}</td><td class="mono">${r.daysLeft==null?'':esc(r.daysLeft)}</td>
-      <td style="font-size:11px">${m?esc(tr('eol.match_line').replace('{n}',m.line)+'：'+[m.vendor,m.model,m.version].filter(Boolean).join(' ')):''}</td><td style="font-size:11px">${esc(m?m.note:'')}</td></tr>`;}).join('')+'</tbody></table></div>';
+      <td style="font-size:11px">${m?esc(tr('eol.match_line').replace('{n}',m.line)+tkColon()+[m.vendor,m.model,m.version].filter(Boolean).join(' ')):''}</td><td style="font-size:11px">${esc(m?m.note:'')}</td></tr>`;}).join('')+'</tbody></table></div>';
   return h+'</div>';
 }
 function eolReadFile(inp){
@@ -266,7 +266,7 @@ function renderConsistencyCard(){
   const sub=t=>`<div style="font-size:13px;font-weight:600;margin:10px 0 4px">${esc(t)}</div>`;
   if(r.vlanNames.length){
     h+=sub(tr('wh.vlan_title')+' ('+r.vlanNames.length+')')+`<table class="data-tbl"><thead><tr><th>VLAN</th><th>${esc(tr('wh.col_names'))}</th></tr></thead><tbody>`+
-      r.vlanNames.map(v=>`<tr><td>${esc(v.id)}</td><td>${v.names.map(n=>`<b>${esc(n.name)}</b>：${esc(n.hosts.join(tkSep()))}`).join('<br>')}</td></tr>`).join('')+'</tbody></table>';
+      r.vlanNames.map(v=>`<tr><td>${esc(v.id)}</td><td>${v.names.map(n=>`<b>${esc(n.name)}</b>${tkColon()}${esc(n.hosts.join(tkSep()))}`).join('<br>')}</td></tr>`).join('')+'</tbody></table>';
   }
   if(r.dupIps.length){
     h+=sub(tr('wh.dup_title')+' ('+r.dupIps.length+')')+`<table class="data-tbl"><thead><tr><th>IP</th><th>${esc(tr('wh.col_where'))}</th></tr></thead><tbody>`+
@@ -274,7 +274,7 @@ function renderConsistencyCard(){
   }
   if(r.versions.length){
     h+=sub(tr('wh.ver_title')+' ('+r.versions.length+')')+`<div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">${esc(tr('wh.ver_hint'))}</div><table class="data-tbl"><thead><tr><th>${esc(tr('wh.col_model'))}</th><th>${esc(tr('wh.col_versions'))}</th></tr></thead><tbody>`+
-      r.versions.map(g=>`<tr><td>${esc(g.model)} <span style="color:var(--text-muted)">${esc(g.vendor)}</span></td><td>${g.versions.map(v=>`<span class="mono">${esc(v.version)}</span>${v.majority?' <span style="color:var(--text-muted)">'+esc(tr('wh.ver_majority'))+'</span>':''}：${esc(v.hosts.join(tkSep()))}`).join('<br>')}</td></tr>`).join('')+'</tbody></table>';
+      r.versions.map(g=>`<tr><td>${esc(g.model)} <span style="color:var(--text-muted)">${esc(g.vendor)}</span></td><td>${g.versions.map(v=>`<span class="mono">${esc(v.version)}</span>${v.majority?' <span style="color:var(--text-muted)">'+esc(tr('wh.ver_majority'))+'</span>':''}${tkColon()}${esc(v.hosts.join(tkSep()))}`).join('<br>')}</td></tr>`).join('')+'</tbody></table>';
   }
   if(r.overlaps.length){
     h+=sub(tr('wh.overlap_title')+' ('+r.overlaps.length+')')+`<table class="data-tbl"><thead><tr><th>${esc(tr('wh.col_big'))}</th><th>${esc(tr('wh.col_small'))}</th></tr></thead><tbody>`+
@@ -461,7 +461,7 @@ function renderExplainCard(){
     </div>`;
   if(exResult){
     const hit=exResult.rows.filter(r=>r.id).length,total=exResult.rows.filter(r=>r.text.trim()).length;
-    const vname={cisco:'Cisco IOS／IOS-XE',comware:'Comware (H3C)',fortigate:'FortiGate／FortiSwitch'}[exResult.vendor]||exResult.vendor;
+    const vname={cisco:'Cisco IOS/IOS-XE',comware:'Comware (H3C)',fortigate:'FortiGate/FortiSwitch'}[exResult.vendor]||exResult.vendor;
     h+=`<div style="font-size:12px;margin-bottom:8px">${esc(tr('ex.vendor').replace('{vendor}',vname))}｜${esc(tr('ex.summary').replace('{total}',total).replace('{hit}',hit))}</div>`;
     if(exResult.vendor==='cisco'&&exResult.devVendor&&!['cisco','unknown'].includes(exResult.devVendor))
       h+=`<div style="font-size:12px;margin-bottom:8px;padding:6px 10px;border-left:3px solid var(--yellow);background:var(--surface2)">${esc(tr('ex.approx').replace('{vendor}',exResult.devVendor))}</div>`;
@@ -604,7 +604,7 @@ function renderFreePorts(){
   let h=`<div style="font-size:14px;font-weight:600;margin:4px 0 6px">${esc(tr('ep.free_title'))}</div>
     <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">${esc(tr('ep.free_hint'))}</div>`;
   if(!fp.stats.length)return h+`<div class="nodata">${esc(tr('ep.no_status'))}</div>`;
-  h+=fp.stats.map(s=>`<div style="font-size:12px;margin-bottom:4px"><b>${esc(s.device)}</b>：${esc(tr('ep.dev_stats').replace('{total}',s.total).replace('{conn}',s.connected).replace('{free}',s.free).replace('{stale}',s.stale).replace('{err}',s.errdisabled))}</div>`).join('');
+  h+=fp.stats.map(s=>`<div style="font-size:12px;margin-bottom:4px"><b>${esc(s.device)}</b>${tkColon()}${esc(tr('ep.dev_stats').replace('{total}',s.total).replace('{conn}',s.connected).replace('{free}',s.free).replace('{stale}',s.stale).replace('{err}',s.errdisabled))}</div>`).join('');
   const cats=['all','free','stale','errdisabled'];
   const lbl=c=>tr(c==='all'?'ep.cat_all':c==='free'?'ep.cat_free':c==='stale'?'ep.cat_stale':'ep.cat_errdis');
   h+=`<div style="display:flex;gap:8px;align-items:center;margin:8px 0">

@@ -855,7 +855,7 @@ function detectAsaUnexpectedReload(events) {
       const clues = before.filter(x => (x.msgid === '199021' || x.msgid === '199010') && t - x.timestamp.getTime() <= ASA_RELOAD_LOOKBACK_MS);
       const why = [...new Set(clues.map(x => x.msgid))].join(', ');
       issues.push({ category: 'asaUnexpectedReload', severityNorm: 'Medium', count: st.list.length, firstSeen: st.e.timestamp, lastSeen: st.list[st.list.length - 1].timestamp,
-        asaClues: why, ...sampleOf(why ? 'sample.asaUnexpectedReloadClue' : 'sample.asaUnexpectedReload', { host: host !== '-' ? host + ' ' : 'Cisco ASA／FTD ', clues: why }),
+        asaClues: why, ...sampleOf(why ? 'sample.asaUnexpectedReloadClue' : 'sample.asaUnexpectedReload', { host: host !== '-' ? host + ' ' : 'Cisco ASA/FTD ', clues: why }),
         relatedHosts: host !== '-' ? [host] : [], relatedEvents: [...clues, ...st.list], confidence: 'heuristic' });
     });
   }

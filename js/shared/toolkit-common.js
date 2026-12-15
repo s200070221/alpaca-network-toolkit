@@ -641,6 +641,8 @@ function tkCjkUi() {
 function tkSep() { return tkCjkUi() ? '、' : ', '; }
 function tkJoin(arr) { return (arr || []).join(tkSep()); }
 function tkParen(s) { return tkCjkUi() ? '（' + s + '）' : ' (' + s + ')'; }
+// 標籤與內容之間的冒號（UX92）：中日文全形「：」，其他「: 」
+function tkColon() { return tkCjkUi() ? '：' : ': '; }
 function tkMisfitText(r) { return r.n ? r.n + tkParen(tkJoin(r.sample) + (r.n > r.sample.length ? '…' : '')) : '0'; }
 // extra(aValue, bValue, T)（XN274）：頁面另外提供的比較列 [{label,a,b,diff}]，接在型號規格之後
 function tkModelCompare(sel, resolve, willReset, extra) {

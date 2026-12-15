@@ -359,7 +359,7 @@ const VENDOR_LABELS = {
   brocade:'Brocade FastIron',ciscoasa:'Cisco ASA/FTD',zyxel:'Zyxel USG/ATP',
   edgerouter:'EdgeRouter (EdgeOS)',openwrt:'OpenWrt (UCI)',vyos:'VyOS',netfilter:'Linux iptables/nftables',cloudsg:'AWS / Azure / Meraki',checkpoint_api:'Check Point Management API (JSON)',cumulus:'NVIDIA Cumulus Linux (NVUE)',voss:'Extreme VOSS / Fabric Engine',efos:'Broadcom EFOS',netgearsmart:'Netgear Smart Managed Pro',tplink:'TP-Link JetStream',dlink:'D-Link DGS',zyxelsw:'Zyxel GS/XGS',onyx:'NVIDIA Onyx',awplus:'Allied Telesis AlliedWare Plus',
   planet:'Planet Technology',ruijie:'Ruijie (RGOS)',netgear:'Netgear M4300 (ICOS)',
-  edgeswitch:'Ubiquiti EdgeSwitch',sonic:'SONiC (config_db.json)',watchguard:'WatchGuard Firebox',nps_export:'Windows NPS 設定匯出（netsh nps export）',netscaler:'Citrix NetScaler ADC／Gateway（ns.conf）',bigip:'F5 BIG-IP（bigip.conf／tmsh list）',
+  edgeswitch:'Ubiquiti EdgeSwitch',sonic:'SONiC (config_db.json)',watchguard:'WatchGuard Firebox',nps_export:'Windows NPS (netsh nps export)',netscaler:'Citrix NetScaler ADC/Gateway (ns.conf)',bigip:'F5 BIG-IP (bigip.conf/tmsh list)',
   appenv:'應用程式環境變數（.env／docker-compose）',
   unknown:''
 };

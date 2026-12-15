@@ -167,7 +167,7 @@ function rbNote(rb){
   if(rb==='pending')return ' · '+tr('bulk.rb_pending');
   if(rb.error)return ' · '+tr('bulk.rb_na');
   if(rb.ok)return ' · ✅ '+tr('bulk.rb_ok');
-  return ' · ⚠ '+tr('bulk.rb_bad').replace('{n}',rb.diffs.length)+'：'+rb.diffs.slice(0,5).map(d=>`${d.iface} ${tr('bulk.rb_f_'+d.field)}${d.want||d.got?` ${d.want||'—'}→${d.got||'—'}`:''}`).join(tr('bulk.list_sep'))+(rb.diffs.length>5?'…':'');
+  return ' · ⚠ '+tr('bulk.rb_bad').replace('{n}',rb.diffs.length)+tkColon()+rb.diffs.slice(0,5).map(d=>`${d.iface} ${tr('bulk.rb_f_'+d.field)}${d.want||d.got?` ${d.want||'—'}→${d.got||'—'}`:''}`).join(tr('bulk.list_sep'))+(rb.diffs.length>5?'…':'');
 }
 function designReadback(list){
   if(!list.length||typeof swAnalyzerFrame!=='function')return;
@@ -482,7 +482,7 @@ function processBulkCSV(){
           goldFail=failed.length;
           window.bulkGold[fname]={fail:goldFail,total:goldRules.length,labels:failed};
         }
-        const goldNote=()=>goldRules.length?' — '+tr('genGold.bulk_note').replace('{fail}',goldFail).replace('{total}',goldRules.length)+(goldFail?'：'+failed.join(tkSep()):''):'';
+        const goldNote=()=>goldRules.length?' — '+tr('genGold.bulk_note').replace('{fail}',goldFail).replace('{total}',goldRules.length)+(goldFail?tkColon()+failed.join(tkSep()):''):'';
         results.push({
           name:row.devicename,
           status:()=>`✅ ${row.hostname} (${row.vendor})${goldNote()}`,
@@ -608,7 +608,7 @@ function downloadFile(data,filename,mimeType='application/octet-stream'){
 
 // ── 文檔自動生成功能 ────────────────────────────────────────────
 function showDocExportOptions(){
-  const choice=prompt(`${tr('doc.chooseFormat')}：\n1. ${tr('btn.downloadTxt')} (.txt)\n2. ${tr('btn.downloadWord')} (.docx)\n3. ${tr('btn.downloadJson')} (.json)\n\n${tr('doc.enterChoice')}：`,'1');
+  const choice=prompt(`${tr('doc.chooseFormat')}${tkColon()}\n1. ${tr('btn.downloadTxt')} (.txt)\n2. ${tr('btn.downloadWord')} (.docx)\n3. ${tr('btn.downloadJson')} (.json)\n\n${tr('doc.enterChoice')}${tkColon()}`,'1');
   if(!choice)return;
 
   if(choice==='1'){
@@ -667,19 +667,19 @@ function buildDocData(){
   // 3. 路由協議摘要
   let routingInfo='';
   if(model.ospf.length>0){
-    routingInfo+='🔹 OSPF：\n';
+    routingInfo+='🔹 OSPF' + tkColon() + '\n';
     model.ospf.forEach((o,idx)=>{
       routingInfo+=`  • Process ${o.pid}: ${tr('lbl.ospfRid')} ${o.routerId||'-'}, ${tr('doc.areaCount')}: ${o.areas.length}\n`;
     });
   }
   if(model.bgp.length>0){
-    routingInfo+='🔹 BGP：\n';
+    routingInfo+='🔹 BGP' + tkColon() + '\n';
     model.bgp.forEach((b,idx)=>{
       routingInfo+=`  • AS ${b.asn}: ${tr('lbl.bgpRid')} ${b.routerId||'-'}, ${tr('doc.peerCount')}: ${b.peers.length}\n`;
     });
   }
   if(model.routes.length>0){
-    routingInfo+=`🔹 ${tr('sec.routes')}：\n`;
+    routingInfo+=`🔹 ${tr('sec.routes')}${tkColon()}\n`;
     routingInfo+=`  • ${tr('doc.routeCount')}: ${model.routes.length}\n`;
   }
   if(routingInfo){
@@ -693,13 +693,13 @@ function buildDocData(){
   // 4. 冗餘配置
   let redundancyInfo='';
   if(model.lacp.length>0){
-    redundancyInfo+=`🔹 ${tr('sec.lacp')}：\n`;
+    redundancyInfo+=`🔹 ${tr('sec.lacp')}${tkColon()}\n`;
     model.lacp.forEach(lag=>{
       redundancyInfo+=`  • ${lag.id} (${lag.mode || 'static'}mode): ${tr('doc.portCount')}: ${lag.members.length}\n`;
     });
   }
   if(model.vrrp.length>0){
-    redundancyInfo+=`🔹 ${tr('sec.vrrp')}：\n`;
+    redundancyInfo+=`🔹 ${tr('sec.vrrp')}${tkColon()}\n`;
     model.vrrp.forEach(v=>{
       // 純 IPv6 VRRP（vip 空、vip6 有值）時改顯示 VIP(v6)，避免摘要文件出現空白 VIP
       const vipLabel=v.vip?`VIP ${v.vip}`:`VIP(v6) ${v.vip6}`;
@@ -730,9 +730,9 @@ function downloadDocumentationAsText(docData){
 
   doc+=`📋 ${tr('doc.deviceInfo')}\n`;
   doc+=`───────────────────────────────────────────\n`;
-  doc+=`${tr('lbl.hostname')}：${docData.device.hostname}\n`;
-  doc+=`${tr('lbl.vendor')}：${docData.device.vendor}\n`;
-  doc+=`${tr('doc.timestamp')}：${docData.device.generatedTime}\n`;
+  doc+=`${tr('lbl.hostname')}${tkColon()}${docData.device.hostname}\n`;
+  doc+=`${tr('lbl.vendor')}${tkColon()}${docData.device.vendor}\n`;
+  doc+=`${tr('doc.timestamp')}${tkColon()}${docData.device.generatedTime}\n`;
   doc+=`${docData.device.disclaimer}\n\n`;
 
   docData.sections.forEach(section=>{

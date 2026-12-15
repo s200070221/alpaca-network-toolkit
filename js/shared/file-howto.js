@@ -79,7 +79,7 @@ const FileHowto = (function () {
     return '<div class="howto-hint" style="font-size:12px;opacity:.8;margin:4px 0 6px">' + esc(L.hint) + '</div><ul class="howto-list" style="list-style:none;margin:0;padding:0;font-size:12px">'
       + list.map(r => '<li style="padding:5px 0;border-top:1px dashed rgba(128,128,128,.3)"><b>' + esc(r.name) + '</b>'
         + (r.cli ? '<div><code style="font-size:11px;word-break:break-all">' + esc(r.cli) + '</code> <button type="button" class="howto-copy" data-howto-copy="' + esc(r.cli) + '" style="font-size:11px;cursor:pointer">' + esc(L.copy) + '</button></div>' : '')
-        + (r.gui ? '<div style="opacity:.85">' + esc(L.gui) + '：' + esc(r.gui[gl] || r.gui.en) + '</div>' : '') + '</li>').join('') + '</ul>';
+        + (r.gui ? '<div style="opacity:.85">' + esc(L.gui) + tkColon() + esc(r.gui[gl] || r.gui.en) + '</div>' : '') + '</li>').join('') + '</ul>';
   }
   // ── 錯誤檔案判斷（XN53）：說出「這是什麼檔、為什麼不能用、該改拿什麼」──
   // f：{name, head（檔頭 Uint8Array，可省略）, text（已解碼文字）, error（讀 zip 的錯誤訊息，可省略）}

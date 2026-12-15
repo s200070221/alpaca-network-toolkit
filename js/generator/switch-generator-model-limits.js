@@ -45,7 +45,7 @@
     { id: 'c9200l', name: 'Catalyst 9200L', re: /^C9200L-/, src: DS.c9200, pvst: 128, svis: 512, acl: 1500 },
     { id: 'c9200', name: 'Catalyst 9200', re: /^C9200-/, src: DS.c9200, pvst: 128, svis: 512, acl: 1600 },
     { id: 'c9300x', name: 'Catalyst 9300X', re: /^C9300X-/, src: DS.c9300, pvst: 300, svis: 1000, acl: 8000 },
-    { id: 'c9300l', name: 'Catalyst 9300L／LM', re: /^C9300LM?-/, src: DS.c9300, pvst: 300, svis: 1000, acl: 5120 },
+    { id: 'c9300l', name: 'Catalyst 9300L/LM', re: /^C9300LM?-/, src: DS.c9300, pvst: 300, svis: 1000, acl: 5120 },
     { id: 'c9300b', name: 'Catalyst 9300 高規格（B 機型）', re: /^C9300-\w+B$/, src: DS.c9300, pvst: 300, svis: 1000, acl: 18000 },
     { id: 'c9300', name: 'Catalyst 9300', re: /^C9300-/, src: DS.c9300, pvst: 300, svis: 1000, acl: 5120 },
     { id: 'cx6100', vendor: 'aruba', name: 'Aruba CX 6000／6100（含 4100i）', full: /ARUBA[- ]?(?:CX[- ])?(?:6000|6100|4100I)(?![0-9])/, src: DS.cx6100, stpDefault: 'mst',

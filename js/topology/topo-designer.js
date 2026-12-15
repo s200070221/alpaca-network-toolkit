@@ -1269,22 +1269,62 @@
     groups.forEach(idx => idx.forEach((li, k) => { out[li] = (k - (idx.length - 1) / 2) * PAR_GAP; }));
     return out;
   }
+  // 標籤避讓（UX92）：以字數估文字框（非 ASCII 10px、其他 6.5px 寬，高 12px），沿線找不與已放標籤、Po 標籤、設備框重疊的位置
+  const textW = s => [...String(s)].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2000 ? 10 : 6.5), 0) + 4;
+  const boxAt = (x, y, txt) => { const w = textW(txt); return { x0: x - w / 2, x1: x + w / 2, y0: y - 10, y1: y + 2 }; };
+  const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+  const MID_TS = [0.5, 0.4, 0.6, 0.32, 0.68];
   function linksSvg(d, view) {
-    const offs = parallelOffsets(d), mids = [], vw = view || {};
-    const lines = d.links.map((l, i) => {
+    const offs = parallelOffsets(d), vw = view || {};
+    const lbl = (pt, txt, full, extra, attr) => `<text${attr ? ' ' + attr : ''} x="${pt.x.toFixed(1)}" y="${pt.y.toFixed(1)}" text-anchor="middle" font-size="10" fill="${extra || 'currentColor'}" stroke="var(--card)" stroke-width="3" paint-order="stroke"><title>${xesc(full)}</title>${xesc(txt)}</text>`;
+    // 第一輪：每條線的位置與文字
+    const geo = d.links.map((l, i) => {
       const a = devById(d, l.a.dev), b = devById(d, l.b.dev);
-      if (!a || !b) return '';
-      // peer link（XN212）以紫色標示
+      if (!a || !b) return null;
       const st = linkState(d, l), col = l.peer ? '#a855f7' : STATE_COLOR[st];
       const p0 = center(a), q0 = center(b), flip = l.a.dev < l.b.dev ? 1 : -1;
       const dx = q0.x - p0.x, dy = q0.y - p0.y, len = Math.hypot(dx, dy) || 1, ox = -dy / len * offs[i] * flip, oy = dx / len * offs[i] * flip;
       const p = { x: +(p0.x + ox).toFixed(1), y: +(p0.y + oy).toFixed(1) }, q = { x: +(q0.x + ox).toFixed(1), y: +(q0.y + oy).toFixed(1) };
       const at = t => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
-      mids[i] = at(0.4);
-      const lbl = (pt, txt, full, extra) => `<text x="${pt.x.toFixed(1)}" y="${pt.y.toFixed(1)}" text-anchor="middle" font-size="10" fill="${extra || 'currentColor'}" stroke="var(--card)" stroke-width="3" paint-order="stroke"><title>${xesc(full)}</title>${xesc(txt)}</text>`;
       // 線中間：兩端設定相同時只寫一次，不同時寫「A 端｜B 端」
       const sa = cfgShort(l.a.cfg), sb = cfgShort(l.b.cfg), mid = sa === sb ? sa : (sa || '?') + ' | ' + (sb || '?');
-      const midTxt = (st === 'high' || st === 'medium' ? '⚠ ' : '') + mid;
+      const midTxt = mid ? (st === 'high' || st === 'medium' ? '⚠ ' : '') + mid : '';
+      return { l, i, st, col, p, q, at, midTxt, showMid: !!midTxt };
+    });
+    // 已佔用的區域：設備框與兩端埠名
+    const devBoxes = d.devices.map(x => ({ x0: x.x, x1: x.x + BOX_W, y0: x.y, y1: x.y + BOX_H }));
+    const placed = devBoxes.slice();
+    geo.forEach(g => { if (!g) return; [[0.25, g.l.a.port], [0.75, g.l.b.port]].forEach(([t, pt]) => { const c = g.at(t); placed.push(boxAt(c.x, c.y, cut(shortPort(pt), 22))); }); });
+    // 聚合（XN204）：成員線段外圍一個虛線框，標「Po 兩端編號 ×成員數」；成員中間文字都相同時只寫在 Po 標籤（UX92）
+    const lagBoxes = (d.lags || []).map(lg => {
+      const mem = geo.filter(g => g && g.l.lag === lg.id);
+      if (!mem.length) return '';
+      const pts = mem.map(g => g.at(0.4));
+      const xs = pts.map(p => p.x), ys = pts.map(p => p.y), x0 = Math.min(...xs) - 10, y0 = Math.min(...ys) - 10, x1 = Math.max(...xs) + 10, y1 = Math.max(...ys) + 10;
+      const same = mem.every(g => g.midTxt === mem[0].midTxt) && mem[0].midTxt;
+      if (same) mem.forEach(g => { g.showMid = false; });
+      const txt = 'Po' + lg.a.num + (lg.a.num === lg.b.num ? '' : '/' + lg.b.num) + ' ×' + mem.length + (same ? ' · ' + mem[0].midTxt : '');
+      // 標籤依序試框的上緣、下緣，選第一個不與設備框、埠名、其他 Po 標籤重疊的；都撞到時用不在設備框內的那個
+      const cands = [];
+      [0, 1, 2, 3, 4].forEach(k => [y0 - 3 - k * 14, y1 + 11 + k * 14].forEach(y => [0, -40, 40, -80, 80, -120, 120].forEach(dx => cands.push({ x: (x0 + x1) / 2 + dx, y }))));
+      const pos = cands.find(c => !placed.some(o => hit(boxAt(c.x, c.y, txt), o)))
+        || cands.find(c => !devBoxes.some(o => hit(boxAt(c.x, c.y, txt), o))) || cands[0];
+      const cx = pos.x, ty = pos.y;
+      placed.push(boxAt(cx, ty, txt));
+      return `<g data-td-lag="${xesc(lg.id)}"><rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" rx="8" fill="none" stroke="#a855f7" stroke-width="1.5" stroke-dasharray="4 3"/>`
+        + `<text x="${cx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="#a855f7" stroke="var(--card)" stroke-width="3" paint-order="stroke">${xesc(txt)}</text></g>`;
+    }).join('');
+    const lines = geo.map(g => {
+      if (!g) return '';
+      const { l, i, st, col, p, q, at } = g;
+      let midHtml = '';
+      if (g.showMid) {
+        const txt = cut(g.midTxt, 30);
+        let pt = at(0.5);
+        for (const t of MID_TS) { const c = at(t), bx = boxAt(c.x, c.y, txt); if (!placed.some(o => hit(bx, o))) { pt = c; break; } }
+        placed.push(boxAt(pt.x, pt.y, txt));
+        midHtml = lbl(pt, txt, g.midTxt, col, 'data-td-mid');
+      }
       // 二層分析標示（XN207／XN210）：選了 VLAN 時不帶它的線變淡；路徑底下加粗藍線、斷點加粗紅虛線
       const dimmed = vw.vlan != null && edgeCarries(l, vw.vlan) !== true;
       const under = vw.spof && vw.spof.links.has(i) ? `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="#ef4444" stroke-width="9" stroke-opacity="0.45" stroke-dasharray="8 5" data-td-spof-link/>`
@@ -1296,18 +1336,9 @@
       const evT = vw.ev && vw.ev.get(i);
       return `<g data-td-link="${i}" data-td-state="${st}"${dimmed ? ' opacity="0.15" data-td-dim' : ''}${stpB ? ' data-td-stp-blocked' : ''}>${under}<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" stroke="${col}" stroke-width="${st === 'high' ? 3 : 2}"${stpB ? ' stroke-dasharray="2 6" stroke-opacity="0.6"' : st === 'undef' ? ' stroke-dasharray="5 4"' : ''}/>`
         + (stpB ? lbl(at(0.62), '⊘', 'STP', '#ef4444') : '')
-        + (evT ? lbl(at(0.38), '⚡', evT, '#f59e0b').replace('<text ', '<text data-td-ev-mark ') : '')
+        + (evT ? lbl(at(0.38), '⚡', evT, '#f59e0b', 'data-td-ev-mark') : '')
         + lbl(at(0.25), cut(shortPort(l.a.port), 22), l.a.port) + lbl(at(0.75), cut(shortPort(l.b.port), 22), l.b.port)
-        + (mid ? lbl(at(0.5), cut(midTxt, 30), midTxt, col) : '') + '</g>';
-    }).join('');
-    // 聚合（XN204）：成員線段外圍一個虛線框，標「Po 兩端編號 ×成員數」
-    const lagBoxes = (d.lags || []).map(g => {
-      const pts = d.links.map((l, i) => (l.lag === g.id ? mids[i] : null)).filter(Boolean);
-      if (!pts.length) return '';
-      const xs = pts.map(p => p.x), ys = pts.map(p => p.y), x0 = Math.min(...xs) - 10, y0 = Math.min(...ys) - 10, x1 = Math.max(...xs) + 10, y1 = Math.max(...ys) + 10;
-      const txt = 'Po' + g.a.num + (g.a.num === g.b.num ? '' : '/' + g.b.num) + ' ×' + pts.length;
-      return `<g data-td-lag="${xesc(g.id)}"><rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" rx="8" fill="none" stroke="#a855f7" stroke-width="1.5" stroke-dasharray="4 3"/>`
-        + `<text x="${((x0 + x1) / 2).toFixed(1)}" y="${(y0 - 3).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="#a855f7" stroke="var(--card)" stroke-width="3" paint-order="stroke">${xesc(txt)}</text></g>`;
+        + midHtml + '</g>';
     }).join('');
     return lines + lagBoxes;
   }

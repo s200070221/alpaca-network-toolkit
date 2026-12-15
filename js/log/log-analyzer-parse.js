@@ -1479,7 +1479,8 @@ function detectNetOpsIssues(events) {
         ? sampleOf('sample.configChange', { pre: host !== '-' ? host : '', who: who || { key: 'sample.no_account' },
           from: from ? { key: 'sample.configChange_from', p: { v: from } } : '', n: count,
           last: detailSample ? { key: 'sample.configChange_last', p: { v: detailSample } } : '' })
-        : { sampleRaw: `${host !== '-' ? host + ' ' : ''}${sub ? sub + '：' : ''}${last.raw}` }),
+        // 主機 埠＋分隔＋原文；分隔依介面語言（sample.sep，UX92）
+        : sampleOf('sample.portRaw', { h: host !== '-' ? host + ' ' : '', pre: sub || '', raw: last.raw })),
       relatedHosts: [host !== '-' ? host : '', sub].filter(Boolean), relatedEvents: related,
       confidence: kind === 'linkFlap' || kind === 'wwanUnstable' ? 'heuristic' : 'confirmed',
       // 介面類問題另存設備與介面，供「到交換器設定查看」按鈕使用（YH）
@@ -3556,7 +3557,7 @@ function detectNacAuthFail(events) {
     issues.push({
       category: 'nacAuthFail', severityNorm: 'Medium', count: sorted.length,
       firstSeen: sorted[0].timestamp || null, lastSeen: last.timestamp || null,
-      sampleRaw: `${dev} ${port}：${[...macs, ...users.filter(u => !macs.includes(u))].slice(0, 3).join(', ') || '-'}${last.fields.failReason ? '（' + last.fields.failReason + '）' : ''}`,
+      ...sampleOf('sample.portRaw', { h: dev + ' ', pre: port, raw: ([...macs, ...users.filter(u => !macs.includes(u))].slice(0, 3).join(', ') || '-') + (last.fields.failReason ? ' (' + last.fields.failReason + ')' : '') }),
       relatedHosts: [dev, port], relatedEvents: sorted, confidence: 'confirmed',
       netHost: dev, netIface: port, ...(macs[0] ? { netMac: macs[0] } : {})
     });

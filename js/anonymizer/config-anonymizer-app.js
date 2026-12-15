@@ -855,7 +855,7 @@ function renderAnonSummary(s) {
     [s.vdom,      'VDOM'],
   ].filter(([n]) => n > 0);
   if (!items.length) { el.style.display = 'none'; return; }
-  el.innerHTML = '<span class="sum-label">' + tr('stat.replaced') + '：</span>' +
+  el.innerHTML = '<span class="sum-label">' + tr('stat.replaced') + tkColon() + '</span>' +
     items.map(([n, l]) => `<span class="sum-item"><b>${n}</b>${l}</span>`).join('');
   el.style.display = 'flex';
 }

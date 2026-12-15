@@ -213,7 +213,7 @@
     h += `<div style="overflow-x:auto;margin-top:6px" data-sw-panel="${pn.source}">${panelSvg(pn, { overlay: ov, compact: _compact })}</div>`;
     const L = [[COLORS.access, T('swp.lg_access')], [COLORS.trunk, T('swp.lg_trunk')], [COLORS.routed, T('swp.lg_routed')], [COLORS.hybrid, T('swp.lg_hybrid')], [COLORS.shutdown, T('swp.lg_shutdown')], [COLORS.unused, T('swp.lg_unused')], [COLORS.mgmt, T('swp.lg_mgmt')]];
     h += `<div style="font-size:11px;margin:6px 0">${window.PanelSvg.legend(L, esc2)}<span style="color:var(--text-dim)">${esc2(T('swp.lg_marks'))}</span>${ov ? `<br><span style="color:var(--text-dim)" data-sw-panel-ov>${esc2(T('swp.ov_note'))}</span>` : ''}</div>`;
-    if (pn.groups.length) h += `<div style="font-size:11px;margin:4px 0">${pn.groups.map(g => `<b>${esc2(g.name)}</b>（LACP）：${esc2(g.members.join(', '))}`).join('<br>')}</div>`;
+    if (pn.groups.length) h += `<div style="font-size:11px;margin:4px 0">${pn.groups.map(g => `<b>${esc2(g.name)}</b>${tkParen('LACP')}${tkColon()}${esc2(g.members.join(', '))}`).join('<br>')}</div>`;
     if (pn.extra.length) h += `<div style="font-size:11px;color:var(--orange,#f59e0b);margin:4px 0">${esc2(T('swp.extra', { list: pn.extra.map(p => p.name).join(', ') }))}</div>`;
     const all = pn.rows.flatMap(r => r.ports).concat(pn.extra).filter(p => p.used || p.shutdown && p.inConfig || p.neighbors.length);
     if (all.length) h += `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12px">${esc2(T('swp.detail'))}</summary><div style="overflow-x:auto"><table class="data-tbl"><thead><tr><th>${esc2(T('swp.col_port'))}</th><th>${esc2(T('swp.col_mode'))}</th><th>VLAN</th><th>${esc2(T('swp.col_desc'))}</th><th>LACP</th><th>${esc2(T('swp.col_nb'))}</th></tr></thead><tbody>`

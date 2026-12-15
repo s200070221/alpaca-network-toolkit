@@ -141,7 +141,7 @@ function validateForm(){
   const vlanIds=new Set();
   model.vlans.forEach((v,i)=>{
     if(!v.id||!/^\d+$/.test(v.id)||parseInt(v.id)<1||parseInt(v.id)>4094){
-      errors.push(`⚠️ VLAN ${i+1}：${tr('val.invalid').replace('{item}','ID')} (1-4094)`);
+      errors.push(`⚠️ VLAN ${i+1}${tkColon()}${tr('val.invalid').replace('{item}','ID')} (1-4094)`);
       markInvalid(vlanRows[i]?.querySelector('.v-id'));
     }else if(vlanIds.has(v.id)){
       errors.push(`❌ ${tr('val.dup').replace('{item}','VLAN ID '+v.id)}`);
@@ -152,14 +152,14 @@ function validateForm(){
     // VLAN IP（選填，13 家廠牌透過 withSviInterfaces() 合成 SVI 介面；ProCurve/Extreme 直接讀
     // 這個欄位本身，見 switch-generator-core.js）：非空時才檢查 CIDR 格式，不要求必填
     if(v.ip&&!isValidCIDR(v.ip)){
-      errors.push(`⚠️ VLAN ${i+1}：${tr('val.invalid').replace('{item}','IP (CIDR)')}`);
+      errors.push(`⚠️ VLAN ${i+1}${tkColon()}${tr('val.invalid').replace('{item}','IP (CIDR)')}`);
       markInvalid(vlanRows[i]?.querySelector('.v-ip'));
     }
     // VLAN 名稱：雙引號在以引號包住名稱的廠牌（FortiSwitch／Juniper／Alcatel／Extreme／ProCurve／
     // EdgeSwitch 等）會產生引號不成對的語法；Juniper／Extreme／Brocade 的 VLAN 名稱是識別字
     // （Extreme 後續指令以名稱引用、Brocade 名稱後接 by port），含空白會被拒絕或誤讀
     if(v.name&&v.name.includes('"')){
-      errors.push(`❌ VLAN ${v.id}：${tr('val.no_dquote').replace('{item}',tr('val.field_name'))}`);
+      errors.push(`❌ VLAN ${v.id}${tkColon()}${tr('val.no_dquote').replace('{item}',tr('val.field_name'))}`);
       markInvalid(vlanRows[i]?.querySelector('.v-name'));
     }else if(v.name&&/\s/.test(v.name)&&['juniper','extreme','brocade'].includes(model.vendor)){
       const vl=document.querySelector('#vendor option[value="'+model.vendor+'"]')?.textContent||model.vendor;
@@ -172,10 +172,10 @@ function validateForm(){
   const ifNames=new Set();
   model.interfaces.forEach((iface,i)=>{
     if(!iface.name){
-      errors.push(`⚠️ Interface ${i+1}：${tr('val.required').replace('{item}',tr('val.field_name'))}`);
+      errors.push(`⚠️ Interface ${i+1}${tkColon()}${tr('val.required').replace('{item}',tr('val.field_name'))}`);
       markInvalid(ifaceRows[i]?.querySelector('.i-name'));
     }else if(ifNames.has(iface.name)){
-      errors.push(`❌ ${tr('val.dup').replace('{item}','Interface '+tr('val.field_name')+'「'+iface.name+'」')}`);
+      errors.push(`❌ ${tr('val.dup').replace('{item}','Interface '+tr('val.field_name')+' "'+iface.name+'"')}`);
       markInvalid(ifaceRows[i]?.querySelector('.i-name'));
     }else{
       ifNames.add(iface.name);
@@ -184,7 +184,7 @@ function validateForm(){
     // native VLAN 檢查
     if(iface.mode==='trunk'&&iface.nativeVlan){
       if(!/^\d+$/.test(iface.nativeVlan)){
-        errors.push(`⚠️ Interface ${iface.name}：${tr('val.format_invalid').replace('{item}','Native VLAN')}`);
+        errors.push(`⚠️ Interface ${iface.name}${tkColon()}${tr('val.format_invalid').replace('{item}','Native VLAN')}`);
         markInvalid(ifaceRows[i]?.querySelector('.i-native-vlan'));
       }else if(!vlanIds.has(iface.nativeVlan)&&model.vlans.length>0){
         warnings.push(`⚠️ ${tr('val.native_vlan_not_in_list').replace('{name}',iface.name).replace('{vlan}',iface.nativeVlan)}`);
@@ -199,7 +199,7 @@ function validateForm(){
     }
 
     if(iface.desc&&iface.desc.includes('"')){
-      errors.push(`❌ Interface ${iface.name}：${tr('val.no_dquote').replace('{item}','Description')}`);
+      errors.push(`❌ Interface ${iface.name}${tkColon()}${tr('val.no_dquote').replace('{item}','Description')}`);
       markInvalid(ifaceRows[i]?.querySelector('.i-desc'));
     }
 
@@ -217,7 +217,7 @@ function validateForm(){
       if(!ospf.routerId){
         warnings.push(`⚠️ ${tr('val.ospf_no_rid').replace('{n}',idx+1)}`);
       }else if(!isValidIPv4(ospf.routerId)){
-        errors.push(`⚠️ OSPF ${idx+1}：${tr('val.format_invalid').replace('{item}','Router ID')}`);
+        errors.push(`⚠️ OSPF ${idx+1}${tkColon()}${tr('val.format_invalid').replace('{item}','Router ID')}`);
         markInvalid(document.getElementById('ospf-rid'));
       }
       if(ospf.areas.length>0&&ospf.areas.every(a=>!a.networks||a.networks.length===0)){
@@ -236,7 +236,7 @@ function validateForm(){
   // 於表單上不是必填的既有假設）。areas[].interfaces 是介面名稱字串非 IP，不做格式驗證。
   if(model.ospf6.length>0&&model.ospf6[0].routerId){
     if(!isValidIPv4(model.ospf6[0].routerId)){
-      errors.push(`⚠️ OSPFv3：${tr('val.format_invalid').replace('{item}','Router ID')}`);
+      errors.push(`⚠️ OSPFv3${tkColon()}${tr('val.format_invalid').replace('{item}','Router ID')}`);
       markInvalid(document.getElementById('ospf6-rid'));
     }
   }
@@ -245,7 +245,7 @@ function validateForm(){
   if(model.bgp.length>0){
     model.bgp.forEach((bgp,idx)=>{
       if(!bgp.asn||!/^\d+$/.test(bgp.asn)||parseInt(bgp.asn)<1||parseInt(bgp.asn)>4294967295){
-        errors.push(`⚠️ BGP ${idx+1}：${tr('val.invalid').replace('{item}',tr('val.field_as'))} (1-4294967295)`);
+        errors.push(`⚠️ BGP ${idx+1}${tkColon()}${tr('val.invalid').replace('{item}',tr('val.field_as'))} (1-4294967295)`);
         markInvalid(document.getElementById('bgp-asn'));
       }
       // SONiC 的 BGP_NEIGHBOR 表無 router-id 對應欄位（傳統模式下這是 FRR frr.conf/vtysh
@@ -255,32 +255,32 @@ function validateForm(){
       if(!bgp.routerId){
         if(model.vendor!=='sonic'&&model.vendor!=='planet')warnings.push(`⚠️ ${tr('val.bgp_no_rid').replace('{n}',idx+1)}`);
       }else if(model.vendor!=='sonic'&&!isValidIPv4(bgp.routerId)){
-        errors.push(`⚠️ BGP ${idx+1}：${tr('val.format_invalid').replace('{item}','Router ID')}`);
+        errors.push(`⚠️ BGP ${idx+1}${tkColon()}${tr('val.format_invalid').replace('{item}','Router ID')}`);
         markInvalid(document.getElementById('bgp-rid'));
       }
       const peerIps=new Set();
       bgp.peers.forEach((p,pi)=>{
         if(isValidIPv6(p.ip)&&!BGP_V6_PEER_VENDORS.includes(model.vendor)){
-          errors.push(`⚠️ BGP ${idx+1} Peer ${pi+1}：${tr('val.bgp_peer_v6_unsupported')}`);
+          errors.push(`⚠️ BGP ${idx+1} Peer ${pi+1}${tkColon()}${tr('val.bgp_peer_v6_unsupported')}`);
           markInvalid(peerRows[pi]?.querySelector('.p-ip'));
         }else if(!isValidIPv4(p.ip)&&!isValidIPv6(p.ip)){
-          errors.push(`⚠️ BGP ${idx+1} Peer ${pi+1}：${tr('val.format_invalid').replace('{item}','IP')}`);
+          errors.push(`⚠️ BGP ${idx+1} Peer ${pi+1}${tkColon()}${tr('val.format_invalid').replace('{item}','IP')}`);
           markInvalid(peerRows[pi]?.querySelector('.p-ip'));
         }else if(peerIps.has(p.ip)){
-          errors.push(`❌ BGP ${idx+1}：${tr('val.dup').replace('{item}','Peer IP '+p.ip)}`);
+          errors.push(`❌ BGP ${idx+1}${tkColon()}${tr('val.dup').replace('{item}','Peer IP '+p.ip)}`);
           markInvalid(peerRows[pi]?.querySelector('.p-ip'));
         }else{
           peerIps.add(p.ip);
         }
         if(!p.as||!/^\d+$/.test(p.as)){
-          errors.push(`⚠️ BGP ${idx+1} Peer ${pi+1}：${tr('val.invalid').replace('{item}',tr('val.field_as'))}`);
+          errors.push(`⚠️ BGP ${idx+1} Peer ${pi+1}${tkColon()}${tr('val.invalid').replace('{item}',tr('val.field_as'))}`);
           markInvalid(peerRows[pi]?.querySelector('.p-as'));
         }
       });
       // Networks (IPv6)：空白分隔多筆 CIDR，逐筆檢查格式（非 CIDR 即視為格式錯誤）
       (bgp.networks6||[]).forEach((n,ni)=>{
         if(!isValidIPv6CIDR(n)){
-          errors.push(`⚠️ BGP ${idx+1} Networks (v6) ${ni+1}：${tr('val.format_invalid').replace('{item}','CIDR')}`);
+          errors.push(`⚠️ BGP ${idx+1} Networks (v6) ${ni+1}${tkColon()}${tr('val.format_invalid').replace('{item}','CIDR')}`);
           markInvalid(document.getElementById('bgp-networks6'));
         }
       });
@@ -293,15 +293,15 @@ function validateForm(){
   const isIfaceGw=g=>/^[A-Za-z][A-Za-z0-9\/.:\- ]{0,63}$/.test(g||'');
   model.routes.forEach((r,i)=>{
     if(!isValidCIDR(r.dst)&&!isValidIPv6CIDR(r.dst)){
-      errors.push(`⚠️ ${tr('val.static_route')} ${i+1}：${tr('val.format_invalid').replace('{item}','Destination CIDR')} (${tr('val.example').replace('{example}','10.0.0.0/24')})`);
+      errors.push(`⚠️ ${tr('val.static_route')} ${i+1}${tkColon()}${tr('val.format_invalid').replace('{item}','Destination CIDR')} (${tr('val.example').replace('{example}','10.0.0.0/24')})`);
       markInvalid(routeRows[i]?.querySelector('.rt-dst'));
     }
     if(!isValidIPv4(r.gw)&&!isValidIPv6(r.gw)&&!isIfaceGw(r.gw)){
-      errors.push(`⚠️ ${tr('val.static_route')} ${i+1}：${tr('val.format_invalid').replace('{item}','Gateway IP')}`);
+      errors.push(`⚠️ ${tr('val.static_route')} ${i+1}${tkColon()}${tr('val.format_invalid').replace('{item}','Gateway IP')}`);
       markInvalid(routeRows[i]?.querySelector('.rt-gw'));
     }
     if(r.vrf&&!routeVrfSupported(model.vendor)){
-      warnings.push(`⚠️ ${tr('val.static_route')} ${i+1}：${tr('val.route_vrf_unsupported').replace('{vrf}',r.vrf)}`);
+      warnings.push(`⚠️ ${tr('val.static_route')} ${i+1}${tkColon()}${tr('val.route_vrf_unsupported').replace('{vrf}',r.vrf)}`);
     }
   });
 
@@ -309,10 +309,10 @@ function validateForm(){
   const lacpNames=new Set();
   model.lacp.forEach((lag,i)=>{
     if(!lag.id){
-      errors.push(`⚠️ LACP ${i+1}：${tr('val.required').replace('{item}',tr('val.field_lagid'))}`);
+      errors.push(`⚠️ LACP ${i+1}${tkColon()}${tr('val.required').replace('{item}',tr('val.field_lagid'))}`);
       markInvalid(lacpRows[i]?.querySelector('.lg-id'));
     }else if(lacpNames.has(lag.id)){
-      errors.push(`❌ ${tr('val.dup').replace('{item}','LACP ID「'+lag.id+'」')}`);
+      errors.push(`❌ ${tr('val.dup').replace('{item}','LACP ID "'+lag.id+'"')}`);
       markInvalid(lacpRows[i]?.querySelector('.lg-id'));
     }else{
       lacpNames.add(lag.id);
@@ -334,31 +334,31 @@ function validateForm(){
   // 8. VRRP 驗證
   model.vrrp.forEach((v,i)=>{
     if(!v.vrid||!/^\d+$/.test(v.vrid)||parseInt(v.vrid)<1||parseInt(v.vrid)>255){
-      errors.push(`⚠️ VRRP ${i+1}：${tr('val.invalid').replace('{item}','VRID')} (1-255)`);
+      errors.push(`⚠️ VRRP ${i+1}${tkColon()}${tr('val.invalid').replace('{item}','VRID')} (1-255)`);
       markInvalid(vrrpRows[i]?.querySelector('.vr-id'));
     }
     // vip 未填但 vip6 已填時，視為純 IPv6 VRRP（RouterOS 等廠牌 vip/vip6 互斥，見
     // renderRouterOSVRRP() 既有註解），不要求同時填 vip
     if(v.vip){
       if(!isValidIPv4(v.vip)){
-        errors.push(`⚠️ VRRP ${i+1}：${tr('val.format_invalid').replace('{item}',tr('val.field_vip'))}`);
+        errors.push(`⚠️ VRRP ${i+1}${tkColon()}${tr('val.format_invalid').replace('{item}',tr('val.field_vip'))}`);
         markInvalid(vrrpRows[i]?.querySelector('.vr-vip'));
       }
     }else if(!v.vip6){
-      errors.push(`⚠️ VRRP ${i+1}：${tr('val.format_invalid').replace('{item}',tr('val.field_vip'))}`);
+      errors.push(`⚠️ VRRP ${i+1}${tkColon()}${tr('val.format_invalid').replace('{item}',tr('val.field_vip'))}`);
       markInvalid(vrrpRows[i]?.querySelector('.vr-vip'));
     }
     // Virtual IP (v6) 格式檢查（有填才檢查；未填屬既有「vip/vip6 擇一必填」規則已於上方處理）
     if(v.vip6&&!isValidIPv6(v.vip6)){
-      errors.push(`⚠️ VRRP ${i+1}：${tr('val.format_invalid').replace('{item}',tr('val.field_vip')+' (v6)')}`);
+      errors.push(`⚠️ VRRP ${i+1}${tkColon()}${tr('val.format_invalid').replace('{item}',tr('val.field_vip')+' (v6)')}`);
       markInvalid(vrrpRows[i]?.querySelector('.vr-vip6'));
     }
     if(v.ip&&!isValidCIDR(v.ip)){
-      errors.push(`⚠️ VRRP ${i+1}：${tr('val.format_invalid').replace('{item}','SVI IP')} (${tr('val.example').replace('{example}','192.168.10.1/24')})`);
+      errors.push(`⚠️ VRRP ${i+1}${tkColon()}${tr('val.format_invalid').replace('{item}','SVI IP')} (${tr('val.example').replace('{example}','192.168.10.1/24')})`);
       markInvalid(vrrpRows[i]?.querySelector('.vr-ip'));
     }
     if(!v.priority||!/^\d+$/.test(v.priority)||parseInt(v.priority)<1||parseInt(v.priority)>254){
-      errors.push(`⚠️ VRRP ${i+1}：${tr('val.invalid').replace('{item}',tr('val.field_priority'))} (1-254)`);
+      errors.push(`⚠️ VRRP ${i+1}${tkColon()}${tr('val.invalid').replace('{item}',tr('val.field_priority'))} (1-254)`);
       markInvalid(vrrpRows[i]?.querySelector('.vr-priority'));
     }
     // VIP 與自身 SVI IP 相同檢查（2026-09-01 新增，lint／自我檢查功能1）：虛擬IP本應與介面
@@ -416,21 +416,21 @@ function validateForm(){
   model.dhcp.forEach((d,i)=>{
     if(d.type==='server'){
       if(d.network&&!isValidCIDR(d.network)){
-        errors.push(`⚠️ DHCP Pool「${d.name||i+1}」：${tr('val.format_invalid').replace('{item}','Network CIDR')} (${tr('val.example').replace('{example}','10.0.0.0/24')})`);
+        errors.push(`⚠️ DHCP Pool "${d.name||i+1}"${tkColon()}${tr('val.format_invalid').replace('{item}','Network CIDR')} (${tr('val.example').replace('{example}','10.0.0.0/24')})`);
       }
       if(d.gateway&&!isValidIPv4(d.gateway)){
-        errors.push(`⚠️ DHCP Pool「${d.name||i+1}」：${tr('val.format_invalid').replace('{item}','Gateway IP')}`);
+        errors.push(`⚠️ DHCP Pool "${d.name||i+1}"${tkColon()}${tr('val.format_invalid').replace('{item}','Gateway IP')}`);
       }
       // 位址範圍必須是「起-迄」兩個 IP（2026-10-01）：原本不驗證，以空白分隔或只填一個位址時，
       // 各廠牌以 '-' 拆分後迄位址為 undefined，產出 `address range A undefined`、`high undefined;` 等無效語法
       if(d.range){
         const rp=d.range.split(/\s*-\s*/);
         if(rp.length!==2||!isValidIPv4(rp[0])||!isValidIPv4(rp[1])){
-          errors.push(`⚠️ DHCP Pool「${d.name||i+1}」：${tr('val.format_invalid').replace('{item}','Range')} (${tr('val.example').replace('{example}','10.0.0.10-10.0.0.100')})`);
+          errors.push(`⚠️ DHCP Pool "${d.name||i+1}"${tkColon()}${tr('val.format_invalid').replace('{item}','Range')} (${tr('val.example').replace('{example}','10.0.0.10-10.0.0.100')})`);
         }
       }
     }else if(d.type==='relay'&&d.relayServer&&!isValidIPv4(d.relayServer)){
-      errors.push(`⚠️ DHCP Relay ${i+1}：${tr('val.format_invalid').replace('{item}','Server IP')}`);
+      errors.push(`⚠️ DHCP Relay ${i+1}${tkColon()}${tr('val.format_invalid').replace('{item}','Server IP')}`);
     }
   });
 
@@ -503,21 +503,21 @@ function validateForm(){
     const modelLabel=document.querySelector('#device-model option:checked')?.textContent||document.getElementById('device-model').value;
     model.interfaces.forEach((iface,i)=>{
       if(iface.name&&!isKnownModelPort(iface.name,modelPortSet)){
-        warnings.push(`💡 Interface：${tr('val.portNotInModel').replace('{port}',iface.name).replace('{model}',modelLabel)}`);
+        warnings.push(`💡 Interface${tkColon()}${tr('val.portNotInModel').replace('{port}',iface.name).replace('{model}',modelLabel)}`);
         markInvalid(ifaceRows[i]?.querySelector('.i-name'));
       }
     });
     model.lacp.forEach((lag,i)=>{
       (lag.members||[]).forEach(member=>{
         if(!isKnownModelPort(member,modelPortSet)){
-          warnings.push(`💡 LACP ${lag.id||i+1}：${tr('val.portNotInModel').replace('{port}',member).replace('{model}',modelLabel)}`);
+          warnings.push(`💡 LACP ${lag.id||i+1}${tkColon()}${tr('val.portNotInModel').replace('{port}',member).replace('{model}',modelLabel)}`);
           markInvalid(lacpRows[i]?.querySelector('.lg-members'));
         }
       });
     });
     model.breakouts.forEach(b=>{
       if(b.parentPort&&!modelPortSet.has(b.parentPort)){
-        warnings.push(`💡 Breakout：${tr('val.portNotInModel').replace('{port}',b.parentPort).replace('{model}',modelLabel)}`);
+        warnings.push(`💡 Breakout${tkColon()}${tr('val.portNotInModel').replace('{port}',b.parentPort).replace('{model}',modelLabel)}`);
         markInvalid(document.getElementById('breakout-parent-name'));
       }
     });
@@ -692,7 +692,7 @@ function renderSessionDiff(oldCfg,newCfg){
       ?`<div style="color:var(--green);background:rgba(16,185,129,.1)">+ ${escapeHtml(item.content)}</div>`
       :`<div style="color:var(--red);background:rgba(239,68,68,.1)">- ${escapeHtml(item.content)}</div>`
   ).join('');
-  box.innerHTML=`<div style="border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:8px;font-weight:600">📊 ${tr('diff.sessionTitle')}：${tr('diff.added')} ${addCount} | ${tr('diff.deleted')} ${delCount}</div>${changedHtml}`;
+  box.innerHTML=`<div style="border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:8px;font-weight:600">📊 ${tr('diff.sessionTitle')}${tkColon()}${tr('diff.added')} ${addCount} | ${tr('diff.deleted')} ${delCount}</div>${changedHtml}`;
   box.style.display='block';
 }
 
@@ -709,7 +709,7 @@ function toggleImportDiff(){
   const diff=ToolkitData.computeDiff(normalizeConfigLinesForDiff(_importedOriginalText),normalizeConfigLinesForDiff(out));
   const addCount=diff.filter(d=>d.type==='add').length;
   const delCount=diff.filter(d=>d.type==='del').length;
-  const head=`<div style="border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:8px;font-weight:600">⇄ ${escapeHtml(tr('importDiff.title'))}：${tr('diff.added')} ${addCount} | ${tr('diff.deleted')} ${delCount}</div><div style="margin-bottom:6px;color:var(--text-dim)">${escapeHtml(tr('importDiff.hint'))}</div>`;
+  const head=`<div style="border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:8px;font-weight:600">⇄ ${escapeHtml(tr('importDiff.title'))}${tkColon()}${tr('diff.added')} ${addCount} | ${tr('diff.deleted')} ${delCount}</div><div style="margin-bottom:6px;color:var(--text-dim)">${escapeHtml(tr('importDiff.hint'))}</div>`;
   const body=(addCount||delCount)?diff.filter(d=>d.type!=='same').map(item=>
     item.type==='add'
       ?`<div style="color:var(--green);background:rgba(16,185,129,.1)">+ ${escapeHtml(item.content)}</div>`

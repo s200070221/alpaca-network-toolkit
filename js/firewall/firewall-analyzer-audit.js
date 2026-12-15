@@ -1080,7 +1080,7 @@
       const lim = it.limit ? `${it.count} / ${it.limit}` : String(it.count);
       const lv = it.level === 'over' ? pill(tr('mv.lv_over'), 'p-deny') : it.level === 'near' ? pill(tr('mv.lv_near'), 'p-warn') :
         it.level === 'ok' ? pill(tr('mv.lv_ok'), 'p-allow') : esc(tr('mv.lv_' + it.level));
-      const where = it.scope ? tr('mv.scope_' + it.scope) + (it.where ? '：' + it.where : '') : '';
+      const where = it.scope ? tr('mv.scope_' + it.scope) + (it.where ? tkColon() + it.where : '') : '';
       return `<tr><td class="mono">${esc(it.obj)}</td><td>${esc(lim)}</td><td style="font-size:11px">${esc(where)}</td><td>${lv}</td></tr>`;
     };
     const head = '<table class="data-tbl"><thead><tr><th>' + ['mv.col_obj', 'mv.col_count', 'mv.col_scope', 'mv.col_level'].map(k => esc(tr(k))).join('</th><th>') + '</th></tr></thead><tbody>';
@@ -1147,7 +1147,7 @@
     a.items.forEach(it => {
       const st = tr('ml.st_' + it.status).replace('{since}', it.since);
       const pc = it.status === 'active' ? 'p-warn' : 'p-deny';
-      const uses = it.uses.map(u => `<div><b>${esc(tr('ml.f_' + u.kind))}</b>：<span class="mono">${esc(u.refs.slice(0, 10).join(', ') + (u.refs.length > 10 ? '…' : ''))}</span></div>`).join('');
+      const uses = it.uses.map(u => `<div><b>${esc(tr('ml.f_' + u.kind))}</b>${tkColon()}<span class="mono">${esc(u.refs.slice(0, 10).join(', ') + (u.refs.length > 10 ? '…' : ''))}</span></div>`).join('');
       const notes = [it.ramCheck ? tr('ml.ram_check').replace('{cmd}', a.ramCmd) : '', it.uncertain ? tr('ml.uncertain') : ''].filter(Boolean)
         .map(n => `<div style="font-size:11px;color:var(--orange,#f59e0b);margin-top:4px">${esc(n)}</div>`).join('');
       const act = it.uses.some(u => /^ssl/.test(u.kind)) ? tr('ml.action_ssl') : tr('ml.action_proxy');
@@ -3513,8 +3513,8 @@ function buildFwEolHtml(parsed, text) {
   const m = st.row.match, d = x => (x ? x.toISOString().slice(0, 10) : '-');
   const color = { expired: 'var(--red)', soon: 'var(--amber,#d97706)', eos: 'var(--amber,#d97706)' }[st.row.status] || 'var(--text)';
   h += '<div data-fw-eol="' + esc(st.row.status) + '" style="font-size:12px;margin-top:8px;color:' + color + ';font-weight:600">' + esc(tr('eol.st_' + st.row.status).replace('{d}', typeof INV_EOL_SOON_DAYS === 'number' ? INV_EOL_SOON_DAYS : 180)) +
-    (m ? '</div><div style="font-size:11px;color:var(--text-dim)">' + esc(tr('eol.col_sale') + ' ' + d(m.endOfSale) + '／' + tr('eol.col_support') + ' ' + d(m.endOfSupport) +
-      (st.row.daysLeft == null ? '' : '／' + tr('eol.col_days') + ' ' + st.row.daysLeft) + '／' + tr('eol.match_line').replace('{n}', m.line) + (m.note ? '：' + m.note : '')) : '') + '</div>';
+    (m ? '</div><div style="font-size:11px;color:var(--text-dim)">' + esc(tr('eol.col_sale') + ' ' + d(m.endOfSale) + '/' + tr('eol.col_support') + ' ' + d(m.endOfSupport) +
+      (st.row.daysLeft == null ? '' : '/' + tr('eol.col_days') + ' ' + st.row.daysLeft) + '/' + tr('eol.match_line').replace('{n}', m.line) + (m.note ? tkColon() + m.note : '')) : '') + '</div>';
   // 已終止／即將終止／停售時接汰換建議（XN276）
   const rp = /^(expired|soon|eos)$/.test(st.row.status) && typeof window !== 'undefined' && typeof window._fwReplLabels === 'function' ? window._fwReplLabels(parsed) : null;
   if (rp) h += '<div data-fw-repl-list style="font-size:12px;margin-top:6px">' + esc(tr('eol.repl').replace('{list}', rp.list.join(tkSep())).replace('{n}', rp.n)) +

@@ -584,17 +584,17 @@
     h += `<div style="font-size:11px;margin:6px 0">${ps.legend(LINK_KINDS.map(k => [LINK_COLORS[k], T('ptopo.src_' + k)]).concat([[LINK_COLORS.mismatch, T('ptopo.lg_mismatch')]]), esc2)}<span style="color:var(--text-dim)">${esc2(T('ptopo.lg_note'))}</span></div></div><div>`;
     if (nBad) h += `<div style="font-size:12px;color:var(--red,#ef4444);margin:4px 0" data-ptopo-mismatch="${nBad}">⚠ ${esc2(T('ptopo.mismatch_n', { n: nBad }))}</div>`;
     if (cb.links.length) h += `<details data-ptopo-sec="links" style="margin-top:6px" open><summary style="cursor:pointer;font-size:12px">${esc2(T('ptopo.links', { n: cb.links.length }))}</summary><div style="overflow-x:auto"><table class="data-tbl"><thead><tr><th>${esc2(T('ptopo.col_dev'))}</th><th>${esc2(T('ptopo.col_port'))}</th><th>${esc2(T('ptopo.col_dev'))}</th><th>${esc2(T('ptopo.col_port'))}</th><th>${esc2(T('ptopo.col_src'))}</th><th>${esc2(T('ptopo.col_issue'))}</th>${ev ? `<th>${esc2(T('ptopo.col_ev'))}</th>` : ''}</tr></thead><tbody>`
-      + cb.links.map((l, li) => { const le = ev && ev.byLink.get(li); return `<tr${l.issues && l.issues.length ? ' data-ptopo-bad' : ''}${le ? ' data-ptopo-ev-row style="background:rgba(245,158,11,.12)"' : ''}><td>${esc2(endName(cb, l.a))}</td><td class="mono">${esc2(l.a.port)}</td><td>${esc2(endName(cb, l.b))}</td><td class="mono">${esc2(l.b.port)}</td><td>${esc2(T('ptopo.src_' + linkKind(l)) + (l.protocols.length ? ' (' + l.protocols.join('/') + ')' : ''))}</td><td style="color:var(--red,#ef4444)">${(l.issues || []).map(i => esc2(issueText(i))).join('<br>')}</td>${ev ? `<td style="color:var(--orange,#f59e0b)">${(le || []).map(e => esc2(e.hostname + ' ' + e.port + '：' + evText(e))).join('<br>')}</td>` : ''}</tr>`; }).join('') + '</tbody></table></div></details>';
+      + cb.links.map((l, li) => { const le = ev && ev.byLink.get(li); return `<tr${l.issues && l.issues.length ? ' data-ptopo-bad' : ''}${le ? ' data-ptopo-ev-row style="background:rgba(245,158,11,.12)"' : ''}><td>${esc2(endName(cb, l.a))}</td><td class="mono">${esc2(l.a.port)}</td><td>${esc2(endName(cb, l.b))}</td><td class="mono">${esc2(l.b.port)}</td><td>${esc2(T('ptopo.src_' + linkKind(l)) + (l.protocols.length ? ' (' + l.protocols.join('/') + ')' : ''))}</td><td style="color:var(--red,#ef4444)">${(l.issues || []).map(i => esc2(issueText(i))).join('<br>')}</td>${ev ? `<td style="color:var(--orange,#f59e0b)">${(le || []).map(e => esc2(e.hostname + ' ' + e.port + tkColon() + evText(e))).join('<br>')}</td>` : ''}</tr>`; }).join('') + '</tbody></table></div></details>';
     else h += `<div class="nodata" style="font-size:12px">${esc2(T('ptopo.no_links'))}</div>`;
     h += '</div></div>';
     if (cb.dupHosts.length) h += `<div style="font-size:11px;color:var(--orange,#f59e0b);margin-top:4px">${esc2(T('ptopo.dup_host', { list: cb.dupHosts.join(tkSep()) }))}</div>`;
     if (cb.conflicts.length) h += `<div style="font-size:11px;color:var(--orange,#f59e0b);margin-top:4px">${esc2(T('ptopo.conflict', { list: cb.conflicts.map(c => c.host + ' ' + c.port).join(tkSep()) }))}</div>`;
     if (cb.unmatched.length) h += `<details data-ptopo-sec="unmatched" style="margin-top:6px"><summary style="cursor:pointer;font-size:12px">${esc2(T('ptopo.unmatched', { n: cb.unmatched.length }))}</summary><div style="font-size:11px">`
-      + cb.unmatched.map(u => esc2(`${u.host} ${u.port} → ${u.neighbor} ${u.remotePort}：${T('ptopo.reason_' + (REASONS.includes(u.reason) ? u.reason : 'local'))}`)).join('<br>') + '</div></details>';
+      + cb.unmatched.map(u => esc2(`${u.host} ${u.port} → ${u.neighbor} ${u.remotePort}${tkColon()}${T('ptopo.reason_' + (REASONS.includes(u.reason) ? u.reason : 'local'))}`)).join('<br>') + '</div></details>';
     if (ev && ev.rest.length) h += `<details data-ptopo-sec="ev" style="margin-top:6px"><summary style="cursor:pointer;font-size:12px">${esc2(T('ptopo.ev_rest', { n: ev.rest.length }))}</summary><div style="font-size:11px">`
-      + ev.rest.slice(0, 100).map(e => esc2(`${e.host || '?'} ${e.iface}：${evText(e)}${tkParen(T('ptopo.ev_w_' + (EV_WHERE.includes(e.where) ? e.where : 'other')))}`)).join('<br>') + (ev.rest.length > 100 ? '<br>…' : '') + '</div></details>';
+      + ev.rest.slice(0, 100).map(e => esc2(`${e.host || '?'} ${e.iface}${tkColon()}${evText(e)}${tkParen(T('ptopo.ev_w_' + (EV_WHERE.includes(e.where) ? e.where : 'other')))}`)).join('<br>') + (ev.rest.length > 100 ? '<br>…' : '') + '</div></details>';
     if (cb.descHints.length) h += `<details data-ptopo-sec="hints" style="margin-top:6px"><summary style="cursor:pointer;font-size:12px">${esc2(T('ptopo.desc_hints', { n: cb.descHints.length }))}</summary><div style="font-size:11px">`
-      + cb.descHints.map(x => esc2(`${x.host} ${x.port}「${x.desc}」→ ${x.mention}`)).join('<br>') + '</div></details>';
+      + cb.descHints.map(x => esc2(`${x.host} ${x.port} "${x.desc}" → ${x.mention}`)).join('<br>') + '</div></details>';
     h += `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><button style="${btn}" data-ptopo-dl>${esc2(T('swp.download'))}</button>`
       + `<button style="${btn}" data-ptopo-exp="drawio" title="${xesc(T('ptopo.exp_tip'))}">⬇ draw.io</button><button style="${btn}" data-ptopo-exp="mermaid" title="${xesc(T('ptopo.exp_tip'))}">⬇ Mermaid</button>`
       + `<label style="font-size:11px"><input type="checkbox" id="ptopo-mask" checked> ${esc2(T('swp.mask'))}</label></div>`
@@ -625,7 +625,7 @@
       + shown.map(x => {
         const kind = x.kind === 'ok' ? T('ptopo.cmp_cfg') : T('ptopo.cmp_kind_' + x.kind), clr = x.kind === 'ok' ? 'var(--orange,#f59e0b)' : col[x.kind];
         let act = x.kind === 'unverifiable' ? esc2(T('ptopo.cmp_missing_host', { list: x.missing.join(tkSep()) })) : aTxt(x.act);
-        if (x.kind === 'ok') act += '<br>' + x.cfg.map(z => esc2(z.host + ' ' + z.port + '：' + T('ptopo.cmp_col_design') + ' ' + z.design + ' ／ ' + T('ptopo.cmp_col_actual') + ' ' + (z.actual || '-'))).join('<br>');
+        if (x.kind === 'ok') act += '<br>' + x.cfg.map(z => esc2(z.host + ' ' + z.port + tkColon() + T('ptopo.cmp_col_design') + ' ' + z.design + ' / ' + T('ptopo.cmp_col_actual') + ' ' + (z.actual || '-'))).join('<br>');
         return `<tr data-ptopo-cmp-kind="${x.kind}"><td style="color:${clr};white-space:nowrap">${esc2(kind)}</td><td>${dTxt(x.d)}</td><td>${act}</td></tr>`;
       }).join('') + '</tbody></table></div>';
     return h + '</div>';
@@ -782,11 +782,11 @@
         const bad = [];
         texts.forEach((t, i) => {
           const r = t == null ? { ok: false, code: 'size' } : parsePanelExport(t);
-          if (!r.ok) { bad.push(files[i].name + '：' + T('ptopo.imp_' + (IMPORT_ERR_CODES.includes(r.code) ? r.code : 'format'))); return; }
+          if (!r.ok) { bad.push(files[i].name + tkColon() + T('ptopo.imp_' + (IMPORT_ERR_CODES.includes(r.code) ? r.code : 'format'))); return; }
           const at = _imported.findIndex(x => hostKey(x.imported.hostname) === hostKey(r.dev.hostname));
           if (at >= 0) _imported[at] = { imported: r.dev };
           else if (_imported.length < IMPORT_MAX) _imported.push({ imported: r.dev });
-          else bad.push(files[i].name + '：' + T('ptopo.imp_full', { n: IMPORT_MAX }));
+          else bad.push(files[i].name + tkColon() + T('ptopo.imp_full', { n: IMPORT_MAX }));
         });
         _importMsg = bad.join('；');
         redraw(false);

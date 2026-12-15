@@ -213,7 +213,7 @@
     h += ` <label style="font-size:12px;white-space:nowrap"><input type="checkbox" data-fw-panel-compact${_compact ? ' checked' : ''}> ${esc2(T('pnl.compact'))}</label>`;
     h += `<div style="overflow-x:auto" data-fw-panel="${pn.source}">${panelSvg(pn, { compact: _compact })}</div>${legendHtml(pn)}`;
     const kindTxt = k => T('pnl.kind_' + (GROUP_KINDS.includes(k) ? k : 'other'));
-    if (pn.groups.length) h += `<div style="font-size:11px;margin:4px 0">${pn.groups.map(g => `<b>${esc2(g.name)}</b>${tkParen(`${esc2(kindTxt(g.kind))}${g.bridged ? '，' + esc2(T('pnl.bridged')) : ''}`)}：${esc2(g.members.join(', '))}`).join('<br>')}</div>`;
+    if (pn.groups.length) h += `<div style="font-size:11px;margin:4px 0">${pn.groups.map(g => `<b>${esc2(g.name)}</b>${tkParen(`${esc2(kindTxt(g.kind))}${g.bridged ? tkSep() + esc2(T('pnl.bridged')) : ''}`)}${tkColon()}${esc2(g.members.join(', '))}`).join('<br>')}</div>`;
     if (pn.extra.length) h += `<div style="font-size:11px;color:var(--orange,#f59e0b);margin:4px 0">${esc2(T('pnl.extra', { list: pn.extra.map(p => p.name).join(', ') }))}</div>`;
     const rowsHtml = pn.ports.concat(pn.extra).filter(p => p.used || p.wan || p.role).map(p => {
       const role = p.wan ? 'WAN' : p.role ? p.role.toUpperCase() : p.fortilink ? 'FortiLink' : '';
