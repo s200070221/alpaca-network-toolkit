@@ -1443,17 +1443,19 @@
     d.devices.forEach(x => {
       const ports = portObjsOf(x).filter(p => !p.mgmt), used = usedPorts(d, x.id), me = unitOf(d, x.id), myD = dist.get(me);
       const bpsOf = name => { const p = ports.find(q => q.name === name); return p ? speedBps(p.speed) || 0 : 0; };
-      let uplink = 0;
+      let uplink = 0, upMax = 0;
       d.links.forEach(l => {
         const mine = l.a.dev === x.id ? l.a : l.b.dev === x.id ? l.b : null;
         if (!mine) return;
         const other = mine === l.a ? l.b : l.a, ou = unitOf(d, other.dev);
         if (ou === me) return;   // pair 兩台之間（peer link）不算上行
         const od = dist.get(ou);
-        if (myD != null && od != null && od < myD) uplink += bpsOf(mine.port);
+        if (myD != null && od != null && od < myD) { const bps = bpsOf(mine.port); uplink += bps; upMax = Math.max(upMax, bps); }
       });
       const free = ports.filter(p => !used.has(lc(p.name)));
-      const access = free.reduce((n, p) => n + (speedBps(p.speed) || 0), 0);
+      // 下行頻寬只算比上行慢的空埠（沒用到的上行模組埠不算，UX93）；都一樣快時（例如全 10G 交換器）才算全部空埠
+      const slower = upMax ? free.filter(p => (speedBps(p.speed) || 0) < upMax) : [];
+      const access = (slower.length ? slower : free).reduce((n, p) => n + (speedBps(p.speed) || 0), 0);
       out.set(x.id, { total: ports.length, free: free.length, access, uplink, ratio: uplink ? access / uplink : null, layer: myD == null ? null : myD });
     });
     return out;

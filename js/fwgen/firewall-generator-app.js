@@ -10,7 +10,7 @@
   const T = (k, p) => { let s = tr(k); Object.keys(p || {}).forEach(n => { s = s.split('{' + n + '}').join(String(p[n])); }); return s; };
 
   const empty = () => ({ hostname: 'FW-1', target: 'fortigate', model: '', interfaces: [], addresses: [], services: [], policies: [], routes: [], vips: [], admins: [] });
-  let F = empty(), OUT = '', OUT_TARGET = '', ERRS = [];
+  let F = empty(), OUT = '', OUT_TARGET = '', OUT_MODEL = '', ERRS = [];
 
   // 各表格的欄位：[鍵, 標題 key, 類型, 選項或 placeholder]
   const SECS = {
@@ -281,7 +281,7 @@
     if (ERRS.length) { const a = $('fg-errs'); a.scrollIntoView({ block: 'nearest' }); say(null); return false; }
     try { await tkLoadScript('js/firewall/firewall-analyzer-converter.js'); } catch (e) { MSG = { raw: String(e.message || e), bad: true }; renderMsg(); return false; }
     const p = G.formToParsed(F);
-    OUT = Converter.convert(p, F.target); OUT_TARGET = F.target; STALE = false;
+    OUT = Converter.convert(p, F.target); OUT_TARGET = F.target; OUT_MODEL = F.model || ''; STALE = false;
     LAST_P = p; LAST_NOIP = G.noIpInterfaces(F); LAST_GW = G.unreachableRoutes(F);
     await refreshCaveats();
     say('fg.gen_ok', { vendor: G.targetInfo(F.target)[1], n: OUT.split('\n').length });
@@ -293,7 +293,7 @@
   async function refreshCaveats() {
     if (!LAST_P || typeof Converter === 'undefined') return;
     const trFn = await caveatTr();
-    try { LAST_CAV = Converter.getConversionCaveats(LAST_P, OUT_TARGET, null, trFn); } catch (e) { LAST_CAV = []; }
+    try { LAST_CAV = Converter.getConversionCaveats(LAST_P, OUT_TARGET, OUT_MODEL ? { skipPortNote: true } : null, trFn); } catch (e) { LAST_CAV = []; }
     // IP 空白的介面（UX85）：產生的設定不含位址，讀回也不比對
     if (LAST_GW.length) LAST_CAV.unshift(T('fg.cav_gw', { list: tkJoin(LAST_GW.slice(0, 5)) + (LAST_GW.length > 5 ? '…' : '') }));
     if (LAST_NOIP.length) LAST_CAV.unshift(T('fg.cav_noip', { n: LAST_NOIP.length, list: tkJoin(LAST_NOIP.slice(0, 5)) + (LAST_NOIP.length > 5 ? '…' : '') }));

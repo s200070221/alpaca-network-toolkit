@@ -3662,8 +3662,9 @@ const Converter = (() => {
   function getConversionCaveatItems(parsed, targetVendor, opts){
     const notes=[];
     const add=(key,p)=>notes.push({key,p:p||{}});
+    // opts.skipPortNote：防火牆設定產生器依所選型號產生時，埠本來就取自該型號，不加埠對應提醒（UX93）
     if(opts&&opts.portModel) add('cvt.port_model',{model:opts.portModel});
-    else add('cvt.port_generic');
+    else if(!(opts&&opts.skipPortNote)) add('cvt.port_generic');
     // 路由器類來源（XN128）：見 _nfFlatten()
     const nfl=_nfFlatten(parsed);
     if(nfl){

@@ -52,6 +52,9 @@ a{color:var(--accent)}
   #src-table tbody tr:not(.grp),#out-table tbody tr{display:flex;flex-wrap:wrap;align-items:flex-start;border-bottom:1px solid var(--border);padding:4px 0}
   #src-table td,#out-table td{border:0;padding:3px 6px}
   #src-table td:nth-child(2){flex:1;min-width:0}
+  /* 類型標籤太長時不擠壓名稱與說明（UX93）：限寬並允許換行 */
+  #src-table td:nth-child(3){max-width:45%;text-align:right}
+  #src-table td:nth-child(3) .tag{white-space:normal}
   #src-table td.url,#src-table td:nth-child(5){flex-basis:100%;max-width:none;padding-left:34px}
   #src-table td:nth-child(6):empty{display:none}
   #src-table td.st-none{display:none}
