@@ -967,6 +967,71 @@ function sendToFirewallQuery(q) {
   if (!w) { try { localStorage.removeItem('_netAnalyzer_fwQuery'); } catch (e) {} alert(tr('err.popup_blocked')); }
   else FW_QUERY_WINS.add(w);  // 只接受自己開啟的防火牆分析頁回傳的對照結果（XN131）
 }
+// LogServer 一鍵帶入（XN300）：LogServer 以 log-analyzer.html#ls=<origin> 開啟本頁，origin 只接受 http(s) 主機
+//（不可帶帳密、路徑、查詢字串，不可是本頁自己）；信任清單 `_netAnalyzer_lsTrusted` 最多 LS_TRUST_MAX 筆
+const LS_TRUST_KEY = '_netAnalyzer_lsTrusted';
+const LS_TRUST_MAX = 10;
+const LS_MAX_TEXT = 64 * 1024 * 1024;
+function lsOriginFromHash(hash, selfOrigin) {
+  const m = /(?:^#|&)ls=([^&]+)/.exec(String(hash || ''));
+  if (!m) return '';
+  let u;
+  try { u = new URL(decodeURIComponent(m[1])); } catch (e) { return ''; }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password || (u.pathname && u.pathname !== '/') || u.search || u.hash) return '';
+  return u.origin === selfOrigin ? '' : u.origin;
+}
+function lsTrustedNormalize(v) {
+  const out = [];
+  (Array.isArray(v) ? v : []).forEach(o => { if (typeof o === 'string' && lsOriginFromHash('#ls=' + encodeURIComponent(o), '') === o && !out.includes(o)) out.push(o); });
+  return out.slice(0, LS_TRUST_MAX);
+}
+// 「在 LogServer 搜尋」連結（XN304）：LogServer 的 #/search 深層連結，時間範圍前後各放寬 10 分鐘
+function lsSearchUrl(server, value, first, last) {
+  if (!server || !value) return '';
+  const sec = d => (d instanceof Date && !isNaN(d)) ? Math.floor(d.getTime() / 1000) : null;
+  const f = sec(first), t = sec(last);
+  return server + '/#/search?q=' + encodeURIComponent(value) + (f !== null ? '&from=' + (f - 600) : '') + (t !== null ? '&to=' + (t + 600) : '');
+}
+// LogServer 告警 CSV（XN301，告警頁「匯出 CSV」）：表頭固定為繁中欄名，逐列驗證；不是這個格式回傳 null。
+// 等級只收 info／warning／critical，來源 IP 不合格時留空，次數非負整數，文字欄位截斷；最多 LS_ALERT_MAX 列
+const LS_ALERT_MAX = 5000;
+const LS_ALERT_HEAD_RE = /^\uFEFF?id,首次時間,最後時間,等級,標題,規則,來源IP,設備名稱,次數,/;
+function isLsAlertCsv(text) { return LS_ALERT_HEAD_RE.test(String(text || '').slice(0, 200)); }
+function parseLsAlertCsv(text) {
+  if (!isLsAlertCsv(text)) return null;
+  const rows = parseCsvRecords(String(text).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n'));
+  const cols = rows.shift();
+  const c = n => cols.indexOf(n);
+  const ix = { first: c('首次時間'), last: c('最後時間'), level: c('等級'), title: c('標題'), rule: c('規則'), ip: c('來源IP'), name: c('設備名稱'), count: c('次數'), intel: c('情資') };
+  const cut = (v, n) => String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').slice(0, n);
+  const ts = v => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(v || '') ? v : '';
+  const out = [];
+  for (const r of rows) {
+    if (out.length >= LS_ALERT_MAX) break;
+    const level = r[ix.level];
+    if (!['info', 'warning', 'critical'].includes(level)) continue;
+    const ip = String(r[ix.ip] || '').trim();
+    const n = Number(r[ix.count]);
+    out.push({ first: ts(r[ix.first]), last: ts(r[ix.last]), level, title: cut(r[ix.title], 200), rule: cut(r[ix.rule], 120),
+      ip: isValidIPv4(ip) || /^[0-9a-f:]+$/i.test(ip) && ip.includes(':') ? ip : '', name: cut(r[ix.name], 80),
+      count: Number.isInteger(n) && n >= 0 ? n : 0, intel: ix.intel >= 0 ? cut(r[ix.intel], 300) : '' });
+  }
+  return out;
+}
+// 與本工具的問題比對（XN301）：問題的位址取 relatedHosts 與合成摘要裡的 IPv4；
+// rows 每筆告警加 inTool（該 IP 也出現在本工具問題中的問題數），toolOnly 為本工具有、LogServer 沒告警的外部位址（依問題數排序前 20）
+function compareLsAlerts(alerts, issues) {
+  const ipCount = new Map();
+  (issues || []).forEach(is => {
+    const ips = new Set((is.relatedHosts || []).filter(h => isValidIPv4(h) || /^[0-9a-f:]+$/i.test(h) && String(h).includes(':')));
+    (String(is.sampleRaw || '').match(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g) || []).filter(isValidIPv4).forEach(ip => ips.add(ip));
+    ips.forEach(ip => ipCount.set(ip, (ipCount.get(ip) || 0) + 1));
+  });
+  const alerted = new Set((alerts || []).map(a => a.ip).filter(Boolean));
+  const rows = (alerts || []).map(a => Object.assign({}, a, { inTool: a.ip ? (ipCount.get(a.ip) || 0) : 0 }));
+  const toolOnly = [...ipCount].filter(([ip]) => !alerted.has(ip) && !iocIsInternalIP(ip)).sort((x, y) => y[1] - x[1]).slice(0, 20).map(([ip, n]) => ({ ip, n }));
+  return { rows, toolOnly };
+}
 // 防火牆設定對照結果（XN131）：防火牆分析算完批次查詢後以 postMessage 回傳每組連線的判斷，
 // 只含 log 自己送出的連線與 accept／deny／mixed／unknown，不含設定內容。逐欄驗證，任何一列不合格整批丟棄
 const FW_VERDICT_ACTIONS = ['accept', 'deny', 'mixed', 'unknown'];

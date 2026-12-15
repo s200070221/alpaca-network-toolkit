@@ -54,6 +54,10 @@ let PENDING_LARGE_TEXT = null;
 // 只改分析條件再按「分析」時文字未變，沿用上次解析結果（第二十八輪 OP4）；分析過程對事件的改動
 // （category 重算、netOps 補欄位、notes 每次重設）可重複執行，不受分析條件影響
 let PARSE_CACHE = null;
+// 由 LogServer 一鍵帶入（XN300）時的伺服器 origin，只存記憶體；問題明細的「在 LogServer 搜尋」連結用（XN304）
+let LS_SERVER = '';
+// 上傳的 LogServer 告警 CSV（XN301），只存記憶體
+let LS_ALERTS = [];
 const LARGE_FILE_LINE_THRESHOLD = 20000;
 const LARGE_FILE_BYTE_THRESHOLD = 2 * 1024 * 1024;
 // 多檔上傳真正分組（2026-09 新增）：doUploadFile() 上傳 2 個以上檔案時才會填值（見該函式），
@@ -427,6 +431,8 @@ function renderStatic() {
   document.getElementById('btn-customrule-add').textContent = tr('customrule.add_btn');
   document.getElementById('btn-customrule-export').textContent = tr('customrule.export_btn');
   document.getElementById('btn-sigma-export').textContent = tr('sigma.export_btn');
+  document.getElementById('btn-lspack-export').textContent = tr('lspack.export_btn');
+  document.getElementById('btn-lspack-export').title = tr('lspack.export_t');
   document.getElementById('btn-customrule-import').textContent = tr('customrule.import_btn');
   document.getElementById('btn-sigma-import').textContent = tr('sigma.import_btn');
   renderCustomRules();
@@ -460,11 +466,12 @@ function renderStatic() {
   document.getElementById('case-actors').placeholder = tr('case.actors_ph');
   document.getElementById('btn-case-export').textContent = tr('case.export_btn');
   document.getElementById('l-btn-export-misp').textContent = tr('ioc.export_misp_btn');
+  document.getElementById('l-btn-export-lslist').textContent = tr('ioc.export_lslist_btn');
   document.getElementById('l-btn-export-md').textContent = tr('issues.export_md_btn');
   document.getElementById('btn-html-report').textContent = tr('btn.html_report');
   document.getElementById('l-btn-print-report').textContent = tr('btn.print_full_report');
   document.getElementById('t-export-menu').textContent = tr('export.menu');
-  ['pdf', 'md', 'ioc', 'stix', 'misp', 'mitre'].forEach(k => { document.getElementById('d-export-' + k).textContent = tr('export.d_' + k); });
+  ['pdf', 'md', 'ioc', 'stix', 'misp', 'lslist', 'mitre'].forEach(k => { document.getElementById('d-export-' + k).textContent = tr('export.d_' + k); });
   document.getElementById('footer-note').textContent = tr('footer.note');
   window.renderToolkitVersion&&renderToolkitVersion(currentLang);
   window.FileHowto&&FileHowto.render(currentLang);
@@ -754,6 +761,15 @@ function renderTimeline() {
 // config_anonymizer 的回報流程（通用模式去識別化、差異檢視、殘留審閱後才能開啟 GitHub 回報頁），
 // 沿用既有 `_netAnalyzer_pending` 交接 key，額外帶 report 中繼資料
 function renderReportBar() {
+  const ln = document.getElementById('ls-note');
+  if (ln) {
+    const n = PARSE_CACHE && PARSE_CACHE.lsCount;
+    const parts = [];
+    if (n) parts.push(tr('ls.detected').replace('{n}', n.toLocaleString()));
+    if (LS_SERVER) parts.push(tr('ls.from').replace('{s}', LS_SERVER));
+    ln.textContent = parts.length ? '🗄 ' + parts.join(' · ') : '';
+    ln.style.display = parts.length ? '' : 'none';
+  }
   const bar = document.getElementById('report-bar');
   if (!bar) return;
   const trig = RAW_TEXT ? logReportTrigger(EVENTS.length, UNPARSED_LINES.length) : '';
@@ -1010,6 +1026,23 @@ function exportCustomRulesSigma() {
   URL.revokeObjectURL(url);
   if (box) box.textContent = tr('sigma.exported').replace('{n}', res.exported) + skippedText;
 }
+// 自訂規則匯出 LogServer 範本包（XN302）：範例日誌取最近一次分析各規則命中的事件；結果顯示在 Sigma 匯入的同一行訊息
+const LS_PACK_REASON = { empty: 'lspack.r_empty', sigma: 'lspack.r_sigma', regex_invalid: 'lspack.r_regex_invalid', regex_js: 'lspack.r_regex_js' };
+function exportCustomRulesLsPack() {
+  const box = document.getElementById('sigma-import-msg');
+  const samplesById = {};
+  ISSUES.forEach(is => { if (is.customRuleId !== undefined) samplesById[is.customRuleId] = (is.relatedEvents || []).map(e => e.raw); });
+  const res = customRulesToLogServerPack(customDetectRules, samplesById, new Date());
+  const skippedText = res.skipped.length ? ' ' + tr('lspack.skipped').replace('{n}', res.skipped.length)
+    .replace('{list}', res.skipped.map(x => (x.name || '-') + tkParen(tr(LS_PACK_REASON[x.reason] || 'lspack.r_empty'))).join(tkSep())) : '';
+  if (!res.exported) { if (box) box.textContent = tr('lspack.none') + skippedText; return; }
+  const blob = new Blob([JSON.stringify(res.pack, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'logserver-rulepack-alpaca-custom-' + res.pack.version + '.json'; a.click();
+  URL.revokeObjectURL(url);
+  if (box) box.textContent = tr('lspack.exported').replace('{n}', res.exported) + skippedText;
+}
 // 自訂規則的欄位驗證：匯入檔案與還原設定（localStorage／工作區）共用同一份白名單，不合格回傳 null
 function sanitizeCustomRule(r) {
   if (!r || typeof r.name !== 'string' || typeof r.pattern !== 'string') return null;
@@ -1069,6 +1102,40 @@ function importSigmaFiles(files) {
 }
 
 let _relIssuesCache = { arr: null, map: new Map() };
+// 在 LogServer 搜尋（XN304）：只在由 LogServer 一鍵帶入（LS_SERVER）時顯示，值取問題的第一個相關主機／位址
+function lsSearchLink(is) {
+  if (!LS_SERVER) return '';
+  const v = (is.relatedHosts || []).find(h => typeof h === 'string' && /^[\w.:-]{1,128}$/.test(h));
+  const url = v ? lsSearchUrl(LS_SERVER, v, is.firstSeen, is.lastSeen) : '';
+  return url ? `<a class="ls-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(tr('ls.search_t'))}">🔎 ${esc(tr('ls.search'))}</a> ` : '';
+}
+// LogServer 告警比對卡片（XN301）：表格最多顯示 LS_ALERT_SHOW 列，等級依 critical／warning／info 排序
+const LS_ALERT_SHOW = 200;
+function renderLsAlerts() {
+  const card = document.getElementById('ls-alerts-card');
+  if (!card) return;
+  card.hidden = !LS_ALERTS.length;
+  if (!LS_ALERTS.length) return;
+  document.getElementById('t-ls-alerts-title').textContent = '🗄 ' + tr('ls.alerts_title');
+  const cmp = compareLsAlerts(LS_ALERTS, ISSUES);
+  const rank = { critical: 0, warning: 1, info: 2 };
+  const rows = cmp.rows.slice().sort((a, b) => rank[a.level] - rank[b.level] || b.count - a.count);
+  const both = rows.filter(r => r.inTool).length;
+  document.getElementById('ls-alerts-summary').textContent = tr('ls.alerts_sum').replace('{n}', rows.length.toLocaleString()).replace('{m}', both.toLocaleString())
+    + (rows.length > LS_ALERT_SHOW ? tkSep() + tr('ls.alerts_more').replace('{n}', LS_ALERT_SHOW) : '');
+  const sev = { critical: 'Critical', warning: 'Medium', info: 'Info' };
+  const L = k => esc(tr('ls.col_' + k));
+  document.querySelector('#ls-alerts-table thead').innerHTML = `<tr><th>${L('level')}</th><th>${L('title')}</th><th>${L('ip')}</th><th>${L('count')}</th><th>${L('last')}</th><th>${L('tool')}</th></tr>`;
+  document.querySelector('#ls-alerts-table tbody').innerHTML = rows.slice(0, LS_ALERT_SHOW).map(r => `<tr>
+    <td data-label="${L('level')}"><span class="badge ${sevClass(sev[r.level])}">${esc(r.level)}</span></td>
+    <td data-label="${L('title')}">${esc(r.title)}${r.intel ? `<div class="hint">${esc(r.intel)}</div>` : ''}</td>
+    <td data-label="${L('ip')}">${esc(r.ip)}${r.name ? ' ' + esc(tkParen(r.name)) : ''}</td>
+    <td data-label="${L('count')}">${r.count.toLocaleString()}</td>
+    <td data-label="${L('last')}">${esc(r.last || r.first)}</td>
+    <td data-label="${L('tool')}">${r.inTool ? '✓ ' + esc(tr('ls.tool_yes').replace('{n}', r.inTool)) : (r.ip && EVENTS.length ? esc(tr('ls.tool_no')) : '')}</td></tr>`).join('');
+  const only = document.getElementById('ls-alerts-toolonly');
+  only.textContent = EVENTS.length && cmp.toolOnly.length ? tr('ls.tool_only') + tkColon() + tkJoin(cmp.toolOnly.map(x => x.ip + ' ' + tkParen(String(x.n)))) : '';
+}
 function renderIssues() {
   const thead = document.querySelector('#issues-table thead');
   const tbody = document.querySelector('#issues-table tbody');
@@ -1142,7 +1209,7 @@ function renderIssues() {
       <td class="is-inl" data-label="${L('confidence')}"><span class="conf-tag ${is.confidence}">${tr('conf.' + is.confidence)}</span></td>
       ${hasSource ? `<td data-label="${L('source')}">${esc(sourceCell)}</td>` : ''}
       <td data-label="${L('basis')}">${esc(basisText)}</td>
-      <td class="is-sample" data-label="${L('sample')}">${swPortBtn(is)}${fwWwanBtn(is)}${issueActorLink(is)}${relBtn}<span class="is-sample-text">${esc(issueSample(is))}</span></td>
+      <td class="is-sample" data-label="${L('sample')}">${swPortBtn(is)}${fwWwanBtn(is)}${issueActorLink(is)}${lsSearchLink(is)}${relBtn}<span class="is-sample-text">${esc(issueSample(is))}</span></td>
       <td class="is-inl">${noteCell}</td>
       <td class="is-inl">${statusCell}</td></tr>`;
     return { html, searchText };
@@ -1766,8 +1833,10 @@ function renderAll() {
   document.documentElement.lang = htmlLangFor(currentLang);
   renderLangBar();
   renderStatic();
+  if (typeof lsRenderTrustBar === 'function' && document.getElementById('ls-trust-bar').dataset.origin) lsRenderTrustBar();
   renderResults();
   renderTopN();
+  renderLsAlerts();
   renderFileMetadata();
   renderIssues();
   renderChains();

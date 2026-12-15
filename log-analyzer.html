@@ -177,6 +177,7 @@ input.txt{background:var(--surface2);border:1px solid var(--border2);border-radi
 .rule-toggle input:checked+.slider::before{transform:translateX(12px);background:var(--bg)}
 .note-btn{background:none;border:none;cursor:pointer;font-size:13px;opacity:.35;padding:0 2px}
 .fwq-btn{background:none;border:none;cursor:pointer;font-size:12px;opacity:.45;padding:0 2px}
+.ls-link{font-size:11px;color:var(--accent);text-decoration:none;white-space:nowrap;margin-right:4px}
 .fwq-btn:hover{opacity:1}
 .fwww-btn{display:block;margin:0 0 4px;padding:3px 8px;border:1px solid var(--accent);border-radius:4px;background:transparent;color:var(--accent);font-size:11px;cursor:pointer}.fwww-btn:hover{background:var(--surface2)}
 .rel-btn{background:var(--surface2,transparent);border:1px solid var(--border,#888);border-radius:10px;cursor:pointer;font-size:11px;padding:0 6px;color:inherit}
@@ -244,6 +245,8 @@ section.card{scroll-margin-top:64px}
     <div class="hint" id="t-import-short"></div>
     <details class="hint-more"><summary id="t-import-formats"></summary><div class="hint" id="t-import-hint"></div><div class="hint" id="t-import-origin" style="margin-top:6px;white-space:pre-line"></div></details>
     <details class="hint-more file-howto" data-file-howto="log"></details>
+    <!-- LogServer 一鍵帶入（XN300）：#ls=<origin> 開啟且尚未信任時詢問；按鈕用 data-ls-act，由 app.js 事件代理處理 -->
+    <div id="ls-trust-bar" class="large-file-notice" style="display:none"><span id="ls-trust-text"></span> <button class="btn" type="button" data-ls-act="once" id="ls-trust-once"></button> <button class="btn" type="button" data-ls-act="always" id="ls-trust-always"></button> <button class="btn" type="button" data-ls-act="deny" id="ls-trust-deny"></button></div>
     <div id="large-file-notice" class="large-file-notice" style="display:none"></div>
     <textarea class="paste" id="paste-area"></textarea>
     <div class="btn-row">
@@ -465,6 +468,7 @@ section.card{scroll-margin-top:64px}
     <div class="btn-row" style="margin-top:8px">
       <button class="btn" id="btn-customrule-export" onclick="exportCustomDetectRules()"></button>
       <button class="btn" id="btn-sigma-export" onclick="exportCustomRulesSigma()"></button>
+      <button class="btn" id="btn-lspack-export" onclick="exportCustomRulesLsPack()"></button>
       <button class="btn" id="btn-customrule-import" onclick="document.getElementById('customrule-import-input').click()"></button>
       <input type="file" id="customrule-import-input" style="display:none" accept=".json" onchange="if(this.files[0])importCustomDetectRulesFile(this.files[0]);this.value='';">
       <button class="btn" id="btn-sigma-import" onclick="document.getElementById('sigma-import-input').click()"></button>
@@ -475,6 +479,13 @@ section.card{scroll-margin-top:64px}
 
   </details>
 
+  <!-- LogServer 告警比對（XN301）：上傳 LogServer 告警 CSV 時顯示，renderLsAlerts() -->
+  <section class="card" id="ls-alerts-card" hidden>
+    <h2 id="t-ls-alerts-title"></h2>
+    <div class="hint" id="ls-alerts-summary"></div>
+    <div class="tbl-wrap"><table id="ls-alerts-table"><thead></thead><tbody></tbody></table></div>
+    <div class="hint" id="ls-alerts-toolonly" style="margin-top:8px"></div>
+  </section>
   <section class="card" id="issues-card">
     <h2 id="t-issues-title"></h2>
     <!-- UX31：篩選、抑制與預設集收進折疊列，預設收合，摘要顯示目前生效的條件數 -->
@@ -517,6 +528,7 @@ section.card{scroll-margin-top:64px}
         <button id="btn-export-ioc"><span id="l-btn-export-ioc"></span><small id="d-export-ioc"></small></button>
         <button id="btn-export-stix"><span id="l-btn-export-stix"></span><small id="d-export-stix"></small></button>
         <button id="btn-export-misp"><span id="l-btn-export-misp"></span><small id="d-export-misp"></small></button>
+        <button id="btn-export-lslist"><span id="l-btn-export-lslist"></span><small id="d-export-lslist"></small></button>
         <button id="btn-mitre-layer"><span id="l-btn-mitre-layer"></span><small id="d-export-mitre"></small></button>
       </div></details>
     </div>
@@ -551,6 +563,8 @@ section.card{scroll-margin-top:64px}
     <h2 id="t-results-title"></h2>
     <!-- 無法解析 log 回報提示（2026-09-29 新增，RC）：renderReportBar() 依 logReportTrigger() 顯示 -->
     <div id="report-bar" style="display:none;margin:0 0 10px;padding:8px 12px;border-left:3px solid var(--yellow);background:var(--surface2);border-radius:4px;font-size:12px"></div>
+    <!-- LogServer 匯出／帶入提示（XN299／XN300）：renderReportBar() 依 PARSE_CACHE.lsCount 與 LS_SERVER 顯示 -->
+    <div id="ls-note" class="hint" style="display:none;margin:0 0 10px"></div>
     <div class="summary-row" id="results-summary"></div>
     <div class="timeline-wrap" id="timeline-wrap">
       <div class="timeline-label" id="lbl-timeline"></div>

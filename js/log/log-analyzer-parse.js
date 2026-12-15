@@ -6273,6 +6273,54 @@ function parseGcpFlowLogs(text) {
 function parseFlowLogEvents(text) {
   return parseAzureFlowLogs(text) || parseAwsFlowLogs(text) || parseGcpFlowLogs(text);
 }
+// LogServer（syslog／CEF 日誌伺服器）匯出（XN299）：封存檔 archive/*.jsonl.gz（每行一筆）、日誌轉送 HTTP 的 JSON 陣列、
+// 搜尋頁「匯出 CSV」三種格式都把設備原文放在 raw／原始內容，另有接收的來源 IP 與規則標籤。
+// 解開成「每筆一行原文」交給原本的解析，meta[行號-1] 保留來源 IP 與標籤，解析後由 applyLsMeta() 補回。
+// 不是這三種格式時回傳 null（一般 JSON log 不受影響）
+const LS_IP_RE = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f:]*:[0-9a-f:.]+)$/i;
+function lsRecOf(o) {
+  if (!o || typeof o !== 'object' || typeof o.raw !== 'string' || !('src_ip' in o) || !('format' in o)) return null;
+  const tags = Array.isArray(o.tags) ? o.tags : (typeof o.tags === 'string' ? o.tags.split(',') : null);
+  if (!tags) return null;
+  const ip = String(o.src_ip || '');
+  return { raw: o.raw.replace(/[\r\n]+/g, ' '), srcIp: LS_IP_RE.test(ip) ? ip : '',
+    tags: tags.filter(t => typeof t === 'string' && /^[\w.:-]{1,64}$/.test(t)).slice(0, 20) };
+}
+function unwrapLogServer(norm) {
+  const t = norm.replace(/^\s+/, '');
+  let recs = null;
+  if (/^id,接收時間,事件時間,來源IP,格式,/.test(t)) {
+    const rows = parseCsvRecords(t), cols = rows.shift() || [];
+    const iRaw = cols.indexOf('原始內容'), iSrc = cols.indexOf('來源IP'), iTag = cols.indexOf('標籤'), iId = cols.indexOf('id');
+    if (iRaw < 0 || iSrc < 0) return null;
+    recs = rows.filter(r => r.length > iRaw)
+      // LogServer 匯出 CSV 時以 = + - @ Tab CR 開頭的儲存格前面加了單引號（防 Excel 公式），這裡去掉還原原文
+      .map(r => ({ id: +r[iId] || 0, rec: lsRecOf({ raw: r[iRaw].replace(/^'(?=[=+\-@\t\r])/, ''), src_ip: r[iSrc], format: '', tags: iTag >= 0 ? r[iTag] : '' }) }))
+      .sort((a, b) => a.id - b.id).map(x => x.rec);
+  } else if (t[0] === '[') {
+    let arr; try { arr = JSON.parse(t); } catch (e) { return null; }
+    if (!Array.isArray(arr) || !arr.length || !lsRecOf(arr[0])) return null;
+    recs = arr.map(lsRecOf);
+  } else if (t[0] === '{') {
+    const lines = t.split('\n').filter(l => l.trim());
+    const parse = l => { try { return lsRecOf(JSON.parse(l)); } catch (e) { return null; } };
+    if (!parse(lines[0])) return null;
+    recs = lines.map(parse);
+  } else return null;
+  recs = recs.filter(r => r && r.raw.trim());
+  if (!recs.length) return null;
+  return { text: recs.map(r => r.raw).join('\n'), meta: recs.map(r => ({ srcIp: r.srcIp, tags: r.tags })) };
+}
+// 依 lineNo 補回：沒有主機名稱的事件以接收來源 IP 當主機，LogServer 標籤放在 fields.lsTags（自訂規則可比對）
+function applyLsMeta(events, meta) {
+  (events || []).forEach(e => {
+    const m = meta[(e.lineNo || 0) - 1];
+    if (!m) return;
+    if ((!e.host || e.host === '-') && m.srcIp) e.host = m.srcIp;
+    if (m.tags.length) { if (!e.fields || typeof e.fields !== 'object') e.fields = {}; e.fields.lsTags = m.tags.join(','); }
+  });
+  return events;
+}
 // 解析分三段（UX26）：parseLogBegin() 先試整份格式（Windows XML／CSV、flow log、Zeek TSV、JSON、W3C），
 // 是的話直接回傳 { done }；否則回傳逐行狀態，parseLogStep() 處理到指定行，parseLogFinish() 做跨行關聯。
 // 同步的 parseLogText() 一次跑完（測試與比對前期 log 用）；parseLogTextAsync() 每 PARSE_CHUNK_LINES 行
@@ -6281,6 +6329,12 @@ const PARSE_CHUNK_LINES = 5000;
 function parseLogBegin(text) {
   // 貼上內容可能帶 UTF-8 BOM（檔案上傳時瀏覽器會自動去除），未去除會讓第一行解析失敗
   const norm = text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+  const ls = unwrapLogServer(norm);
+  if (ls) {
+    const st = parseLogBegin(ls.text);
+    if (st.done) { applyLsMeta(st.done.events, ls.meta); st.done.lsCount = ls.meta.length; } else st.lsMeta = ls.meta;
+    return st;
+  }
   const winEvents = parseWinEventLogEvents(norm);
   if (winEvents) return { done: { events: winEvents, unparsed: [] } };
   const winCsv = parseWinEventCsv(norm);
@@ -6315,13 +6369,14 @@ function parseLogStep(st, end) {
 function parseLogFinish(st) {
   const { events, unparsed } = st;
   if (st.rad.events.length) events.sort((a, b) => a.lineNo - b.lineNo);
+  if (st.lsMeta) applyLsMeta(events, st.lsMeta);
   linkDnsReplies(events);
   linkIseSegments(events);
   linkVpnSessions(events);
   linkLdapConns(events);
   linkDbConns(events);
   annotateAddrOwners(events);
-  return { events, unparsed };
+  return st.lsMeta ? { events, unparsed, lsCount: st.lsMeta.length } : { events, unparsed };
 }
 function parseLogText(text) {
   const st = parseLogBegin(text);

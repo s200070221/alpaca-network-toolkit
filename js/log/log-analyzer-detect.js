@@ -1619,6 +1619,49 @@ function customRulesToSigmaDoc(rules, date) {
   return { text: head + docs.join('\n---\n') + (docs.length ? '\n' : ''), exported: docs.length, skipped };
 }
 
+// 自訂規則匯出成 LogServer 範本包（XN302）：格式為 logserver-rulepack／pack_format 1，匯入後在伺服器端即時比對與告警。
+// keyword → raw 包含（LogServer 文字比對不分大小寫）；regex → raw 正規表示式（Python re，前加 (?i)），含 JS 專用語法者略過；
+// sigma 不支援。samples 取 samplesById[規則 id]（最近一次分析命中事件的原文）前 3 筆
+const LS_PACK_LEVEL = { Critical: 'critical', High: 'critical', Medium: 'warning', Low: 'info', Info: 'info' };
+const LS_PACK_FORMAT = { cef: 'cef', leef: 'leef', rfc3164: 'syslog', rfc5424: 'syslog' };
+function lsRegexIssue(p) {
+  // Python re 不支援或語意不同的 JS 寫法：具名群組 (?<名稱>、\k<名稱>、Unicode 屬性 \p{…}、\u{…}
+  return /\(\?<(?![=!])|\\k<|\\[pP]\{|\\u\{/.test(p);
+}
+function customRulesToLogServerPack(rules, samplesById, date) {
+  const d = date instanceof Date ? date : new Date();
+  const version = `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
+  const out = [], skipped = [];
+  (rules || []).forEach(r => {
+    if (!r || !String(r.pattern || '').trim()) { skipped.push({ name: r && r.name || '', reason: 'empty' }); return; }
+    if (r.matchType === 'sigma') { skipped.push({ name: r.name, reason: 'sigma' }); return; }
+    let cond;
+    if (r.matchType === 'regex') {
+      try { new RegExp(r.pattern); } catch (e) { skipped.push({ name: r.name, reason: 'regex_invalid' }); return; }
+      if (lsRegexIssue(r.pattern)) { skipped.push({ name: r.name, reason: 'regex_js' }); return; }
+      cond = { field: 'raw', op: 'regex', value: '(?i)' + r.pattern };
+    } else cond = { field: 'raw', op: 'contains', value: String(r.pattern) };
+    const name = String(r.name || 'Custom rule').slice(0, 120);
+    const fmt = LS_PACK_FORMAT[r.formatFilter] || 'any';
+    const samples = ((samplesById && samplesById[r.id]) || []).filter(x => typeof x === 'string' && x.trim()).slice(0, 3).map(x => x.slice(0, 4000));
+    const desc = ['由 Alpaca Log 分析工具的自訂規則匯出（' + (r.matchType === 'regex' ? '正規表示式' : '關鍵字') + '比對原始日誌）。']
+      .concat(r.formatFilter && fmt === 'any' ? ['原本限定的格式「' + r.formatFilter + '」在 LogServer 沒有對應，未套用。'] : [])
+      .concat(samples.length ? [] : ['沒有範例日誌：先用會命中的日誌分析一次再匯出，就會附上範例。']).join('');
+    out.push({ id: 'pack-alpaca-custom-' + (out.length + 1), name: 'Alpaca: ' + name, description: desc, enabled: r.enabled !== false, stop: false,
+      purpose: 'threat', match: { format: fmt, sources: '', mode: 'all', conditions: [cond] },
+      actions: [{ type: 'add_tag', value: 'alpaca_custom' }, { type: 'alert', level: LS_PACK_LEVEL[r.severity] || 'warning', title: 'Alpaca: ' + name, throttle: 300, webhook: '', group_by: '' }],
+      samples });
+  });
+  const pack = { format: 'logserver-rulepack', pack_format: 1, id: 'alpaca-custom', name: 'Alpaca Log 分析工具自訂規則', version, category: 'Alpaca',
+    requires: '', description: '由 Alpaca Network Toolkit 的 Log 分析工具匯出的自訂偵測規則，命中時加上 alpaca_custom 標籤並產生告警。', setup: '在 LogServer「規則管理 → 📦 匯入範本包／規則」選擇此檔案，勾選要安裝的規則；規則加在現有規則最後面。', rules: out };
+  return { pack, exported: out.length, skipped };
+}
+// IOC 匯出成 LogServer 名單／情資清單純文字（XN303）：每行「值  # 類型 問題類別」，# 之後為註解；records 來自 buildIOCExportRecords()
+function buildLsListText(records, opts) {
+  const o = opts || {}, label = o.label || (c => c);
+  const head = ['# Alpaca Network Toolkit log analyzer IOC list', '# generated: ' + (o.date || new Date().toISOString().slice(0, 10)), '# one value per line; text after # is a comment'];
+  return head.concat((records || []).map(r => r.value + '  # ' + r.kind + ' ' + (r.categories || []).map(label).join(';').replace(/[\r\n#]/g, ' '))).join('\n') + '\n';
+}
 // 問題清單「比對依據」欄：說明該筆問題具體為何被判定成立，不是重複「範例」欄的原始 log 行。
 // knownIOC／freq 兩類先前完全沒有這個資訊（範例欄只印原始行，看不出是哪個 IP／對到清單哪條
 // 規則／為何達門檻）；possibleScan 兩種 heuristic 的 sampleRaw 本身已是合成說明文字，這裡

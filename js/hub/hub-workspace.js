@@ -21,7 +21,7 @@ const WS_KEYS = [
   { key: 'fw_log_retention_days', tool: 'firewall_analyzer', group: 'settings' },
   { key: 'fw_audit_marks', tool: 'firewall_analyzer', group: 'settings', json: true }, { key: 'fw_audit_reviewer', tool: 'firewall_analyzer', group: 'settings' },
   { key: 'log_analyzer_settings_v1', tool: 'log_analyzer', group: 'settings', json: true },
-  { key: '_netAnalyzer_intelSources', tool: 'log_analyzer', group: 'settings', json: true }, { key: '_netAnalyzer_intelLastCounts', tool: 'log_analyzer', group: 'settings', json: true }, { key: 'intel_builder_lang', tool: 'log_analyzer', group: 'settings' },
+  { key: '_netAnalyzer_intelSources', tool: 'log_analyzer', group: 'settings', json: true }, { key: '_netAnalyzer_intelLastCounts', tool: 'log_analyzer', group: 'settings', json: true }, { key: 'intel_builder_lang', tool: 'log_analyzer', group: 'settings' }, { key: '_netAnalyzer_lsTrusted', tool: 'log_analyzer', group: 'settings', json: true },
   { key: 'switch_analyzer_health_history_v1', tool: 'switch_analyzer', group: 'history', json: true },
   { key: 'firewall_analyzer_health_history_v1', tool: 'firewall_analyzer', group: 'history', json: true },
   { key: '_netAnalyzer_summaries', tool: 'common', group: 'history', json: true }, { key: '_netAnalyzer_unstableLinks', tool: 'switch_analyzer', group: 'history', json: true }, { key: '_netAnalyzer_designSummary', tool: 'switch_config_generator', group: 'history', json: true }, { key: '_netAnalyzer_activityHistory', tool: 'common', group: 'history', json: true },

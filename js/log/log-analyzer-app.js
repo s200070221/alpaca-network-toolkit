@@ -88,7 +88,7 @@ async function doAnalyze() {
         document.getElementById('progress-text').textContent = tr('import.progress_lines').replace('{n}', n.toLocaleString()).replace('{total}', total.toLocaleString());
       }, () => myGen !== _analyzeGen);
       if (!r || myGen !== _analyzeGen) return;
-      PARSE_CACHE = { text, events: r.events, unparsed: r.unparsed };
+      PARSE_CACHE = { text, events: r.events, unparsed: r.unparsed, lsCount: r.lsCount || 0 };
     }
     const { events, unparsed } = PARSE_CACHE;
     UNPARSED_LINES = unparsed;
@@ -114,6 +114,7 @@ async function doAnalyze() {
     renderResults();
     renderTopN();
     renderIssues();
+    renderLsAlerts();
     renderChains();
     renderTimeline();
     renderBaselineDiff();
@@ -169,7 +170,8 @@ function setImportCompact(on) {
   card.classList.toggle('compact', !!on);
   if (!on) return;
   // 貼上的內容用完整句子，不套進「已匯入 {src}」（UX73）
-  const src = (document.getElementById('file-loaded-label').textContent || '').trim();
+  // 只取檔名（data-names），不含「已載入檔案：」前綴
+  const src = (document.getElementById('file-loaded-label').dataset.names || '').trim();
   document.getElementById('import-compact-text').textContent = (src ? tr('import.compact').replace('{src}', src) : tr('import.compact_paste')).replace('{n}', EVENTS.length.toLocaleString());
   document.getElementById('btn-import-edit').textContent = tr('import.edit');
 }
@@ -222,10 +224,11 @@ function routeToHub() {
 function doClear() {
   document.getElementById('paste-area').value = '';
   document.getElementById('file-loaded-label').textContent = '';
+  document.getElementById('file-loaded-label').dataset.names = '';
   document.getElementById('large-file-notice').style.display = 'none';
   PENDING_LARGE_TEXT = null;
   FW_VERDICTS = new Map();  // 防火牆設定對照結果一併清空（XN131）
-  RAW_TEXT = ''; EVENTS = []; ISSUES = []; CHAINS = []; ANON_EVENTS = null; UNPARSED_LINES = []; PARSE_CACHE = null;
+  RAW_TEXT = ''; EVENTS = []; ISSUES = []; CHAINS = []; ANON_EVENTS = null; UNPARSED_LINES = []; PARSE_CACHE = null; LS_SERVER = ''; LS_ALERTS = []; renderLsAlerts();
   SOURCE_FILE_BOUNDARIES = []; RESULTS_FILE_FILTER = '';
   FILE_METADATA = null;
   renderResults(); renderTopN(); renderFileMetadata(); renderIssues(); renderChains(); renderTimeline(); renderBaselineDiff();
@@ -244,7 +247,15 @@ function doUploadFile(files) {
   Promise.all(fileList.map(f => readUploadEntries(f))).then(async lists => {
     if (myGen !== _uploadGen) return;
     // zip 內的檔案各自當成一個來源檔（第二十五輪 LC）
-    const entries = lists.flat();
+    // LogServer 告警 CSV（XN301）另外存成 LS_ALERTS 與問題比對，不當 log 解析；只有告警檔時不重新分析
+    const all = lists.flat();
+    const alertFiles = all.filter(e => isLsAlertCsv(e.text));
+    if (alertFiles.length) {
+      LS_ALERTS = alertFiles.flatMap(e => parseLsAlertCsv(e.text) || []).slice(0, LS_ALERT_MAX);
+      renderLsAlerts();
+    }
+    const entries = all.filter(e => !alertFiles.includes(e));
+    if (!entries.length) { const c = document.getElementById('ls-alerts-card'); if (c && !c.hidden) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     const contents = entries.map(e => e.text);
     const trimmed = contents.map(c => c.replace(/\s+$/, ''));
     const text = trimmed.join('\n');
@@ -274,6 +285,7 @@ function doUploadFile(files) {
       notice.style.display = 'none';
     }
     document.getElementById('file-loaded-label').textContent = tr('import.file_loaded') + names;
+    document.getElementById('file-loaded-label').dataset.names = names;
     const rawJoined = contents.join('\n');
     const hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawJoined));
     if (myGen !== _uploadGen) return;
@@ -616,10 +628,11 @@ function doExportIOCsShared(fmt) {
   const { records, excluded } = buildIOCExportRecords(ISSUES);
   if (!records.length) { if (box) box.textContent = tr('ioc.export_none').replace('{x}', excluded); return; }
   const label = c => issueCategoryLabel(c);
-  const doc = fmt === 'stix' ? buildStixBundle(records, { label }) : buildMispEvent(records, { label });
-  const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
+  // LogServer 名單（XN303）：純文字一行一筆，LogServer「名單」與威脅情資上傳都可直接讀
+  const blob = fmt === 'lslist' ? new Blob([buildLsListText(records, { label })], { type: 'text/plain' })
+    : new Blob([JSON.stringify(fmt === 'stix' ? buildStixBundle(records, { label }) : buildMispEvent(records, { label }), null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = fmt === 'stix' ? 'log_analyzer_iocs.stix.json' : 'log_analyzer_iocs.misp.json'; a.click();
+  a.href = URL.createObjectURL(blob); a.download = fmt === 'stix' ? 'log_analyzer_iocs.stix.json' : fmt === 'lslist' ? 'log_analyzer_iocs.logserver.txt' : 'log_analyzer_iocs.misp.json'; a.click();
   if (box) box.textContent = tr('ioc.export_msg').replace('{n}', records.length).replace('{x}', excluded);
 }
 // 事件清單匯出（正規化成表格後以 CSV 呈現）：匯出目前畫面上的檢視——尊重目前搜尋框篩選與
@@ -1024,6 +1037,51 @@ window.addEventListener('message', e => {
   if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
   window.focus();
 });
+// LogServer 一鍵帶入（XN300）：網址帶 #ls=<origin> 且由該 LogServer 開啟（有 opener）時，信任後才回 _naLsReady，
+// 只收同一個 opener、同一個 origin 送來的 _naLsLogs；目標 origin 一律寫死為該 LogServer，不用 '*'
+let LS_PENDING_ORIGIN = '';
+function lsReadTrusted() { try { return lsTrustedNormalize(JSON.parse(localStorage.getItem(LS_TRUST_KEY) || '[]')); } catch (e) { return []; } }
+function lsAccept(origin, remember) {
+  if (remember) { try { localStorage.setItem(LS_TRUST_KEY, JSON.stringify(lsTrustedNormalize([origin].concat(lsReadTrusted())))); } catch (e) { /* 無法儲存時只允許這次 */ } }
+  document.getElementById('ls-trust-bar').style.display = 'none';
+  if (!window.opener) return;
+  LS_PENDING_ORIGIN = origin;
+  try { window.opener.postMessage({ type: '_naLsReady' }, origin); } catch (e) { LS_PENDING_ORIGIN = ''; }
+}
+function lsRenderTrustBar() {
+  const o = document.getElementById('ls-trust-bar').dataset.origin || '';
+  document.getElementById('ls-trust-text').textContent = '🗄 ' + tr('ls.trust_q').replace('{s}', o);
+  document.getElementById('ls-trust-once').textContent = tr('ls.trust_once');
+  document.getElementById('ls-trust-always').textContent = tr('ls.trust_always');
+  document.getElementById('ls-trust-deny').textContent = tr('ls.trust_deny');
+}
+(function lsHandoffInit() {
+  const origin = lsOriginFromHash(location.hash, location.origin);
+  if (!/(?:^#|&)ls=/.test(location.hash)) return;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* file:// 等環境略過 */ }
+  if (!origin || !window.opener) return;
+  if (lsReadTrusted().includes(origin)) { lsAccept(origin, false); return; }
+  const bar = document.getElementById('ls-trust-bar');
+  bar.dataset.origin = origin;
+  lsRenderTrustBar();
+  bar.style.display = '';
+})();
+document.getElementById('ls-trust-bar').addEventListener('click', e => {
+  const b = e.target.closest('[data-ls-act]');
+  if (!b) return;
+  const bar = document.getElementById('ls-trust-bar'), act = b.dataset.lsAct, origin = bar.dataset.origin || '';
+  if (act === 'deny' || !origin) { bar.style.display = 'none'; return; }
+  lsAccept(origin, act === 'always');
+});
+window.addEventListener('message', e => {
+  const d = e.data;
+  if (!LS_PENDING_ORIGIN || !d || d.type !== '_naLsLogs' || e.source !== window.opener || e.origin !== LS_PENDING_ORIGIN) return;
+  if (typeof d.text !== 'string' || !d.text.trim() || d.text.length > LS_MAX_TEXT) return;
+  LS_SERVER = LS_PENDING_ORIGIN; LS_PENDING_ORIGIN = '';
+  const name = (String(d.name || 'logserver.log').replace(/[^\w.-]/g, '_').slice(0, 80)) || 'logserver.log';
+  doUploadFile([new File([d.text], name, { type: 'text/plain' })]);
+  window.focus();
+});
 document.getElementById('intel-file-input').onchange = e => {
   if (e.target.files[0]) {
     doIntelUpload(e.target.files[0], document.getElementById('intel-name-input').value, document.getElementById('intel-date-input').value);
@@ -1105,6 +1163,7 @@ document.getElementById('btn-export-ioc').onclick = () => doExportIOCs();
 document.getElementById('btn-export-stix').onclick = () => doExportIOCsShared('stix');
 document.getElementById('btn-case-export').onclick = doExportCasePack;
 document.getElementById('btn-export-misp').onclick = () => doExportIOCsShared('misp');
+document.getElementById('btn-export-lslist').onclick = () => doExportIOCsShared('lslist');
 document.getElementById('btn-export-md').onclick = () => doExportIssuesMarkdown();
 // 匯出選單（UX36）：點項目、點外面或按 Esc 收起
 (function () {
