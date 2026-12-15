@@ -86,6 +86,7 @@ function _hsUnstableLines(u) {
 // 拓樸設計摘要（XN249）：設計頁分析後寫入 `_netAnalyzer_designSummary`，只有設備名稱、埠、VLAN 編號與數量；
 // 工作區還原可能寫入任何內容，逐欄驗證、不合格的項目略過
 const HS_DESIGN_KEY = '_netAnalyzer_designSummary', HS_SPOF_KINDS = ['device', 'member', 'link'];
+const HS_OPTIC_RE = /^\d+(?:\.\d+)?G (?:QSFP-DD|Q?SFP(?:\+|28|56|112)?|OSFP|\?)$/;
 function _readDesignSummary() {
   let o = null;
   try { o = JSON.parse(localStorage.getItem(HS_DESIGN_KEY) || 'null'); } catch (e) { o = null; }
@@ -97,8 +98,13 @@ function _readDesignSummary() {
   const breaks = arr(o.breaks).filter(b => b && Number.isInteger(b.vlan) && b.vlan >= 1 && b.vlan <= 4094 && str(b.node) && str(b.port)).map(b => ({ vlan: b.vlan, node: b.node, port: b.port }));
   const spof = arr(o.spof).filter(f => f && HS_SPOF_KINDS.includes(f.kind) && str(f.name, 200)).map(f => ({ kind: f.kind, name: f.name, n: int(f.n) }));
   const stpAdvice = arr(o.stpAdvice).slice(0, 5).filter(a => a && str(a.root, 140) && str(a.suggest, 140)).map(a => ({ root: a.root, suggest: a.suggest }));
+  // XN307：超額比超過上限的設備、線材與光模組規格（規格格式與產生器施工總表相同）
+  const ratioMax = Number.isInteger(o.ratioMax) && o.ratioMax >= 2 && o.ratioMax <= 100 ? o.ratioMax : 20;
+  const hiRatio = arr(o.hiRatio).filter(x => x && str(x.name) && Number.isFinite(x.ratio) && x.ratio > 0).map(x => ({ name: x.name, ratio: Math.round(x.ratio * 10) / 10 }));
+  const b = o.bom && typeof o.bom === 'object' ? o.bom : {};
+  const bom = { links: int(b.links), optics: int(b.optics), specs: arr(b.specs).filter(x => x && typeof x.spec === 'string' && HS_OPTIC_RE.test(x.spec) && Number.isInteger(x.n) && x.n > 0).map(x => ({ spec: x.spec, n: x.n })) };
   return { ts: Number.isFinite(o.ts) ? o.ts : 0, devices, links: int(o.links), nBreaks: Math.max(int(o.nBreaks), breaks.length), nSpof: Math.max(int(o.nSpof), spof.length),
-    breaks, spof, stpAdvice, stpMix: int(o.stpMix) };
+    breaks, spof, stpAdvice, stpMix: int(o.stpMix), ratioMax, hiRatio, bom };
 }
 const _hsDesignOver = g => tr('hs.design').replace('{d}', g.devices).replace('{l}', g.links).replace('{b}', g.nBreaks).replace('{s}', g.nSpof);
 function _hsDesignLines(g) {
@@ -108,6 +114,8 @@ function _hsDesignLines(g) {
   if (g.spof.length) L.push('- ' + tr('hs.design_spof').replace('{list}', g.spof.map(f => `${f.name} (${f.n})`).join(tr('hs.sep'))));
   if (g.stpAdvice.length) L.push('- ' + tr('hs.design_stp').replace('{list}', g.stpAdvice.map(a => `${a.root} → ${a.suggest}`).join(tr('hs.sep'))));
   if (g.stpMix) L.push('- ' + tr('hs.design_mix'));
+  if (g.hiRatio.length) L.push('- ' + tr('hs.design_ratio').replace('{max}', g.ratioMax).replace('{list}', g.hiRatio.map(x => `${x.name} ${x.ratio}:1`).join(tr('hs.sep'))));
+  if (g.bom.optics) L.push('- ' + tr('hs.design_optics').replace('{n}', g.bom.optics).replace('{list}', g.bom.specs.map(x => `${x.spec} ×${x.n}`).join(tr('hs.sep')) || '-'));
   L.push('', tr('hs.design_note').replace('{time}', g.ts ? new Date(g.ts).toLocaleString(tkLocale()) : '—'));
   return L.map(_hsMdLine);
 }

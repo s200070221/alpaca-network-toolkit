@@ -484,6 +484,7 @@
     const side = e => (pairIdx.has(e.dev) ? { pair: pairIdx.get(e.dev), num: e.num } : { host: hostOf(e.dev), num: e.num });
     return {
       format: 'alpaca-design', version: 5,
+      ...(ratioMaxOk(d.ratioMax) && d.ratioMax !== RATIO_MAX_DEF ? { ratioMax: d.ratioMax } : {}),
       pairs: pairs.map(p => ({ a: hostOf(p.a), b: hostOf(p.b), domain: p.domain })),
       lags: lags.map(g => ({ a: side(g.a), b: side(g.b), mode: g.mode })),
       vlans: d.vlans.map(v => ({ id: v.id, name: v.name })),
@@ -511,7 +512,10 @@
     if (!o || typeof o !== 'object' || o.format !== 'alpaca-design' || ![1, 2, 3, 4, 5].includes(o.version) || !Array.isArray(o.devices) || !Array.isArray(o.links)) return { ok: false, code: 'format' };
     if ((o.vlans != null && !Array.isArray(o.vlans)) || (o.lags != null && !Array.isArray(o.lags)) || (o.pairs != null && !Array.isArray(o.pairs))) return { ok: false, code: 'format' };
     if (o.devices.length > MAX_DEVICES || o.links.length > MAX_LINKS || (o.vlans || []).length > MAX_VLANS) return { ok: false, code: 'max' };
+    // 超額比上限（XN306，選填）：不合格整份拒絕
+    if (o.ratioMax != null && !ratioMaxOk(o.ratioMax)) return { ok: false, code: 'format' };
     const d = newDesign(), byHost = new Map();
+    if (o.ratioMax != null) d.ratioMax = o.ratioMax;
     let missing = 0, dropped = 0;
     const lagLinks = (o.lags || []).map(() => []);   // 每個聚合讀入後的連線索引
     for (const v of o.vlans || []) {
@@ -926,7 +930,10 @@
       breaks: brk.slice(0, SUM_MAX),
       spof: fails.slice(0, SUM_MAX).map(f => ({ kind: f.kind, name: f.kind === 'link' ? linkName(d.links[f.cable]) : name(f.node) + (f.kind === 'member' ? ' #' + f.member : ''), n: f.cut.length })),
       stpAdvice: stpAdvice(d).slice(0, 5).map(a => ({ root: nm(a.root), suggest: nm(a.suggest) })),
-      stpMix: stpModeMix(d).filter(m => m.mixed).length };
+      stpMix: stpModeMix(d).filter(m => m.mixed).length,
+      // XN307：超額比超過上限的設備（比值取一位小數）與線材、光模組規格
+      ratioMax: ratioMaxOf(d), hiRatio: hiRatioDevs(d).slice(0, SUM_MAX).map(x => ({ name: name(x.id), ratio: Math.round(x.ratio * 10) / 10 })),
+      bom: (b => ({ links: b.rows.length, optics: b.optics, specs: b.opticSpecs.slice(0, SUM_MAX) }))(cableBom(d)) };
   }
 
   // ── 單點故障（XN213）：只依接線判斷（不含電源、控制平面等因素） ──
@@ -1396,25 +1403,12 @@
   // 媒介只在看得出來時標 sfp（埠名含 sfp／qsfp／osfp，或自訂型號標 sfp），其餘為 unknown（依現場選用），
   // 不臆測單模／多模或 DAC。summary 依速率＋媒介計條數，optics＝SFP 端的數量（需要的光模組數）
   const SFP_NAME_RE = /sfp|qsfp|osfp/i;
-  // ── 從型號名稱辨識光纖埠（UX94）：內建型號沒有 sfp 旗標，改從名稱的「N×速率G 媒介」「N×媒介 速率G」「NSFP+」片段判斷。
-  // 回傳全部片段都是 SFP 類的速率（bps）；同一速率另有非 SFP 片段（如 10GBASE-T、沒寫媒介的 N×1G）時不列入，看不出來就不臆測
-  const SFP_MEDIA_BPS = { 'SFP': 1e9, 'SFP+': 1e10, 'SFP28': 2.5e10, 'SFP56': 5e10, 'QSFP+': 4e10, 'QSFP28': 1e11, 'QSFP56': 2e11, 'QSFP112': 4e11, 'QSFP-DD': 4e11, 'OSFP': 4e11 };
-  const SFP_MEDIA_SRC = '(QSFP-DD|Q?SFP(?:\\+|28|56|112)?|OSFP)';
-  function modelSfpSpeeds(label) {
-    const s = String(label || ''), sfp = new Set(), other = new Set();
-    const med = x => SFP_MEDIA_BPS[String(x).toUpperCase()] || 0;
-    let m;
-    // N×速率G [媒介]：例如 48×10G SFP+、24×10GBASE-T（後者沒有媒介＝非 SFP）
-    const reA = new RegExp('(\\d+)\\s*[×x]\\s*(\\d+(?:\\.\\d+)?)G(?:\\s*' + SFP_MEDIA_SRC + '(?![\\w+]))?', 'gi');
-    while ((m = reA.exec(s))) (m[3] ? sfp : other).add(+m[2] * 1e9);
-    // N×媒介 [速率G 或 1G/10G]：例如 32×SFP+ 1G/10G、2×SFP+（沒寫速率時依媒介）
-    const reB = new RegExp('(\\d+)\\s*[×x]\\s*' + SFP_MEDIA_SRC + '(?![\\w+])(?:\\s*(?:\\d+G\\/)*(\\d+)G\\b)?', 'gi');
-    while ((m = reB.exec(s))) { const b = m[3] ? +m[3] * 1e9 : med(m[2]); if (b) sfp.add(b); }
-    // NSFP+ 黏在一起（HPE／Aruba 型號寫法）：例如 4SFP+、48SFP28、6QSFP+，速率依媒介
-    const reC = new RegExp('(?:^|[\\s\\-(])\\d+' + SFP_MEDIA_SRC + '(?![\\w+])', 'gi');
-    while ((m = reC.exec(s))) { const b = med(m[1]); if (b) sfp.add(b); }
-    return [...sfp].filter(b => !other.has(b)).sort((x, y) => x - y);
-  }
+  // 從型號名稱辨識光纖速率（UX94）：解析在 toolkit-common.js `tkSfpForms()`
+  const modelSfpSpeeds = label => tkSfpSpeeds(label);
+  // 依線路速率對照的標準光模組外殼（型號名稱沒寫外殼時用）；400G 有 QSFP-DD 與 OSFP 兩種，取較常見的 QSFP-DD
+  const OPTIC_FORM_BY_BPS = { 1e9: 'SFP', 1e10: 'SFP+', 2.5e10: 'SFP28', 4e10: 'QSFP+', 5e10: 'SFP56', 1e11: 'QSFP28', 2e11: 'QSFP56', 4e11: 'QSFP-DD' };
+  // bps → 「10G」「2.5G」「100M」
+  const bpsLabel = b => (b >= 1e9 ? +(b / 1e9).toFixed(3) + 'G' : +(b / 1e6).toFixed(3) + 'M');
   // 線材媒介分類（td.bom_media_* 的後綴，test_i18n_dynamic 會列舉）
   const BOM_MEDIA = ['sfp', 'mixed', 'unknown'];
   function cableBom(d) {
@@ -1424,26 +1418,33 @@
       return cache.get(dev).get(port) || null;
     };
     const hostOf = id => (devById(d, id) || {}).hostname || '';
-    // 型號名稱看得出光纖的速率（堆疊依該埠所屬成員的型號）
-    const sfpBps = new Map();
-    const modelSfp = (dev, po) => {
-      const x = devById(d, dev); if (!x || !po) return false;
+    // 型號名稱看得出的光纖外殼（堆疊依該埠所屬成員的型號）：Map<bps, form>
+    const formCache = new Map();
+    const modelForms = (dev, po) => {
+      const x = devById(d, dev); if (!x || !po) return new Map();
       const v = (po.member > 1 && x.memberModels && x.memberModels[po.member - 1]) || x.model, key = x.vendor + '|' + v;
-      if (!sfpBps.has(key)) sfpBps.set(key, modelSfpSpeeds((findModel(x.vendor, v) || {}).label));
-      return sfpBps.get(key).includes(speedBps(po.speed));
+      if (!formCache.has(key)) formCache.set(key, new Map(tkSfpForms((findModel(x.vendor, v) || {}).label).map(f => [f.bps, f.form])));
+      return formCache.get(key);
     };
-    const isSfp = (dev, port, po) => !!((po && po.sfp) || SFP_NAME_RE.test(port) || modelSfp(dev, po));
+    const isSfp = (dev, port, po) => !!((po && po.sfp) || SFP_NAME_RE.test(port) || (po && modelForms(dev, po).has(speedBps(po.speed))));
+    // 光模組規格（XN305）：線路速率＋外殼；埠速率等於線路速率且型號名稱寫了外殼時用它，否則依線路速率對照標準外殼
+    const opticOf = (dev, po, bps) => {
+      if (!bps) return '?';
+      const f = po && speedBps(po.speed) === bps ? modelForms(dev, po).get(bps) : null;
+      return bpsLabel(bps) + ' ' + (f || OPTIC_FORM_BY_BPS[bps] || '?');
+    };
     const rows = d.links.map((l, i) => {
       const pa = portOf(l.a.dev, l.a.port), pb = portOf(l.b.dev, l.b.port);
       const sa = pa ? speedBps(pa.speed) : null, sb = pb ? speedBps(pb.speed) : null;
-      const slow = sa && sb ? (sa <= sb ? pa : pb) : (sa ? pa : sb ? pb : null);
+      const slow = sa && sb ? (sa <= sb ? pa : pb) : (sa ? pa : sb ? pb : null), bps = slow ? speedBps(slow.speed) : 0;
       const fa = isSfp(l.a.dev, l.a.port, pa), fb = isSfp(l.b.dev, l.b.port, pb), g = l.lag ? lagById(d, l.lag) : null;
       return {
         no: 'C' + String(i + 1).padStart(3, '0'),
         a: { host: hostOf(l.a.dev), port: l.a.port, speed: pa ? pa.speed : '' },
         b: { host: hostOf(l.b.dev), port: l.b.port, speed: pb ? pb.speed : '' },
-        speed: slow ? slow.speed : '', bps: slow ? speedBps(slow.speed) : 0, speedMismatch: !!(sa && sb && sa !== sb),
+        speed: slow ? slow.speed : '', bps, speedMismatch: !!(sa && sb && sa !== sb),
         media: BOM_MEDIA[fa && fb ? 0 : fa || fb ? 1 : 2], optics: (fa ? 1 : 0) + (fb ? 1 : 0),
+        optic: { a: fa ? opticOf(l.a.dev, pa, bps) : '', b: fb ? opticOf(l.b.dev, pb, bps) : '' },
         lag: g ? 'Po' + g.a.num + (g.a.num === g.b.num ? '' : '/' + g.b.num) : '',
       };
     });
@@ -1454,7 +1455,12 @@
       const x = byKey.get(k); x.count++; x.optics += r.optics;
     });
     const summary = [...byKey.values()].sort((x, y) => y.bps - x.bps || (x.media < y.media ? -1 : 1));
-    return { rows, summary, optics: rows.reduce((n, r) => n + r.optics, 0), mismatch: rows.filter(r => r.speedMismatch).length };
+    // 光模組規格彙總：依速率由高到低，同速率依名稱；規格不明（?）排最後
+    const spec = new Map();
+    rows.forEach(r => [r.optic.a, r.optic.b].filter(Boolean).forEach(x => spec.set(x, (spec.get(x) || 0) + 1)));
+    const specBps = x => speedBps(x) || -1;
+    const opticSpecs = [...spec].map(([s2, n]) => ({ spec: s2, n })).sort((x, y) => specBps(y.spec) - specBps(x.spec) || (x.spec < y.spec ? -1 : 1));
+    return { rows, summary, opticSpecs, optics: rows.reduce((n, r) => n + r.optics, 0), mismatch: rows.filter(r => r.speedMismatch).length };
   }
   // ── 上行超額比與剩餘埠（XN220）：每個連通塊以 l2Analyze() 的中心為第 0 層、依跳數分層（pair 為一個單位）；
   // 連到層數較小鄰居的線是上行。access＝未接線資料埠速率總和，ratio＝access÷uplink（中心或沒有上行為 null）
@@ -1471,21 +1477,37 @@
       const ports = portObjsOf(x).filter(p => !p.mgmt), used = usedPorts(d, x.id), me = unitOf(d, x.id), myD = dist.get(me);
       const bpsOf = name => { const p = ports.find(q => q.name === name); return p ? speedBps(p.speed) || 0 : 0; };
       let uplink = 0, upMax = 0;
-      d.links.forEach(l => {
+      const upLinks = [];
+      d.links.forEach((l, li) => {
         const mine = l.a.dev === x.id ? l.a : l.b.dev === x.id ? l.b : null;
         if (!mine) return;
         const other = mine === l.a ? l.b : l.a, ou = unitOf(d, other.dev);
         if (ou === me) return;   // pair 兩台之間（peer link）不算上行
         const od = dist.get(ou);
-        if (myD != null && od != null && od < myD) { const bps = bpsOf(mine.port); uplink += bps; upMax = Math.max(upMax, bps); }
+        if (myD != null && od != null && od < myD) { const bps = bpsOf(mine.port); uplink += bps; upMax = Math.max(upMax, bps); upLinks.push(li); }
       });
       const free = ports.filter(p => !used.has(lc(p.name)));
       // 下行頻寬只算比上行慢的空埠（沒用到的上行模組埠不算，UX93）；都一樣快時（例如全 10G 交換器）才算全部空埠
       const slower = upMax ? free.filter(p => (speedBps(p.speed) || 0) < upMax) : [];
       const access = (slower.length ? slower : free).reduce((n, p) => n + (speedBps(p.speed) || 0), 0);
-      out.set(x.id, { total: ports.length, free: free.length, access, uplink, ratio: uplink ? access / uplink : null, layer: myD == null ? null : myD });
+      out.set(x.id, { total: ports.length, free: free.length, access, uplink, ratio: uplink ? access / uplink : null, layer: myD == null ? null : myD, upLinks });
     });
     return out;
+  }
+  // ── 超額比上限（XN306）：設計的選填欄位 ratioMax（整數 2～100，預設 20）；超過的設備可一鍵多加一條上行 ──
+  const RATIO_MAX_DEF = 20;
+  const ratioMaxOk = v => Number.isInteger(v) && v >= 2 && v <= 100;
+  const ratioMaxOf = d => (ratioMaxOk(d && d.ratioMax) ? d.ratioMax : RATIO_MAX_DEF);
+  // 超過上限的設備：[{id, ratio}]，依比值由高到低
+  function hiRatioDevs(d, ups) {
+    const max = ratioMaxOf(d), u = ups || uplinkStats(d);
+    return d.devices.map(x => ({ id: x.id, ratio: (u.get(x.id) || {}).ratio })).filter(x => x.ratio != null && x.ratio > max).sort((a, b) => b.ratio - a.ratio);
+  }
+  // 多加一條上行：沿用單點故障的第二條上行（secondUplinkPlan：同一對設備或 pair 另一台、同速率空埠，原線在聚合就加入同一組）
+  function ratioFixPlan(d, devId, ups) {
+    const s2 = (ups || uplinkStats(d)).get(devId);
+    if (!s2 || !s2.upLinks.length) return { ok: false, code: 'no_uplink' };
+    return secondUplinkPlan(d, s2.upLinks[0]);
   }
 
   // ── 埠分配表（XN226）：每台資料埠一列（不含管理埠），接線的埠帶對端、設定與線材編號（與 cableBom() 同為 C+連線序號）；
@@ -1563,7 +1585,7 @@
   function diffWorkOrder(oldD, newD) {
     const key = r => [lc(r.a.host) + '|' + lc(r.a.port), lc(r.b.host) + '|' + lc(r.b.port)].sort().join('~');
     const ob = cableBom(oldD).rows, nb = cableBom(newD).rows, ok = new Set(ob.map(key)), nk = new Set(nb.map(key));
-    const pick = (op, r) => ({ op, id: r.no, a: { host: r.a.host, port: r.a.port }, b: { host: r.b.host, port: r.b.port }, speed: r.speed, media: r.media });
+    const pick = (op, r) => ({ op, id: r.no, a: { host: r.a.host, port: r.a.port }, b: { host: r.b.host, port: r.b.port }, speed: r.speed, media: r.media, optics: { a: r.optic.a, b: r.optic.b } });
     const cables = nb.filter(r => !ok.has(key(r))).map(r => pick('add', r)).concat(ob.filter(r => !nk.has(key(r))).map(r => pick('del', r)));
     const devices = designDiff(oldD, newD).devices.filter(x => x.status !== 'same').map(x => ({ host: x.host, status: x.status, changes: x.changes.length }));
     return { cables, devices };
@@ -1654,7 +1676,7 @@
     designSteps, nextHostname, suggestPorts, quickLagPlan, wizardVlans, wizardDesign, wizDefaultModels, WIZ_MAX_ACC, roleRank,
     addLag, lagWhy, LAG_WHY, LAG_WHY_HINTS, removeLag, LAG_MODES, LAG_NUM_MAX,
     parseVlanList, vlanText, addVlan, removeVlan, normCfg, setEndCfg, linkIssues, linkState, LINK_ISSUE_TYPES, ISSUE_LEVEL, generatorModel, diffWorkOrder,
-    cableBom, modelSfpSpeeds, uplinkStats, portPlan, shutFreeSummary, PP_USES, designDiff, DIFF_TYPES, DIFF_STATUS,
+    cableBom, modelSfpSpeeds, uplinkStats, hiRatioDevs, ratioFixPlan, ratioMaxOf, RATIO_MAX_DEF, portPlan, shutFreeSummary, PP_USES, designDiff, DIFF_TYPES, DIFF_STATUS,
   };
   if (typeof window !== 'undefined') window.TopoDesigner = api;
   if (typeof document === 'undefined' || typeof LANG_TD === 'undefined') return;
@@ -2015,6 +2037,14 @@
     $('td-list-tools').hidden = !D.devices.length;
     $('td-bom-csv').hidden = !D.links.length;
     $('td-bom-sum').textContent = D.links.length ? bomSummaryText(cableBom(D)) : '';
+    // 超額比上限（XN306）：輸入框反映目前設計的值；超過的設備在表格標紅並附「+ 上行」
+    const rmax = ratioMaxOf(D), rmIn = $('td-ratio-max');
+    if (rmIn && document.activeElement !== rmIn) rmIn.value = rmax;
+    const ratioCell = (x, us) => {
+      if (us.ratio == null) return '—';
+      const txt = esc(us.ratio.toFixed(1) + ':1');
+      return us.ratio > rmax ? `<span data-td-ratio-hi style="color:var(--red);font-weight:600">${txt}</span> <button class="btn btn-sm" data-td-ratio-fix="${esc(x.id)}" title="${esc(tr('td.ratio_fix_tip'))}">${esc(tr('td.ratio_fix'))}</button>` : txt;
+    };
     let eolText = '';
     try { eolText = localStorage.getItem('sw_eol_list') || ''; } catch (e) { eolText = ''; }
     const eol = D.devices.length ? designEol(D, eolText) : new Map();
@@ -2023,7 +2053,7 @@
     if (es) { es.hidden = !eol.size; es.style.color = ec('expired') ? 'var(--red)' : 'var(--yellow)'; es.textContent = eol.size ? T('td.eol_sum', { expired: ec('expired'), soon: ec('soon'), eos: ec('eos') }) : ''; }
     $('td-dev-list').innerHTML = D.devices.length
       ? `<table class="td-devtbl"><thead><tr><th>${esc(tr('td.col_host'))}</th><th>${esc(tr('td.col_vendor'))}</th><th>${esc(tr('td.col_model'))}</th><th>${esc(tr('td.col_ports'))}</th><th title="${esc(tr('td.ratio_tip'))}">${esc(tr('td.col_ratio'))}</th><th></th></tr></thead><tbody>`
-        + D.devices.map(x => { const m = findModel(x.vendor, x.model), us = ups.get(x.id) || {}; const L = k => esc(tr(k) + tr('td.label_sep')); return `<tr><td class="td-devname">${esc(x.hostname)}</td><td data-label="${L('td.col_vendor')}">${esc(vendorName(x.vendor))}</td><td data-label="${L('td.col_model')}">${esc(m ? m.label : '?')}${isMixedStack(x) ? x.memberModels.map((v, k) => (v ? `<div class="hint" style="margin:0">${esc(T('td.member_model', { k: k + 1 }))}: ${esc((findModel(x.vendor, v) || {}).label || v)}</div>` : '')).join('') : ''}${eolBadge(x.hostname)}</td><td data-label="${L('td.col_ports')}">${esc(T('td.ports_used', { used: usedPorts(D, x.id).size, total: us.total != null ? us.total : portObjsOf(x).filter(p => !p.mgmt).length }))}${us.total != null ? ' · ' + esc(T('td.ports_free', { n: us.free })) : ''}${x.members > 1 ? ' · ' + esc(T(isMixedStack(x) ? 'td.stack_mixed' : 'td.stack_badge', { n: x.members })) : ''}</td><td data-label="${L('td.col_ratio')}" title="${esc(tr('td.ratio_tip'))}">${us.ratio != null ? esc(us.ratio.toFixed(1) + ':1') : '—'}</td><td class="td-devact"><button class="btn btn-sm" data-td-send="${esc(x.id)}">${esc(tr('td.send'))}</button> <button class="btn btn-sm" data-td-pp="${esc(x.id)}">${esc(tr('td.pp_btn'))}</button> <button class="btn btn-sm" data-td-edit-dev="${esc(x.id)}">${esc(tr('td.edit_dev'))}</button> <button class="btn btn-sm" data-td-rm-dev="${esc(x.id)}">${esc(tr('td.rm'))}</button></td></tr>`; }).join('') + '</tbody></table>'
+        + D.devices.map(x => { const m = findModel(x.vendor, x.model), us = ups.get(x.id) || {}; const L = k => esc(tr(k) + tr('td.label_sep')); return `<tr><td class="td-devname">${esc(x.hostname)}</td><td data-label="${L('td.col_vendor')}">${esc(vendorName(x.vendor))}</td><td data-label="${L('td.col_model')}">${esc(m ? m.label : '?')}${isMixedStack(x) ? x.memberModels.map((v, k) => (v ? `<div class="hint" style="margin:0">${esc(T('td.member_model', { k: k + 1 }))}: ${esc((findModel(x.vendor, v) || {}).label || v)}</div>` : '')).join('') : ''}${eolBadge(x.hostname)}</td><td data-label="${L('td.col_ports')}">${esc(T('td.ports_used', { used: usedPorts(D, x.id).size, total: us.total != null ? us.total : portObjsOf(x).filter(p => !p.mgmt).length }))}${us.total != null ? ' · ' + esc(T('td.ports_free', { n: us.free })) : ''}${x.members > 1 ? ' · ' + esc(T(isMixedStack(x) ? 'td.stack_mixed' : 'td.stack_badge', { n: x.members })) : ''}</td><td data-label="${L('td.col_ratio')}" title="${esc(tr('td.ratio_tip'))}">${ratioCell(x, us)}</td><td class="td-devact"><button class="btn btn-sm" data-td-send="${esc(x.id)}">${esc(tr('td.send'))}</button> <button class="btn btn-sm" data-td-pp="${esc(x.id)}">${esc(tr('td.pp_btn'))}</button> <button class="btn btn-sm" data-td-edit-dev="${esc(x.id)}">${esc(tr('td.edit_dev'))}</button> <button class="btn btn-sm" data-td-rm-dev="${esc(x.id)}">${esc(tr('td.rm'))}</button></td></tr>`; }).join('') + '</tbody></table>'
       : `<div class="hint">${esc(tr('td.no_devices'))}</div>`;
     renderPortPlan();
     renderDiff();
@@ -2368,9 +2398,14 @@
     const media = m => tr('td.bom_media_' + m);
     const lines = [[tr('td.bom_col_speed'), tr('td.bom_col_media'), tr('td.bom_col_count'), tr('td.bom_col_optics')].map(c).join(',')];
     b.summary.forEach(x => lines.push([x.speed || '?', media(x.media), x.count, x.optics].map(c).join(',')));
+    // 光模組規格（XN305）
+    if (b.opticSpecs.length) {
+      lines.push('', [tr('td.bom_col_spec'), tr('td.bom_col_optics')].map(c).join(','));
+      b.opticSpecs.forEach(x => lines.push([x.spec, x.n].map(c).join(',')));
+    }
     lines.push('');
-    lines.push([tr('td.bom_col_no'), tr('td.bom_col_a_host'), tr('td.bom_col_a_port'), tr('td.bom_col_b_host'), tr('td.bom_col_b_port'), tr('td.bom_col_speed'), tr('td.bom_col_media'), tr('td.bom_col_lag'), tr('td.bom_col_note'), tr('td.bom_col_label')].map(c).join(','));
-    b.rows.forEach(r => lines.push([r.no, r.a.host, r.a.port, r.b.host, r.b.port, r.speed || '?', media(r.media), r.lag,
+    lines.push([tr('td.bom_col_no'), tr('td.bom_col_a_host'), tr('td.bom_col_a_port'), tr('td.bom_col_b_host'), tr('td.bom_col_b_port'), tr('td.bom_col_speed'), tr('td.bom_col_media'), tr('td.bom_col_optic_a'), tr('td.bom_col_optic_b'), tr('td.bom_col_lag'), tr('td.bom_col_note'), tr('td.bom_col_label')].map(c).join(','));
+    b.rows.forEach(r => lines.push([r.no, r.a.host, r.a.port, r.b.host, r.b.port, r.speed || '?', media(r.media), r.optic.a, r.optic.b, r.lag,
       r.speedMismatch ? T('td.bom_mismatch', { a: r.a.speed, b: r.b.speed }) : '', `${r.no} ${r.a.host} ${r.a.port} ↔ ${r.b.host} ${r.b.port}`].map(c).join(',')));
     return '\ufeff' + lines.join('\r\n') + '\r\n';
   }
@@ -2381,6 +2416,7 @@
     // 片段嵌進句子：貓語退回時每個片段都會被加「喵~」，只留句尾的（tkTr cat 退回規則）
     const frag = k => lang === 'cat' ? tr(k).replace(/(喵~| nyaa~)$/, '') : tr(k);
     return T('td.bom_sum', { list: b.summary.map(x => `${x.speed || '?'} ${frag('td.bom_media_' + x.media)} ×${x.count}`).join(frag('td.list_sep')), optics: b.optics })
+      + (b.opticSpecs.length ? ' ' + T('td.bom_sum_specs', { list: b.opticSpecs.map(x => `${x.spec} ×${x.n}`).join(frag('td.list_sep')) }) : '')
       + (b.mismatch ? ' ' + T('td.bom_sum_mismatch', { n: b.mismatch }) : '')
       + (unk ? ' ' + T('td.bom_sum_unknown', { n: unk }) : '');
   }
@@ -2433,6 +2469,13 @@
     if (typeof tkShortcuts === 'function') tkShortcuts({ extra: [['Ctrl / ⌘ + Z', 'undo'], ['Ctrl / ⌘ + Y', 'redo']] });  // ? 說明（XN217）
     $('td-layout').addEventListener('click', () => { if (!D.devices.length) return; userDragged = false; autoLayout(D); changed(); say(tr('td.layout_done')); });
     $('td-l2-vlan').addEventListener('change', e => { l2Vlan = e.target.value; render(); });
+    $('td-ratio-max').addEventListener('change', e => {
+      const v = Number(e.target.value);
+      if (!ratioMaxOk(v)) { e.target.value = ratioMaxOf(D); say(tr('td.ratio_max_bad'), true); return; }
+      if (v === ratioMaxOf(D)) return;
+      if (v === RATIO_MAX_DEF) delete D.ratioMax; else D.ratioMax = v;
+      changed();
+    });
     $('td-stp-on').addEventListener('change', () => { l2Res = null; render(); });
     $('td-demo').addEventListener('click', () => loadDemo());
     $('td-demo-multi').addEventListener('click', () => loadDemo('multi'));
@@ -2594,6 +2637,12 @@
       if (t.closest('[data-td-fix-cancel]')) { l2Fix = null; spofAdd = null; render(); return; }
       const sa = t.closest('[data-td-spof-add]');
       if (sa) { const i = +sa.getAttribute('data-td-spof-add'); spofAdd = spofAdd === i ? null : i; l2Fix = null; render(); return; }
+      const rf = t.closest('[data-td-ratio-fix]');
+      if (rf) {
+        const id = rf.getAttribute('data-td-ratio-fix'), p = ratioFixPlan(D, id), r = p.ok ? applySecondUplink(D, ((uplinkStats(D).get(id) || {}).upLinks || [])[0], p, true) : p;
+        if (!r.ok) { say(r.code === 'no_port' ? T('td.spof_add_no_port', { host: nameOfId(p.dev) }) : r.code === 'no_uplink' ? tr('td.ratio_no_uplink') : tr('td.err_' + r.code), true); return; }
+        changed(); say(T('td.spof_add_done', { a: nameOfId(p.a.dev) + ' ' + p.a.port, b: nameOfId(p.b.dev) + ' ' + p.b.port })); return;
+      }
       const sp = t.closest('[data-td-spof-add-apply]');
       if (sp) {
         const f = spofList[+sp.getAttribute('data-td-spof-add-apply')], cb = document.querySelector('[data-td-spof-lag]');

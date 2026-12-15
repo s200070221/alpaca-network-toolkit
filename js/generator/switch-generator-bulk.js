@@ -182,6 +182,8 @@ function designReadback(list){
 // 完成後表單載回第一台。items 來自一次性交接 key _netAnalyzer_swParsedBatch
 // 施工總表（XN228）：設計頁交接的 workOrder 只收要拉／要拆的線（設備名稱、埠、線材編號、速率、媒介），逐欄限制長度與格式
 const WO_OPS=['add','del'];
+// 光模組規格（XN305）：「速率 外殼」，例如 10G SFP+；其他內容一律清成空字串
+const WO_OPTIC_RE=/^\d+(?:\.\d+)?G (?:QSFP-DD|Q?SFP(?:\+|28|56|112)?|OSFP|\?)$/;
 const WO_EV_KINDS=['linkFlap','errDisable','poeFault','macFlap','nacAuthFail'];   // 與設計頁 EV_KINDS 相同（XN235）
 function cleanWorkOrder(wo){
   if(!wo||typeof wo!=='object'||!Array.isArray(wo.cables))return null;
@@ -190,7 +192,7 @@ function cleanWorkOrder(wo){
   // 不穩定接線（XN235）：設計頁依 log 埠事件整理，類別只收 \w{1,32}、次數非負整數，最多 50 條
   const unstable=(Array.isArray(wo.unstable)?wo.unstable:[]).slice(0,50).filter(u=>u&&typeof u==='object'&&Array.isArray(u.kinds)).map(u=>({a:end(u.a),b:end(u.b),
     kinds:u.kinds.slice(0,5).map(String).filter(k=>/^\w{1,32}$/.test(k)),count:Math.max(0,Math.floor(Number(u.count))||0)})).filter(u=>u.a.host&&u.b.host&&u.kinds.length);
-  return {cables:wo.cables.slice(0,500).filter(c=>c&&WO_OPS.includes(c.op)&&/^C\d{3,4}$/.test(String(c.id))).map(c=>({op:c.op,id:String(c.id),a:end(c.a),b:end(c.b),speed:str(c.speed,16)})),unstable};
+  return {cables:wo.cables.slice(0,500).filter(c=>c&&WO_OPS.includes(c.op)&&/^C\d{3,4}$/.test(String(c.id))).map(c=>{const o=c.optics&&typeof c.optics==='object'?c.optics:{},opt=v=>(typeof v==='string'&&WO_OPTIC_RE.test(v)?v:'');return {op:c.op,id:String(c.id),a:end(c.a),b:end(c.b),speed:str(c.speed,16),optics:{a:opt(o.a),b:opt(o.b)}};}),unstable};
 }
 // 施工包附設計檔（XN234）：只收設計頁 buildDesign() 的 JSON（format alpaca-design、≤2MB），重新排版後放進 ZIP
 const BULK_DESIGN_MAX=2000000, BULK_DESIGN_FILE='topology-design.json';
@@ -202,8 +204,9 @@ function cleanDesignText(t){
 function buildWorkOrderMd(wo,results,files){
   const L=[`# ${tr('bulk.wo_title')}`,'',`- ${tr('bulk.wo_generated')}: ${new Date().toISOString()}`,'',`## 1. ${tr('bulk.wo_cables')}`,''];
   if(wo.cables.length){
-    L.push(`| ${tr('bulk.wo_col_op')} | ${tr('bulk.wo_col_id')} | A | B | ${tr('bulk.wo_col_speed')} |`,'|---|---|---|---|---|');
-    wo.cables.forEach(c=>L.push(`| ${tr('bulk.wo_op_'+c.op)} | ${_mdCell(c.id)} | ${_mdCell(c.a.host+' '+c.a.port)} | ${_mdCell(c.b.host+' '+c.b.port)} | ${_mdCell(c.speed||'-')} |`));
+    L.push(`| ${tr('bulk.wo_col_op')} | ${tr('bulk.wo_col_id')} | A | B | ${tr('bulk.wo_col_speed')} | ${tr('bulk.wo_col_optics')} |`,'|---|---|---|---|---|---|');
+    const opt=c=>[c.optics.a&&'A '+c.optics.a,c.optics.b&&'B '+c.optics.b].filter(Boolean).join(' / ')||'-';
+    wo.cables.forEach(c=>L.push(`| ${tr('bulk.wo_op_'+c.op)} | ${_mdCell(c.id)} | ${_mdCell(c.a.host+' '+c.a.port)} | ${_mdCell(c.b.host+' '+c.b.port)} | ${_mdCell(c.speed||'-')} | ${_mdCell(opt(c))} |`));
   }else L.push(tr('bulk.wo_no_cables'));
   L.push('',`## 2. ${tr('bulk.wo_devices')}`,'',`| ${tr('bulk.wo_col_dev')} | ${tr('bulk.wo_col_files')} | ${tr('bulk.wo_col_status')} |`,'|---|---|---|');
   results.forEach(r=>{

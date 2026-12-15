@@ -605,16 +605,46 @@ function tkSelectFilter(sel, minOptions) {
 // tkModelCompare(sel, resolve, willReset) 在型號選單後加「⇄ 比較」，選第二個型號並排顯示差異，可改用該型號（觸發 change）；
 // willReset() 回傳 true 時在改用按鈕旁提醒會清掉目前的介面設定（UX81）
 var TK_CMP_TEXT = {
-  zhTW: { btn: '⇄ 比較', title: '和其他型號比較', pick: '比較對象', none: '—', data: '資料埠', speeds: '速率組成', mgmt: '管理埠', ha: 'HA 埠', poe: 'PoE', yes: '有', no: '無', unk: '未知', use: '改用這個型號', close: '收起', overwrite: '改用後會依新型號重建介面表，目前的介面設定會被清除', misfit: '目前介面不在此型號' },
-  en: { btn: '⇄ Compare', title: 'Compare with another model', pick: 'Compare with', none: '—', data: 'Data ports', speeds: 'Port mix', mgmt: 'Mgmt ports', ha: 'HA ports', poe: 'PoE', yes: 'Yes', no: 'No', unk: 'Unknown', use: 'Use this model', close: 'Close', overwrite: 'Switching rebuilds the interface table from the new model; current interface settings will be cleared', misfit: 'Current ports not on this model' },
-  ja: { btn: '⇄ 比較', title: '他の型番と比較', pick: '比較対象', none: '—', data: 'データポート', speeds: 'ポート構成', mgmt: '管理ポート', ha: 'HA ポート', poe: 'PoE', yes: 'あり', no: 'なし', unk: '不明', use: 'この型番を使う', close: '閉じる', overwrite: '切り替えると新しい型番でインターフェース表を作り直し、現在のインターフェース設定は消去されます', misfit: 'この型番にない使用中ポート' }
+  zhTW: { btn: '⇄ 比較', title: '和其他型號比較', pick: '比較對象', none: '—', data: '資料埠', speeds: '速率組成', fiber: '光纖埠', mgmt: '管理埠', ha: 'HA 埠', poe: 'PoE', yes: '有', no: '無', unk: '未知', use: '改用這個型號', close: '收起', overwrite: '改用後會依新型號重建介面表，目前的介面設定會被清除', misfit: '目前介面不在此型號' },
+  en: { btn: '⇄ Compare', title: 'Compare with another model', pick: 'Compare with', none: '—', data: 'Data ports', speeds: 'Port mix', fiber: 'Fiber ports', mgmt: 'Mgmt ports', ha: 'HA ports', poe: 'PoE', yes: 'Yes', no: 'No', unk: 'Unknown', use: 'Use this model', close: 'Close', overwrite: 'Switching rebuilds the interface table from the new model; current interface settings will be cleared', misfit: 'Current ports not on this model' },
+  ja: { btn: '⇄ 比較', title: '他の型番と比較', pick: '比較対象', none: '—', data: 'データポート', speeds: 'ポート構成', fiber: '光ファイバーポート', mgmt: '管理ポート', ha: 'HA ポート', poe: 'PoE', yes: 'あり', no: 'なし', unk: '不明', use: 'この型番を使う', close: '閉じる', overwrite: '切り替えると新しい型番でインターフェース表を作り直し、現在のインターフェース設定は消去されます', misfit: 'この型番にない使用中ポート' }
 };
 function tkCmpText() {
   var l = (document.documentElement && document.documentElement.lang) || '';
   return /^ja/i.test(l) ? TK_CMP_TEXT.ja : /^zh/i.test(l) ? TK_CMP_TEXT.zhTW : TK_CMP_TEXT.en;
 }
+// ── 從型號名稱辨識光纖埠（UX94／XN305）：解析「N×速率G 媒介」「N×媒介 速率G」與 HPE／Aruba 的「4SFP+」黏寫。
+// tkSfpForms 回傳 [{bps, form}]（form 為 SFP+、QSFP28…，依速率排序）；同一速率另有非 SFP 片段（10GBASE-T、沒寫媒介的 N×1G）時不列，看不出來就不臆測
+var TK_SFP_FORM_BPS = { 'SFP': 1e9, 'SFP+': 1e10, 'SFP28': 2.5e10, 'SFP56': 5e10, 'QSFP+': 4e10, 'QSFP28': 1e11, 'QSFP56': 2e11, 'QSFP112': 4e11, 'QSFP-DD': 4e11, 'OSFP': 4e11 };
+var TK_SFP_FORM_SRC = '(QSFP-DD|Q?SFP(?:\\+|28|56|112)?|OSFP)';
+function tkSfpForms(label) {
+  var s = String(label == null ? '' : label), sfp = Object.create(null), other = Object.create(null), m;
+  var norm = function (x) { return String(x).toUpperCase(); };
+  var add = function (bps, form) { if (bps && !sfp[bps]) sfp[bps] = form; };
+  var reA = new RegExp('(\\d+)\\s*[×x]\\s*(\\d+(?:\\.\\d+)?)G(?:\\s*' + TK_SFP_FORM_SRC + '(?![\\w+]))?', 'gi');
+  while ((m = reA.exec(s))) { if (m[3]) add(+m[2] * 1e9, norm(m[3])); else other[+m[2] * 1e9] = 1; }
+  var reB = new RegExp('(\\d+)\\s*[×x]\\s*' + TK_SFP_FORM_SRC + '(?![\\w+])(?:\\s*(?:\\d+G\\/)*(\\d+)G\\b)?', 'gi');
+  while ((m = reB.exec(s))) add(m[3] ? +m[3] * 1e9 : TK_SFP_FORM_BPS[norm(m[2])], norm(m[2]));
+  var reC = new RegExp('(?:^|[\\s\\-(])\\d+' + TK_SFP_FORM_SRC + '(?![\\w+])', 'gi');
+  while ((m = reC.exec(s))) add(TK_SFP_FORM_BPS[norm(m[1])], norm(m[1]));
+  return Object.keys(sfp).map(Number).filter(function (b) { return !other[b]; }).sort(function (x, y) { return x - y; }).map(function (b) { return { bps: b, form: sfp[b] }; });
+}
+function tkSfpSpeeds(label) { return tkSfpForms(label).map(function (x) { return x.bps; }); }
+// 速率字串（1G、2.5G、100M）→ bps；看不懂回 null
+function tkSpeedBps(s) { var m = String(s == null ? '' : s).match(/^(\d+(?:\.\d+)?)\s*([MGT])/i); return m ? +m[1] * { m: 1e6, g: 1e9, t: 1e12 }[m[2].toLowerCase()] : null; }
+// 型號的光纖資料埠（XN308）：埠資料帶 media 時（防火牆型號）以 media==='sfp' 計，否則以型號名稱看得出的光纖速率計；都看不出回 null
+function tkFiberSummary(m) {
+  var ports = ((m && m.ports) || []).filter(function (p) { return p && !p.mgmt && !p.ha; });
+  var hasMedia = ports.some(function (p) { return p.media; }), speeds = hasMedia ? null : tkSfpSpeeds(m && m.label);
+  if (!hasMedia && !speeds.length) return null;
+  var fiber = ports.filter(function (p) { return hasMedia ? p.media === 'sfp' : speeds.indexOf(tkSpeedBps(p.speed)) >= 0; });
+  if (!fiber.length) return '0';
+  var order = [], cnt = Object.create(null);
+  fiber.forEach(function (p) { var k = p.speed || '?'; if (!(k in cnt)) { cnt[k] = 0; order.push(k); } cnt[k] += tkPortCount(p); });
+  return order.map(function (k) { return cnt[k] + '×' + k; }).join(' + ');
+}
 function tkModelStats(m) {
-  var st = { data: 0, mgmt: 0, ha: 0, summary: tkPortSummary(m && m.ports), poe: m && typeof m.poe === 'boolean' ? m.poe : null };
+  var st = { data: 0, mgmt: 0, ha: 0, summary: tkPortSummary(m && m.ports), poe: m && typeof m.poe === 'boolean' ? m.poe : null, fiber: tkFiberSummary(m) };
   ((m && m.ports) || []).forEach(function (p) { var n = tkPortCount(p); if (p.mgmt) st.mgmt += n; else if (p.ha) st.ha += n; else st.data += n; });
   return st;
 }
@@ -622,7 +652,8 @@ function tkModelCompareRows(a, b, T) {
   T = T || TK_CMP_TEXT.en;
   var A = tkModelStats(a), B = tkModelStats(b);
   var yn = function (v) { return v === true ? T.yes : v === false ? T.no : T.unk; };
-  var rows = [[T.data, A.data, B.data], [T.speeds, A.summary || '-', B.summary || '-'], [T.mgmt, A.mgmt, B.mgmt], [T.ha, A.ha, B.ha]];
+  var fb = function (v) { return v == null ? T.unk : v; };
+  var rows = [[T.data, A.data, B.data], [T.speeds, A.summary || '-', B.summary || '-'], [T.fiber, fb(A.fiber), fb(B.fiber)], [T.mgmt, A.mgmt, B.mgmt], [T.ha, A.ha, B.ha]];
   if (A.poe !== null || B.poe !== null) rows.push([T.poe, yn(A.poe), yn(B.poe)]);
   return rows.map(function (r) { return { label: r[0], a: String(r[1]), b: String(r[2]), diff: String(r[1]) !== String(r[2]) }; });
 }
