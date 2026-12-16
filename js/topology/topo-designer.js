@@ -1478,13 +1478,16 @@
       const bpsOf = name => { const p = ports.find(q => q.name === name); return p ? speedBps(p.speed) || 0 : 0; };
       let uplink = 0, upMax = 0;
       const upLinks = [];
+      const peerBps = e => { const o = devById(d, e.dev), p = o ? portObjsOf(o).find(q => q.name === e.port) : null; return p ? speedBps(p.speed) || 0 : 0; };
       d.links.forEach((l, li) => {
         const mine = l.a.dev === x.id ? l.a : l.b.dev === x.id ? l.b : null;
         if (!mine) return;
         const other = mine === l.a ? l.b : l.a, ou = unitOf(d, other.dev);
         if (ou === me) return;   // pair 兩台之間（peer link）不算上行
         const od = dist.get(ou);
-        if (myD != null && od != null && od < myD) { const bps = bpsOf(mine.port); uplink += bps; upMax = Math.max(upMax, bps); upLinks.push(li); }
+        // 上行速率取兩端較慢者（UX95：100G 埠接 25G 埠時線路只有 25G）；對端埠查不到時沿用本端速率
+        // upMax 仍看本端埠速率：用來排除同等級、沒接線的上行埠
+        if (myD != null && od != null && od < myD) { const own = bpsOf(mine.port); uplink += Math.min(own, peerBps(other) || own); upMax = Math.max(upMax, own); upLinks.push(li); }
       });
       const free = ports.filter(p => !used.has(lc(p.name)));
       // 下行頻寬只算比上行慢的空埠（沒用到的上行模組埠不算，UX93）；都一樣快時（例如全 10G 交換器）才算全部空埠
@@ -1504,10 +1507,14 @@
     return d.devices.map(x => ({ id: x.id, ratio: (u.get(x.id) || {}).ratio })).filter(x => x.ratio != null && x.ratio > max).sort((a, b) => b.ratio - a.ratio);
   }
   // 多加一條上行：沿用單點故障的第二條上行（secondUplinkPlan：同一對設備或 pair 另一台、同速率空埠，原線在聚合就加入同一組）
+  // 依據的上行挑「對端連線數最多」的那條（UX95）：對端在 pair 時新線落在連線較少的另一台，連按不會全接到同一台；回傳 plan 另帶 link（依據的連線索引）
   function ratioFixPlan(d, devId, ups) {
     const s2 = (ups || uplinkStats(d)).get(devId);
     if (!s2 || !s2.upLinks.length) return { ok: false, code: 'no_uplink' };
-    return secondUplinkPlan(d, s2.upLinks[0]);
+    const peer = i => { const l = d.links[i]; return l.a.dev === devId ? l.b.dev : l.a.dev; }, cnt = new Map();
+    s2.upLinks.forEach(i => cnt.set(peer(i), (cnt.get(peer(i)) || 0) + 1));
+    const i = s2.upLinks.reduce((best, j) => (cnt.get(peer(j)) > cnt.get(peer(best)) ? j : best), s2.upLinks[0]);
+    return Object.assign(secondUplinkPlan(d, i), { link: i });
   }
 
   // ── 埠分配表（XN226）：每台資料埠一列（不含管理埠），接線的埠帶對端、設定與線材編號（與 cableBom() 同為 C+連線序號）；
@@ -2415,10 +2422,12 @@
     const unk = b.rows.filter(r => r.media === 'unknown').length;
     // 片段嵌進句子：貓語退回時每個片段都會被加「喵~」，只留句尾的（tkTr cat 退回規則）
     const frag = k => lang === 'cat' ? tr(k).replace(/(喵~| nyaa~)$/, '') : tr(k);
+    // 後面幾段以全形括號開頭的語言（清單分隔為「、」）不加空格（UX95）
+    const gap = frag('td.list_sep') === '、' ? '' : ' ';
     return T('td.bom_sum', { list: b.summary.map(x => `${x.speed || '?'} ${frag('td.bom_media_' + x.media)} ×${x.count}`).join(frag('td.list_sep')), optics: b.optics })
-      + (b.opticSpecs.length ? ' ' + T('td.bom_sum_specs', { list: b.opticSpecs.map(x => `${x.spec} ×${x.n}`).join(frag('td.list_sep')) }) : '')
-      + (b.mismatch ? ' ' + T('td.bom_sum_mismatch', { n: b.mismatch }) : '')
-      + (unk ? ' ' + T('td.bom_sum_unknown', { n: unk }) : '');
+      + (b.opticSpecs.length ? gap + T('td.bom_sum_specs', { list: b.opticSpecs.map(x => `${x.spec} ×${x.n}`).join(frag('td.list_sep')) }) : '')
+      + (b.mismatch ? gap + T('td.bom_sum_mismatch', { n: b.mismatch }) : '')
+      + (unk ? gap + T('td.bom_sum_unknown', { n: unk }) : '');
   }
 
   function init() {
@@ -2639,7 +2648,7 @@
       if (sa) { const i = +sa.getAttribute('data-td-spof-add'); spofAdd = spofAdd === i ? null : i; l2Fix = null; render(); return; }
       const rf = t.closest('[data-td-ratio-fix]');
       if (rf) {
-        const id = rf.getAttribute('data-td-ratio-fix'), p = ratioFixPlan(D, id), r = p.ok ? applySecondUplink(D, ((uplinkStats(D).get(id) || {}).upLinks || [])[0], p, true) : p;
+        const id = rf.getAttribute('data-td-ratio-fix'), p = ratioFixPlan(D, id), r = p.ok ? applySecondUplink(D, p.link, p, true) : p;
         if (!r.ok) { say(r.code === 'no_port' ? T('td.spof_add_no_port', { host: nameOfId(p.dev) }) : r.code === 'no_uplink' ? tr('td.ratio_no_uplink') : tr('td.err_' + r.code), true); return; }
         changed(); say(T('td.spof_add_done', { a: nameOfId(p.a.dev) + ' ' + p.a.port, b: nameOfId(p.b.dev) + ' ' + p.b.port })); return;
       }
