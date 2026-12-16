@@ -269,6 +269,27 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   if (document.body) tkKbdClickables(); else document.addEventListener('DOMContentLoaded', tkKbdClickables);
 }
 
+// ── 側欄 0 筆項目淡化（UX96）：.nav-item 內 .cnt 文字為 0 時加 nav-zero（樣式在 toolkit-common.css）──
+// 沒有 .cnt 的項目（總覽、矩陣等）不受影響；計數由各頁多處更新，所以監看每個 .cnt 的文字變化
+function tkNavZeroMark(root) {
+  var r = root || document;
+  r.querySelectorAll('.nav-item').forEach(function (n) {
+    var c = n.querySelector('.cnt');
+    n.classList.toggle('nav-zero', !!c && c.textContent.trim() === '0');
+  });
+}
+function tkNavZero() {
+  if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+  var cnts = document.querySelectorAll('.nav-item .cnt');
+  if (!cnts.length) return;
+  var mo = new MutationObserver(function () { tkNavZeroMark(); });
+  cnts.forEach(function (c) { mo.observe(c, { childList: true, characterData: true, subtree: true }); });
+  tkNavZeroMark();
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  if (document.body) tkNavZero(); else document.addEventListener('DOMContentLoaded', tkNavZero);
+}
+
 // ── 共用快捷鍵（XN217）：各頁呼叫 tkShortcuts({run, search, nav, extra, escClear}) ──
 // Ctrl／⌘＋Enter 執行主要動作（任何位置；貼上框自己處理過〔defaultPrevented〕就不重複）；
 // 「/」聚焦搜尋框、「?」開關說明、Alt＋1～9 切到第 n 個看得見的側欄項目，這三種在輸入框內不攔截。

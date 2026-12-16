@@ -56,6 +56,9 @@
 #tk-esc-confirm button{padding:5px 12px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;font-size:12px}
 #tk-esc-confirm .tk-esc-yes{border-color:var(--red,#dc2626);color:var(--red,#dc2626)}
 .nav-item[role=button]:focus-visible,.sum-card[role=button]:focus-visible,.export-card[role=button]:focus-visible{outline:2px solid var(--accent,#0aa);outline-offset:2px}
+/* 側欄 0 筆項目淡化（UX96，toolkit-common.js tkNavZero()） */
+.nav-item.nav-zero:not(.active){opacity:.5}
+.nav-item.nav-zero:not(.active):hover,.nav-item.nav-zero:focus-visible{opacity:.85}
 
 /* 彩蛋提示動畫 */
 @keyframes qapla-in{from{opacity:0;top:0}to{opacity:1;top:24px}}

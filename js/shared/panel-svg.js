@@ -22,7 +22,9 @@
   function render(spec) {
     const rows = (spec.rows || []).filter(r => r.ports && r.ports.length);
     const callouts = spec.callouts || [], sep = !!spec.separate;
-    const boxH = callouts.length ? 90 : 0;
+    // 說明方塊高度依最多行數（最多 5 行，UX96：固定 90 時只有 3 行會留下大片空白）
+    const boxLines = callouts.reduce((m, c) => Math.max(m, Math.min(5, (c.lines || []).length)), 0);
+    const boxH = callouts.length ? Math.max(46, 20 + 13 * boxLines) : 0;
     const top = boxH + 10, rowH = H + LABEL_H + 18;
     const pos = Object.create(null);
     let y = top + PAD + (spec.title ? 6 : 0), maxCols = 1;

@@ -682,7 +682,10 @@ function showDemoBanner(){
     b.onclick=()=>{const t=target();if(t)t.scrollIntoView({behavior:'smooth',block:'start'});};return b;};
   txt.setAttribute('data-i18n','demo.loaded');txt.textContent=tr('demo.loaded');
   bar.prepend(txt);
-  bar.append(go('demo-go-form','demo.go_form',()=>document.querySelector('[data-i18n="sec.sys"]')),go('demo-go-output','demo.go_output',()=>document.getElementById('output')));
+  // 兩顆按鈕包成一組，換行時一起換（UX96：英文提示較長時一顆在上一顆在下）
+  const btns=document.createElement('span');btns.style.cssText='display:inline-flex;gap:10px;flex-wrap:nowrap';
+  btns.append(go('demo-go-form','demo.go_form',()=>document.querySelector('[data-i18n="sec.sys"]')),go('demo-go-output','demo.go_output',()=>document.getElementById('output')));
+  bar.append(btns);
 }
 
 // 表格右邊還有欄位時加 .tbl-more（右緣淡出，提示可橫向捲動），捲到底就拿掉（UX46）

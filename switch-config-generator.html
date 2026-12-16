@@ -369,8 +369,11 @@ input.valid,select.valid{border-color:var(--green)!important}
         <option value="sonic" data-i18n="opt.vendorSonic">SONiC (config_db.json)</option>
         <option value="planet" data-i18n="opt.vendorPlanet">Planet Technology</option>
       </select>
+    </div>
+    <!-- 型號自成一列（UX96）：篩選框（tkSelectFilter）、選單、⇄ 比較、保留勾選排在同一列 -->
+    <div class="row">
       <label data-i18n="lbl.deviceModel">常用機種</label>
-      <select id="device-model" onchange="applyDeviceModel()" data-tip="套用後會清空並重新產生 Interface 表格（含 mgmt 介面），僅供快速帶入常見機型的埠位數量與速度，之後仍可手動調整">
+      <select id="device-model" style="max-width:340px" onchange="applyDeviceModel()" data-tip="套用後會清空並重新產生 Interface 表格（含 mgmt 介面），僅供快速帶入常見機型的埠位數量與速度，之後仍可手動調整">
         <option value="" data-i18n="opt.modelNone">不套用</option>
       </select>
       <label style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="checkbox" id="device-model-keep"> <span data-i18n="model.keep">保留目前介面表，只標記型號</span></label>

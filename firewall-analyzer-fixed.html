@@ -99,7 +99,7 @@ body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans TC',syste
 .nav-item .ico{font-size:13px;width:18px;text-align:center;flex-shrink:0}
 .nav-item .cnt{margin-left:auto;background:var(--surface3);border-radius:10px;padding:1px 6px;font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--text-dim);}
 .nav-item.active .cnt{background:rgba(0,200,240,.15);color:var(--accent)}
-.sidebar-footer{padding:10px 16px;border-top:1px solid var(--border);font-size:9px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+.sidebar-footer{padding:10px 16px;border-top:1px solid var(--border);font-size:9px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;overflow:hidden;}
 /* Main */
 #main{flex:1;display:flex;flex-direction:column;overflow:hidden}
 #topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:9px 20px;display:flex;align-items:center;gap:12px;flex-shrink:0;}
@@ -249,6 +249,9 @@ body[data-theme="light"] .p-orange{background:rgba(251,146,60,.2);color:#9a3412;
 .conv-wz-step.wz-todo,.conv-wz-step.wz-skip{opacity:.6}
 .conv-wz-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
 .conv-wz-row select{padding:5px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg2);color:var(--text);font-size:12px;max-width:260px}
+/* 實體接線圖的型號選單與勾選框沿用頁面樣式（UX96） */
+#fw-panel-card select{padding:4px 8px;border-radius:6px;border:1px solid var(--border);background:var(--bg2);color:var(--text);font-size:12px}
+#fw-panel-card input[type=checkbox]{accent-color:var(--accent);vertical-align:middle}
 .conv-wz-src{font-size:12px;font-weight:600;margin-right:8px}
 .conv-wz-lbl{font-size:12px;color:var(--text-dim)}
 .conv-wz-hint{font-size:12px;margin-top:8px;min-height:1em}
