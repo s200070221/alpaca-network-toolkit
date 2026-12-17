@@ -73,7 +73,7 @@ body[data-theme="light"]{
   --text:#1e293b;--text-dim:#475569;--text-mid:#5b6b80;
   --accent:#007396;--accent2:#0284c7;--green:#047857;--red:#b91c1c;--yellow:#92400e;--orange:#c2410c;--teal:#0d9488;
 }
-body{background:var(--bg);color:var(--text);font-family:system-ui,'-apple-system','Segoe UI','Helvetica Neue',sans-serif;font-size:13px;min-height:100vh}
+body{background:var(--bg);color:var(--text);font-family:var(--tk-font);font-size:13px;min-height:100vh}
 ::-webkit-scrollbar{width:6px;height:6px}
 ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
 
@@ -81,11 +81,8 @@ body{background:var(--bg);color:var(--text);font-family:system-ui,'-apple-system
 .logo{display:flex;align-items:center;gap:12px}
 .logo-icon{font-size:28px}
 .logo-text h1{font-size:18px;font-weight:700;background:linear-gradient(90deg,#00c8f0,#4ade80);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
-.logo-text p{font-size:11px;color:var(--text-dim);font-family:Menlo,'Courier New',monospace;margin-top:2px}
+.logo-text p{font-size:11px;color:var(--text-dim);font-family:var(--tk-mono);margin-top:2px}
 .lang-bar{display:flex;gap:5px;flex-wrap:wrap}
-.lang-btn{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:11px;color:var(--text-dim);cursor:pointer;font-family:inherit}
-.lang-btn:hover,.lang-btn.active{border-color:var(--accent);color:var(--accent)}
-#theme-btn{background:none;border:1px solid var(--border);border-radius:6px;color:var(--text-dim);cursor:pointer;font-size:14px;padding:3px 8px}
 
 .wrap{max-width:1100px;margin:0 auto;padding:24px 32px 90px}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:18px}
@@ -120,8 +117,8 @@ th{text-align:left;color:var(--text-mid);font-weight:600;padding:6px 8px;border-
 td{padding:5px 6px;border-bottom:1px solid var(--border)}
 td input,td select{width:100%;min-width:70px}
 td input.i-name{min-width:170px}
-.rm-btn{background:none;border:1px solid var(--border);border-radius:5px;color:var(--red);cursor:pointer;padding:3px 8px;font-size:11px}
-.add-btn{background:var(--surface2);border:1px dashed var(--border2);border-radius:6px;color:var(--accent);cursor:pointer;padding:6px 14px;font-size:12px;margin-top:8px;font-family:inherit}
+.rm-btn{background:none;border:1px solid var(--border);border-radius:5px;color:var(--red);cursor:pointer;padding:3px 8px;font-size:11px;min-height:var(--tk-h-sm);min-width:var(--tk-h-sm)}
+.add-btn{background:var(--surface2);border:1px solid var(--border2);border-radius:6px;color:var(--accent);cursor:pointer;padding:6px 14px;font-size:12px;margin-top:8px;font-family:inherit}
 .file-input-wrapper{display:flex;gap:8px;align-items:center;flex:1}
 .file-input-btn{background:var(--surface2);border:1px solid var(--border);border-radius:4px;color:var(--text);cursor:pointer;padding:6px 12px;font-size:12px;font-family:inherit;white-space:nowrap}
 .file-input-btn:hover{background:var(--surface3);border-color:var(--accent)}
@@ -150,14 +147,14 @@ body[data-theme="light"] #applied-model-notice{color:#047857!important}
 .out-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .act-btn{background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);cursor:pointer;padding:6px 14px;font-size:12px;font-family:inherit;white-space:nowrap}
 .act-btn:hover{border-color:var(--accent);color:var(--accent)}
-#output{width:100%;height:280px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Menlo,'Courier New',monospace;font-size:12px;padding:12px;resize:vertical}
-.footer{text-align:center;padding:14px;color:var(--text-dim);font-size:11px;font-family:Menlo,'Courier New',monospace}
+#output{width:100%;height:280px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:var(--tk-mono);font-size:12px;padding:12px;resize:vertical}
+.footer{text-align:center;padding:14px;color:var(--text-dim);font-size:11px;font-family:var(--tk-mono)}
 .notice{margin:16px 32px 0;padding:9px 16px;background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);border-radius:8px;font-size:12px;color:#d99a06;text-align:center;line-height:1.5}
 .ipedit-help{margin-bottom:14px}
 .ipedit-help summary{cursor:pointer;font-size:12px;color:var(--text-mid)}
 .ipedit-help summary:hover{color:var(--accent)}
 .ipedit-help p{font-size:12px;color:var(--text-mid);margin:8px 0}
-.ipedit-help pre{background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Menlo,'Courier New',monospace;font-size:11.5px;padding:10px;overflow-x:auto;white-space:pre}
+.ipedit-help pre{background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:var(--tk-mono);font-size:11.5px;padding:10px;overflow-x:auto;white-space:pre}
 th.col-access,th.col-trunk,th.col-hybrid,th.col-fortilink,th.col-brocade-qos,td.col-access,td.col-trunk,td.col-hybrid,td.col-fortilink,td.col-brocade-qos{display:none}
 th.col-access.show,td.col-access.show{display:table-cell}
 th.col-trunk.show,td.col-trunk.show{display:table-cell}
@@ -176,7 +173,7 @@ body[data-theme="light"] .notice{color:#92400e}
 /* ── 右下角羊駝彩蛋 ── */
 .mini-alpaca{position:fixed;bottom:20px;right:20px;z-index:9999;font-size:32px;cursor:pointer;user-select:none;transition:transform .3s ease,filter .3s ease;filter:drop-shadow(0 2px 8px rgba(0,0,0,.5))}
 .mini-alpaca:hover{transform:scale(1.2) rotate(10deg);filter:drop-shadow(0 4px 12px var(--accent)) drop-shadow(0 0 4px var(--accent))}
-.mini-alpaca-hint{position:fixed;bottom:70px;right:20px;z-index:9999;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:11px;color:var(--text-dim);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s;font-family:Menlo,'Courier New',monospace}
+.mini-alpaca-hint{position:fixed;bottom:70px;right:20px;z-index:9999;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:11px;color:var(--text-dim);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s;font-family:var(--tk-mono)}
 /* UX75：底部「產生設定」列占滿寬度時，羊駝與提示移到列的上方，不蓋住「跳到段落」（手機寬度羊駝 zoom .7，位移也跟著縮小） */
 @media(max-width:1439px){.mini-alpaca{bottom:72px}.mini-alpaca-hint{bottom:124px}}
 @media(max-width:720px){.mini-alpaca{bottom:100px}.mini-alpaca-hint{bottom:118px}}
@@ -186,11 +183,11 @@ body[data-theme="light"] .notice{color:#92400e}
 @keyframes fall{0%{transform:translateY(-60px) rotate(0deg);opacity:1}100%{transform:translateY(110vh) rotate(360deg);opacity:0}}
 
 /* ── Klingon 解鎖 toast ── */
-.qapla-toast{position:fixed;top:24px;left:50%;transform:translateX(-50%);background:#1a0a0a;border:1px solid #e74c3c;border-radius:10px;padding:12px 24px;z-index:2000;font-size:13px;color:#ff6b6b;font-family:Menlo,'Courier New',monospace;white-space:nowrap;pointer-events:none;box-shadow:0 0 20px rgba(231,76,60,.4);animation:qapla-in .3s ease,qapla-out .4s ease 2s forwards}
+.qapla-toast{position:fixed;top:24px;left:50%;transform:translateX(-50%);background:#1a0a0a;border:1px solid #e74c3c;border-radius:10px;padding:12px 24px;z-index:2000;font-size:13px;color:#ff6b6b;font-family:var(--tk-mono);white-space:nowrap;pointer-events:none;box-shadow:0 0 20px rgba(231,76,60,.4);animation:qapla-in .3s ease,qapla-out .4s ease 2s forwards}
 
 /* ── Konami Code：Matrix Rain ── */
 .matrix-overlay{position:fixed;inset:0;pointer-events:none;z-index:9998;overflow:hidden;background:rgba(8,12,23,.9);}
-.matrix-col{position:absolute;top:0;display:flex;flex-direction:column;gap:4px;font-family:'JetBrains Mono',monospace;font-size:10px;white-space:nowrap;line-height:1.4;animation:matrixDrop linear forwards;}
+.matrix-col{position:absolute;top:0;display:flex;flex-direction:column;gap:4px;font-family:var(--tk-mono);font-size:10px;white-space:nowrap;line-height:1.4;animation:matrixDrop linear forwards;}
 @keyframes matrixDrop{0%{transform:translateY(-120%);}100%{transform:translateY(110vh);}}
 
 /* ── 表單驗證 UI ── */
@@ -200,7 +197,7 @@ body[data-theme="light"] .notice{color:#92400e}
 @media(max-width:1439px){.validation-panel{bottom:160px}}
 @media(max-width:720px){.validation-panel{bottom:152px}}
 .validation-panel h3{font-size:12px;font-weight:700;margin-bottom:8px;color:var(--accent)}
-.validation-item{margin-bottom:6px;padding:6px;border-radius:4px;border-left:3px solid;font-family:Menlo,'Courier New',monospace}
+.validation-item{margin-bottom:6px;padding:6px;border-radius:4px;border-left:3px solid;font-family:var(--tk-mono)}
 .validation-item.error{border-color:var(--red);background:rgba(239,68,68,.1);color:var(--red)}
 .validation-item.warning{border-color:var(--yellow);background:rgba(245,158,11,.1);color:var(--yellow)}
 .validation-item.success{border-color:var(--green);background:rgba(16,185,129,.1);color:var(--green)}
@@ -234,7 +231,6 @@ input.valid,select.valid{border-color:var(--green)!important}
 @media(max-width:380px){
   .logo-icon{font-size:22px}
   .logo-text h1{font-size:14px}
-  .lang-btn{padding:3px 7px;font-size:10px}
 }
 
 /* ── 列印 ── */
@@ -309,7 +305,7 @@ input.valid,select.valid{border-color:var(--green)!important}
     <span class="lang-egg" id="egg-uwu">🐾</span>
     <span class="lang-egg" id="egg-wuxia">⚔️</span>
     <button id="theme-btn" onclick="toggleTheme()">☀️</button>
-    <button id="tools-nav-btn" onclick="toggleToolsNav(event)" title="切換工具" style="background:none;border:1px solid var(--border);border-radius:6px;color:var(--text-dim);cursor:pointer;font-size:14px;padding:3px 8px;margin-left:6px;line-height:1">🧭</button>
+    <button id="tools-nav-btn" onclick="toggleToolsNav(event)" title="切換工具" style="margin-left:6px">🧭</button>
     <div id="tools-nav-panel" style="display:none"></div>
   </div>
 </header>
@@ -334,7 +330,7 @@ input.valid,select.valid{border-color:var(--green)!important}
     <div class="row">
       <label for="import-text" data-i18n="lbl.importPaste">貼上設定檔內容</label>
     </div>
-    <textarea id="import-text" style="width:100%;height:140px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Menlo,'Courier New',monospace;font-size:12px;padding:10px" spellcheck="false"></textarea>
+    <textarea id="import-text" style="width:100%;height:140px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:var(--tk-mono);font-size:12px;padding:10px" spellcheck="false"></textarea>
     <div class="row">
       <button class="gen-btn" id="import-btn" data-i18n="btn.parseImport" onclick="parseAndImport()">解析並帶入表單</button>
     </div>
@@ -502,7 +498,7 @@ input.valid,select.valid{border-color:var(--green)!important}
       <select id="compare-template-b" aria-labelledby="lbl-compare-templates"></select>
       <button class="add-btn" data-i18n="btn.runCompare" onclick="compareTemplates()">開始比較</button>
     </div>
-    <div id="template-diff-result" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;margin-top:10px;max-height:360px;overflow-y:auto;font-family:Menlo,'Courier New',monospace;font-size:11px;line-height:1.5"></div>
+    <div id="template-diff-result" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;margin-top:10px;max-height:360px;overflow-y:auto;font-family:var(--tk-mono);font-size:11px;line-height:1.5"></div>
   </div>
 
   <div class="card" id="gen-audit-card">
@@ -543,7 +539,7 @@ input.valid,select.valid{border-color:var(--green)!important}
         <span data-i18n="vlsm.reserve">保留位址數</span><input id="vlsm-reserve" value="10" style="width:50px">
         <span>DNS</span><input id="vlsm-dns" placeholder="192.0.2.53" style="width:120px">
       </div>
-      <textarea id="vlsm-reqs" data-i18n-ph="ph.vlsmReqs" placeholder="10,Users,200" style="width:100%;height:90px;box-sizing:border-box;font-family:Menlo,'Courier New',monospace;font-size:12px"></textarea>
+      <textarea id="vlsm-reqs" data-i18n-ph="ph.vlsmReqs" placeholder="10,Users,200" style="width:100%;height:90px;box-sizing:border-box;font-family:var(--tk-mono);font-size:12px"></textarea>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
         <button class="add-btn" data-i18n="vlsm.from_vlan" onclick="vlsmFromVlanTable()">從 VLAN 表帶入</button>
         <button class="add-btn" data-i18n="vlsm.calc" onclick="vlsmCalc()">計算</button>
@@ -1442,7 +1438,7 @@ end</pre>
     </div>
     <div id="bulk-result" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;max-height:300px;overflow-y:auto">
       <div id="bulk-progress" style="margin-bottom:12px"></div>
-      <div id="bulk-list" style="font-family:Menlo,'Courier New',monospace;font-size:11px;line-height:1.6"></div>
+      <div id="bulk-list" style="font-family:var(--tk-mono);font-size:11px;line-height:1.6"></div>
       <button class="act-btn" style="margin-top:12px;width:100%" onclick="downloadBulkZip()" data-i18n="btn.bulkDownloadZip">⬇️ 下載全部設定檔 (ZIP)</button>
     </div>
   </div>
@@ -1460,7 +1456,7 @@ end</pre>
       </div>
       <button style="align-self:flex-end" class="act-btn" data-i18n="diff.runBtn" onclick="performDiff()">執行對比</button>
     </div>
-    <div id="diff-result" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;max-height:400px;overflow-y:auto;font-family:Menlo,'Courier New',monospace;font-size:11px;line-height:1.5"></div>
+    <div id="diff-result" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;max-height:400px;overflow-y:auto;font-family:var(--tk-mono);font-size:11px;line-height:1.5"></div>
   </div>
 
   <div class="card">
@@ -1478,13 +1474,13 @@ end</pre>
       <button class="act-btn" style="margin-left:auto" data-i18n="btn.diff" onclick="toggleDiffCard()">🔄 對比</button>
     </div>
     <textarea id="output" aria-labelledby="h-output" readonly spellcheck="false"></textarea>
-    <div id="import-diff-result" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;margin-top:10px;max-height:360px;overflow-y:auto;font-family:Menlo,'Courier New',monospace;font-size:11px;line-height:1.5"></div>
+    <div id="import-diff-result" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;margin-top:10px;max-height:360px;overflow-y:auto;font-family:var(--tk-mono);font-size:11px;line-height:1.5"></div>
     <div id="delta-result" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;margin-top:10px;font-size:12px;line-height:1.5"></div>
-    <div id="session-diff-result" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;margin-top:10px;max-height:300px;overflow-y:auto;font-family:Menlo,'Courier New',monospace;font-size:11px;line-height:1.5"></div>
+    <div id="session-diff-result" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;margin-top:10px;max-height:300px;overflow-y:auto;font-family:var(--tk-mono);font-size:11px;line-height:1.5"></div>
     <details id="gen-gold" style="margin-top:10px">
       <summary id="gen-gold-title" data-i18n="genGold.title">黃金基準線檢查</summary>
       <div class="hint" data-i18n="genGold.hint">每行一條規則：「+ 內容」必須存在、「- 內容」不得存在，可用 * 與 ? 萬用字元，re: 開頭為正規表示式，行尾「 ## 名稱」為規則名稱。規則與交換器設定解析器的黃金範本共用，每次產生設定後自動檢查。</div>
-      <textarea id="gen-gold-rules" aria-labelledby="gen-gold-title" rows="5" spellcheck="false" style="width:100%;font-family:Menlo,'Courier New',monospace;font-size:12px" oninput="saveGenGoldRules()"></textarea>
+      <textarea id="gen-gold-rules" aria-labelledby="gen-gold-title" rows="5" spellcheck="false" style="width:100%;font-family:var(--tk-mono);font-size:12px" oninput="saveGenGoldRules()"></textarea>
       <button class="add-btn" data-i18n="genGold.run" onclick="renderGenGoldCheck()">檢查目前產生結果</button>
       <div id="gen-gold-result" style="margin-top:8px;font-size:12px;line-height:1.6"></div>
     </details>

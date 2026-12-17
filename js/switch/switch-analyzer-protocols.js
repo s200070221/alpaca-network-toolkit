@@ -94,7 +94,7 @@ function renderVSF(){
   const W=Math.max(720,s.members.length*gap+100),H=400;
   const startX=Math.max(28,(W-gap*(s.members.length-1)-boxW)/2),bY=96;
   const boxes=s.members.map((m,i)=>({x:startX+i*gap,cx:startX+i*gap+boxW/2,y:bY,mem:m,ports:parsed.interfaces.filter(ii=>ii.member===m.id&&ii.type==='physical'&&ii.name.startsWith(m.id+'/')).length}));
-  let svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="font-family:'IBM Plex Sans TC','JetBrains Mono',sans-serif">
+  let svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="font-family:system-ui,-apple-system,Segoe UI,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif">
 <defs><marker id="arr" markerWidth="7" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="${tc}" opacity=".8"/></marker>
 <filter id="glow"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
 <rect width="${W}" height="${H}" fill="#080c17" rx="12"/>

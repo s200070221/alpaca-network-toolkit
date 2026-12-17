@@ -1,6 +1,24 @@
 /* toolkit-common.css — 各頁共用樣式（RV18）：原本各頁 <style> 內逐字相同的規則，只留這一份。
    各頁在內嵌 <style> 之後載入；只收不會改到其他頁既有元素的規則（導覽卡、彩蛋語言按鈕、彩蛋動畫、UX29）。 */
 
+/* UX98：共用字型與尺寸 token。字型一律用系統字型（不載入外部字型，離線時外觀一致）；
+   控制項高度分三級，頁首的語言、主題、切換工具按鈕統一用 md。 */
+:root{--tk-font:system-ui,-apple-system,"Segoe UI","Noto Sans TC","Microsoft JhengHei","PingFang TC","Hiragino Sans",sans-serif;--tk-mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,"Courier New",monospace;--tk-h-sm:24px;--tk-h-md:28px;--tk-h-lg:36px}
+/* 語言切換列：9 頁同一外觀（未選為外框、目前語言為主色實心）；各頁只保留排版規則 */
+.lang-btn{box-sizing:border-box;height:var(--tk-h-md);padding:0 10px;border-radius:6px;border:1px solid var(--border2,var(--border));background:transparent;color:var(--text-dim,var(--dim));font-family:inherit;font-size:12px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:border-color .15s,color .15s,background .15s}
+.lang-btn:hover{border-color:var(--accent);color:var(--text)}
+.lang-btn.active,.lang-btn.active:hover{background:var(--accent);border-color:var(--accent);color:var(--on-accent,var(--bg));font-weight:600}
+#theme-btn,#tools-nav-btn{box-sizing:border-box;height:var(--tk-h-md);min-width:var(--tk-h-md);padding:0 8px;border:1px solid var(--border2,var(--border));border-radius:6px;background:transparent;color:var(--text-dim,var(--dim));font-size:14px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+#theme-btn:hover,#tools-nav-btn:hover{border-color:var(--accent)}
+/* 新 3 頁頁首（設計頁、防火牆設定產生器、情資整理頁）：比照入口頁與產生器的圖示＋標題＋副標 */
+.tk-hdr-brand{display:flex;align-items:center;gap:12px;flex:1;min-width:200px}
+.tk-hdr-icon{font-size:28px;line-height:1;flex-shrink:0}
+.tk-hdr-text{min-width:0}
+.tk-hdr-sub{margin:2px 0 0;font-size:11px;line-height:1.4;color:var(--text-dim,var(--dim));font-family:var(--tk-mono)}
+#td-lang-sel,#fg-lang-sel,#lang-sel{box-sizing:border-box;height:var(--tk-h-md);padding:0 4px;border-radius:6px;font-size:12px;max-width:120px;field-sizing:content}
+/* 手機寬度：語言按鈕縮小內距與字級，頂端不多佔一列（防火牆／交換器分析頂端需 ≤100px） */
+@media (max-width:720px){.lang-btn{padding:0 7px;font-size:11px}}
+
 /* 第一次使用導覽 #tour */
 .tour{box-sizing:border-box;width:100%;max-width:860px;margin:8px auto;padding:10px 14px;border:1px solid var(--accent);border-radius:8px;background:var(--surface2);color:var(--text);font-size:12.5px;line-height:1.6;text-align:left}
 .tour[hidden]{display:none}
@@ -95,7 +113,7 @@
 #tk-keys table{border-collapse:collapse;width:100%}
 #tk-keys td{padding:5px 6px;border-top:1px solid var(--border,#ddd);vertical-align:top}
 #tk-keys td:first-child{white-space:nowrap;width:1%}
-#tk-keys kbd{font-family:ui-monospace,Consolas,monospace;font-size:12px;padding:1px 6px;border:1px solid var(--border,#ccc);border-bottom-width:2px;border-radius:4px}
+#tk-keys kbd{font-family:var(--tk-mono);font-size:12px;padding:1px 6px;border:1px solid var(--border,#ccc);border-bottom-width:2px;border-radius:4px}
 #tk-keys .tk-keys-close{margin-top:12px;float:right;padding:5px 14px;border-radius:6px;border:1px solid var(--border,#ccc);background:transparent;color:inherit;cursor:pointer;font-size:12px}
 /* 型號選單篩選（UX79，tkSelectFilter） */
 .tk-sel-filter{width:150px;max-width:100%;margin:0 6px 4px 0;padding:4px 8px;font-size:12px;border:1px solid var(--border,#ccc);border-radius:6px;background:transparent;color:inherit;box-sizing:border-box}

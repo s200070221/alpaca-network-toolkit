@@ -175,7 +175,7 @@ const App = (() => {
       <div style="font-size:11px;color:var(--text-dim);margin-bottom:8px;padding:6px 10px;background:var(--bg2);border-radius:4px;border-left:3px solid var(--yellow)">${esc(tr('cleanup.hint'))}</div>
       <div style="margin-bottom:6px">${cb('disabled', 'cleanup.opt_disabled')}${cb('unused', 'cleanup.opt_unused')}${cb('shadowed', 'cleanup.opt_shadowed')}</div>
       <div id="cleanup-summary" style="font-size:12px;margin-bottom:6px">${esc(r.total ? _fwCleanupSummary(r) : tr('cleanup.none'))}</div>
-      <textarea id="cleanup-text" readonly aria-label="${esc(tr('cleanup.title'))}" style="width:100%;height:180px;box-sizing:border-box;font-family:Menlo,'Courier New',monospace;font-size:11px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px">${esc(r.text)}</textarea>
+      <textarea id="cleanup-text" readonly aria-label="${esc(tr('cleanup.title'))}" style="width:100%;height:180px;box-sizing:border-box;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px">${esc(r.text)}</textarea>
       <div style="display:flex;gap:8px;margin-top:6px">
         <button class="btn btn-ghost btn-sm" onclick="window._fwCleanupCopy(this)">${esc(tr('cleanup.copy_btn'))}</button>
         <button class="btn btn-ghost btn-sm" onclick="window._fwCleanupDownload()">${esc(tr('cleanup.download_btn'))}</button>
@@ -261,7 +261,7 @@ const App = (() => {
     return `<div id="hit-section" style="margin-top:18px;padding:14px 0 0;border-top:1px solid var(--border)">
       <div style="font-size:13px;font-weight:600;margin-bottom:6px">📈 ${esc(_hitKey('title'))}</div>
       <div style="font-size:11px;color:var(--text-dim);margin-bottom:8px;padding:6px 10px;background:var(--bg2);border-radius:4px;border-left:3px solid var(--accent)">${esc(_hitKey('hint'))}</div>
-      <textarea id="hit-text" spellcheck="false" aria-label="${esc(_hitKey('title'))}" placeholder="${esc(_hitKey('ph'))}" style="width:100%;height:120px;box-sizing:border-box;font-family:Menlo,'Courier New',monospace;font-size:11px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:6px">${esc(_fwHit.text)}</textarea>
+      <textarea id="hit-text" spellcheck="false" aria-label="${esc(_hitKey('title'))}" placeholder="${esc(_hitKey('ph'))}" style="width:100%;height:120px;box-sizing:border-box;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:6px">${esc(_fwHit.text)}</textarea>
       <div style="display:flex;gap:8px;align-items:center;margin-top:6px;font-size:12px">
         <label style="display:flex;gap:4px;align-items:center">${esc(tr('hit.days_label'))}<input id="hit-days" type="number" min="1" max="3650" value="${_fwHit.days}" style="width:70px"></label>
         <button class="btn btn-ghost btn-sm" onclick="window._fwHitRun()">${esc(tr('hit.run_btn'))}</button>
@@ -372,7 +372,7 @@ const App = (() => {
     else if (c) {
       if (c.warnings.includes('intf')) h += `<div style="font-size:12px;color:var(--orange);margin-top:8px">${esc(tr('allow.warn_intf'))}</div>`;
       h += `<div style="font-size:12px;margin-top:8px">${esc(tr('allow.new_objs').replace('{addr}', c.newAddrs).replace('{svc}', c.newSvcs))}</div>
-        <textarea id="req-cmd" readonly aria-label="${esc(tr('allow.title'))}" style="width:100%;height:220px;box-sizing:border-box;margin-top:6px;font-family:Menlo,'Courier New',monospace;font-size:11px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px">${esc(c.text)}</textarea>
+        <textarea id="req-cmd" readonly aria-label="${esc(tr('allow.title'))}" style="width:100%;height:220px;box-sizing:border-box;margin-top:6px;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px">${esc(c.text)}</textarea>
         <div style="display:flex;gap:8px;margin-top:6px"><button class="btn btn-ghost btn-sm" onclick="window._copyTextarea('req-cmd',this)">${esc(tr('cleanup.copy_btn'))}</button></div>`;
     }
     el.innerHTML = h;

@@ -215,9 +215,9 @@ function swcReportHtml(L){
   const list=a=>a&&a.length?`<ul>${a.map(x=>`<li>${e(x)}</li>`).join('')}</ul>`:`<p class="dim">${e(tr('swrpt.none'))}</p>`;
   let h=`<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>${e(tr('swrpt.title'))}</title><style>
-body{font-family:system-ui,'Noto Sans TC',sans-serif;color:#1f2937;margin:24px;font-size:13px;line-height:1.5}h1{font-size:20px}
+body{font-family:system-ui,-apple-system,Segoe UI,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;color:#1f2937;margin:24px;font-size:13px;line-height:1.5}h1{font-size:20px}
 h2{font-size:15px;margin-top:22px;border-bottom:1px solid #d1d5db;padding-bottom:4px}table{border-collapse:collapse;margin:6px 0}
-th,td{border:1px solid #d1d5db;padding:4px 8px;text-align:left;vertical-align:top}th{background:#f9fafb}.mono{font-family:Consolas,monospace;font-size:12px}
+th,td{border:1px solid #d1d5db;padding:4px 8px;text-align:left;vertical-align:top}th{background:#f9fafb}.mono{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12px}
 .dim{color:#6b7280}.warn{color:#b45309}.ok{color:#15803d}
 </style></head><body><h1>${e(tr('swrpt.title'))}</h1><p class="dim">${e(tr('swrpt.disclaimer'))}</p>
 <table><tr><th>${e(tr('swrpt.src'))}</th><td>${e(L.srcVendor)}</td></tr><tr><th>${e(tr('swrpt.dst'))}</th><td>${e(L.dstVendor)}${L.modelLabel?' / '+e(L.modelLabel):''}</td></tr><tr><th>${e(tr('swrpt.time'))}</th><td>${e(L.time)}</td></tr></table>`;

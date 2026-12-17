@@ -71,7 +71,7 @@ window.addEventListener('beforeprint',function(){
   const pre=document.createElement('pre');
   pre.id='output-print';
   pre.textContent=o.value;
-  pre.style.cssText="white-space:pre-wrap;word-break:break-word;font-family:Menlo,'Courier New',monospace;font-size:11px;border:1px solid #ccc;padding:12px;background:#fff;color:#000";
+  pre.style.cssText="white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11px;border:1px solid #ccc;padding:12px;background:#fff;color:#000";
   o.insertAdjacentElement('afterend',pre);
 });
 window.addEventListener('afterprint',function(){

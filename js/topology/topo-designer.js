@@ -1795,7 +1795,7 @@
     document.querySelectorAll('[data-td-i18n-ph]').forEach(el => { el.placeholder = tr(el.getAttribute('data-td-i18n-ph')); });
     document.querySelectorAll('[data-td-i18n-title]').forEach(el => { el.title = tr(el.getAttribute('data-td-i18n-title')); });
     // 頂端語言：三種功能語言用按鈕（同其他工具），彩蛋語言收在旁邊的下拉選單
-    $('td-lang-btns').innerHTML = FORMAL.map(l => `<button type="button" class="btn btn-sm${l === lang ? ' active' : ''}" data-td-lang="${l}">${esc(LANG_SHORT[l])}</button>`).join(' ');
+    $('td-lang-btns').innerHTML = FORMAL.map(l => `<button type="button" class="lang-btn${l === lang ? ' active' : ''}" data-td-lang="${l}">${esc(LANG_SHORT[l])}</button>`).join(' ');
     const ls = $('td-lang-sel');
     ls.title = tr('td.lang'); ls.setAttribute('aria-label', tr('td.lang'));
     ls.innerHTML = '<option value="">🥚</option>' + LANG_ORDER.filter(l => !FORMAL.includes(l)).map(l => `<option value="${l}"${l === lang ? ' selected' : ''}>${esc(LANG_NAME[l])}</option>`).join('');
@@ -2615,6 +2615,14 @@
     $('td-lang-sel').addEventListener('change', e => switchLang(e.target.value));
     $('td-lang-btns').addEventListener('click', e => { const b = e.target.closest('[data-td-lang]'); if (b) switchLang(b.getAttribute('data-td-lang')); });
     $('tools-nav-btn').addEventListener('click', e => toggleToolsNav(e));
+    // 深淺主題（UX98）：與其他工具共用 cw_theme；沒設定時跟著系統（寫法同防火牆設定產生器）
+    const applyTheme = t => { if (t) document.documentElement.setAttribute('data-theme', t); const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; $('theme-btn').textContent = dark ? '☀️' : '🌙'; };
+    let th = null; try { th = localStorage.getItem('cw_theme'); } catch (e) {}
+    applyTheme(th === 'light' || th === 'dark' ? th : null);
+    $('theme-btn').addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), next = cur === 'dark' ? 'light' : 'dark';
+      applyTheme(next); try { localStorage.setItem('cw_theme', next); } catch (e) {}
+    });
     $('td-vendor').addEventListener('change', () => { $('td-model-q').value = ''; fillModels(); fillCustom(); refreshAddMembers(); });
     $('td-model-q').addEventListener('input', () => { fillModels(); refreshAddMembers(); });
     // 存檔／刪除自訂型號後：重填型號選單（剛存的直接選取），已放在畫布上的設備重畫

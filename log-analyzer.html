@@ -41,7 +41,7 @@ body[data-theme="light"]{
   --green:#047857;--red:#b91c1c;--yellow:#92400e;--purple:#7c3aed;--orange:#c2410c;
 }
 *{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans TC',system-ui,sans-serif;font-size:13px;min-height:100vh;}
+body{background:var(--bg);color:var(--text);font-family:var(--tk-font);font-size:13px;min-height:100vh;}
 ::-webkit-scrollbar{width:6px;height:6px}
 ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
 #topbar{display:flex;align-items:center;gap:12px;padding:14px 20px;background:var(--surface);border-bottom:1px solid var(--border);flex-wrap:wrap}
@@ -49,8 +49,6 @@ body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans TC',syste
 #topbar .sub{font-size:11px;color:var(--text-dim);width:100%;order:99}
 .lang-bar{display:flex;gap:3px;align-items:center;flex-wrap:wrap}
 @media(max-width:600px){#topbar h1{flex:1 1 100%}}
-.lang-btn{padding:3px 7px;border-radius:4px;border:1px solid var(--border2);background:transparent;color:var(--text-dim);font-size:11px;font-family:inherit;cursor:pointer;transition:all .15s}
-.lang-btn.active{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
 .lang-btn.hidden{display:none}
 #lang-tlh{border-color:#c0392b;color:#e74c3c}
 #lang-tlh:hover,#lang-tlh.active{border-color:#e74c3c;color:#ff6b6b;box-shadow:0 0 8px rgba(231,76,60,.4)}
@@ -60,7 +58,7 @@ body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans TC',syste
 .egg-toast{position:fixed;top:-60px;left:50%;transform:translateX(-50%);z-index:99999;background:var(--surface2);border:1px solid var(--accent);border-radius:10px;padding:12px 22px;font-size:14px;font-weight:600;color:var(--text);box-shadow:0 4px 24px rgba(0,200,240,.3);pointer-events:none;white-space:nowrap;transition:top .4s cubic-bezier(.34,1.56,.64,1),opacity .4s}
 .egg-toast.show{top:70px}
 .matrix-overlay{position:fixed;inset:0;z-index:9998;overflow:hidden;background:rgba(8,12,23,.9);cursor:pointer}
-.matrix-col{position:absolute;top:0;display:flex;flex-direction:column;gap:4px;font-family:'JetBrains Mono',monospace;font-size:10px;white-space:nowrap;line-height:1.4}
+.matrix-col{position:absolute;top:0;display:flex;flex-direction:column;gap:4px;font-family:var(--tk-mono);font-size:10px;white-space:nowrap;line-height:1.4}
 @keyframes matrixDrop{0%{transform:translateY(-120%)}100%{transform:translateY(110vh)}}
 #disclaimer{background:rgba(245,158,11,.12);border-bottom:1px solid var(--border);color:var(--yellow);font-size:11px;padding:6px 20px}
 #content{max-width:1100px;margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:16px}
@@ -75,7 +73,7 @@ body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans TC',syste
 #deid-summary{display:none;flex-wrap:wrap;gap:8px;padding:10px 14px;margin-top:10px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-size:12px;color:var(--text-dim)}
 #deid-summary .sum-item{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;background:rgba(0,200,240,.08);color:var(--accent);font-weight:600}
 #deid-summary .sum-label{color:var(--text-dim);font-weight:400}
-textarea.paste{width:100%;min-height:110px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:11px;resize:vertical}
+textarea.paste{width:100%;min-height:110px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font-family:var(--tk-mono);font-size:11px;resize:vertical}
 .btn{padding:6px 14px;border-radius:6px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-size:11px;cursor:pointer;font-family:inherit}
 .btn:hover{border-color:var(--accent);color:var(--accent)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#04121c;font-weight:600}
@@ -203,7 +201,9 @@ body[data-theme="light"] .conf-tag.confirmed{color:#047857}
 .ls-link{font-size:11px;color:var(--accent);text-decoration:none;white-space:nowrap;margin-right:4px}
 .fwq-btn:hover{opacity:1}
 .fwww-btn{display:block;margin:0 0 4px;padding:3px 8px;border:1px solid var(--accent);border-radius:4px;background:transparent;color:var(--accent);font-size:11px;cursor:pointer}.fwww-btn:hover{background:var(--surface2)}
-.rel-btn{background:var(--surface2,transparent);border:1px solid var(--border,#888);border-radius:10px;cursor:pointer;font-size:11px;padding:0 6px;color:inherit}
+.rel-btn{background:var(--surface2,transparent);border:1px solid var(--border,#888);border-radius:10px;cursor:pointer;font-size:11px;padding:0 8px;color:inherit}
+/* UX98：表格小按鈕統一用 sm 高度 */
+.rel-btn,.note-btn,.fwq-btn{min-height:var(--tk-h-sm);min-width:var(--tk-h-sm)}
 .note-btn:hover{opacity:.8}
 .note-btn.has-note{opacity:1;filter:drop-shadow(0 0 2px var(--accent))}
 
@@ -253,8 +253,8 @@ section.card{scroll-margin-top:64px}
   <span class="lang-egg" id="egg-alpaca">🦙</span>
   <span class="lang-egg" id="egg-yanse">😮‍💨</span>
   <span class="lang-egg" id="egg-wuxia">⚔️</span>
-  <button id="theme-btn" onclick="toggleTheme()" title="切換明/暗模式" style="background:none;border:1px solid var(--border);border-radius:6px;color:var(--text-dim);cursor:pointer;font-size:14px;padding:3px 8px;margin-left:6px;line-height:1">☀️</button>
-  <button id="tools-nav-btn" onclick="toggleToolsNav(event)" title="切換工具" style="background:none;border:1px solid var(--border);border-radius:6px;color:var(--text-dim);cursor:pointer;font-size:14px;padding:3px 8px;margin-left:6px;line-height:1">🧭</button>
+  <button id="theme-btn" onclick="toggleTheme()" title="切換明/暗模式" style="margin-left:6px">☀️</button>
+  <button id="tools-nav-btn" onclick="toggleToolsNav(event)" title="切換工具" style="margin-left:6px">🧭</button>
   <div id="tools-nav-panel" style="display:none"></div>
   <div class="sub" id="app-sub"></div>
 </header>

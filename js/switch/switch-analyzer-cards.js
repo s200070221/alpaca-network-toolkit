@@ -60,7 +60,7 @@ function renderEolCard(){
   let h=`<div id="eol-card" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;margin-top:16px">
     <div style="font-size:14px;font-weight:600;margin-bottom:6px">${esc(tr('eol.title'))}</div>
     <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px;white-space:pre-line">${esc(tr('eol.hint'))}</div>
-    <textarea id="eol-text" spellcheck="false" placeholder="vendor,model,version,end_of_sale,end_of_support,note" style="width:100%;height:100px;box-sizing:border-box;font-family:Menlo,'Courier New',monospace;font-size:11px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px">${esc(text)}</textarea>
+    <textarea id="eol-text" spellcheck="false" placeholder="vendor,model,version,end_of_sale,end_of_support,note" style="width:100%;height:100px;box-sizing:border-box;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px">${esc(text)}</textarea>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
       <button style="${btn}" onclick="eolSave(document.getElementById('eol-text').value);navGo('inventory')">${esc(tr('eol.run_btn'))}</button>
       <label style="${btn2}">${esc(tr('eol.upload_btn'))}<input type="file" accept=".csv,.txt" style="display:none" onchange="eolReadFile(this)"></label>
@@ -120,7 +120,7 @@ function vulnCardHead(cardId,textId,applyFn){
     <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">${esc(tr('vuln.hint'))}</div>
     ${VulnCheck.BUILTIN_ASOF?`<div style="font-size:11px;padding:6px 10px;margin-bottom:8px;background:var(--surface);border-left:3px solid var(--orange,#f59e0b);border-radius:4px">${esc(tr('vuln.builtin_asof').replace('{date}',VulnCheck.BUILTIN_ASOF).replace('{n}',(VulnCheck.BUILTIN||[]).length))}</div>`:''}
     ${(()=>{const a=VulnCheck.asofAgeDays?VulnCheck.asofAgeDays(VulnCheck.BUILTIN_ASOF):null;return a!==null&&a>VulnCheck.STALE_DAYS?`<div data-vuln-stale style="font-size:12px;padding:6px 10px;margin-bottom:8px;border-left:3px solid var(--red,#ef4444);color:var(--red,#ef4444);font-weight:600">${esc(tr('vuln.stale').replace('{n}',a))}</div>`:'';})()}
-    <textarea id="${textId}" spellcheck="false" placeholder="${esc(VulnCheck.CSV_HEADER)}" style="width:100%;height:100px;box-sizing:border-box;font-family:Menlo,'Courier New',monospace;font-size:11px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px">${esc(vulnLoadText())}</textarea>
+    <textarea id="${textId}" spellcheck="false" placeholder="${esc(VulnCheck.CSV_HEADER)}" style="width:100%;height:100px;box-sizing:border-box;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px">${esc(vulnLoadText())}</textarea>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
       <button style="${btn}" onclick="${applyFn}()">${esc(tr('vuln.apply'))}</button>
       <label style="${btn2}">${esc(tr('vuln.upload'))}<input type="file" accept=".csv,.txt" style="display:none" onchange="vulnReadFile(this)"></label>
@@ -207,7 +207,7 @@ function swShowverBox(ver){
   const btn2='background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 14px;font-size:12px;cursor:pointer;margin-top:4px';
   return `<details id="vuln-showver-box" style="margin-top:8px;font-size:12px"${swShowverMiss?' open':''}><summary style="cursor:pointer;color:var(--text-dim)">${esc(tr('vuln.showver_title'))}</summary>
     <div style="margin:6px 0;color:var(--text-dim)">${esc(tr('vuln.showver_hint').replace('{cmd}',(VulnCheck.SHOW_VER_CMDS||{})[sch]||'show version'))}</div>
-    <textarea id="vuln-showver" spellcheck="false" style="width:100%;height:70px;box-sizing:border-box;font-family:Menlo,'Courier New',monospace;font-size:11px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:4px">${esc(swShowverMiss?swShowverText:'')}</textarea>
+    <textarea id="vuln-showver" spellcheck="false" style="width:100%;height:70px;box-sizing:border-box;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:4px">${esc(swShowverMiss?swShowverText:'')}</textarea>
     <button style="${btn2}" onclick="vulnAuditFromShow()">${esc(tr('vuln.showver_btn'))}</button>
     ${swShowverMiss?`<div style="color:var(--orange,#f59e0b);margin-top:4px">${esc(tr('vuln.showver_miss'))}</div>`:''}</details>`;
 }
@@ -352,7 +352,7 @@ function renderGoldenCard(){
   let h=`<div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;margin-top:16px">
     <div style="font-size:14px;font-weight:600;margin-bottom:6px">${esc(tr('gold.title'))}</div>
     <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px;white-space:pre-line">${esc(tr('gold.hint'))}</div>
-    <textarea id="gold-rules" spellcheck="false" style="width:100%;height:110px;box-sizing:border-box;font-family:Menlo,'Courier New',monospace;font-size:11px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px" oninput="goldText=this.value">${esc(goldLoadText())}</textarea>
+    <textarea id="gold-rules" spellcheck="false" style="width:100%;height:110px;box-sizing:border-box;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px" oninput="goldText=this.value">${esc(goldLoadText())}</textarea>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
       <button style="${btn}" onclick="goldRun()">${esc(tr('gold.run_btn'))}</button>
       <button style="${btn2}" onclick="goldText=tr('gold.sample_rules');goldRun()">${esc(tr('gold.sample_btn'))}</button>
@@ -453,7 +453,7 @@ function renderExplainCard(){
   let h=`<div style="padding:16px 18px;overflow-y:auto;flex:1">
     <h2 style="margin:0 0 8px">${esc(tr('ex.title'))}</h2>
     <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px">${esc(tr('ex.hint'))}</div>
-    <textarea id="ex-text" spellcheck="false" placeholder="${esc(tr('ex.ph'))}" style="width:100%;height:160px;box-sizing:border-box;font-family:Menlo,'Courier New',monospace;font-size:11px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px">${esc(exText)}</textarea>
+    <textarea id="ex-text" spellcheck="false" placeholder="${esc(tr('ex.ph'))}" style="width:100%;height:160px;box-sizing:border-box;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px">${esc(exText)}</textarea>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 14px">
       <button style="${btn}" onclick="exRun()">${esc(tr('ex.run_btn'))}</button>
       ${rawCfgText?`<button style="${btn2}" onclick="exUseLoaded()">${esc(tr('ex.use_loaded'))}</button>`:''}
@@ -467,7 +467,7 @@ function renderExplainCard(){
       h+=`<div style="font-size:12px;margin-bottom:8px;padding:6px 10px;border-left:3px solid var(--yellow);background:var(--surface2)">${esc(tr('ex.approx').replace('{vendor}',exResult.devVendor))}</div>`;
     const rows=exResult.rows.filter(r=>r.text.trim()&&(!exOnly||r.id));
     h+=`<table class="data-tbl" id="ex-table"><thead><tr><th style="width:50px">${esc(tr('ex.col_line'))}</th><th>${esc(tr('ex.col_code'))}</th><th>${esc(tr('ex.col_explain'))}</th></tr></thead><tbody>`;
-    h+=rows.map(r=>`<tr><td style="color:var(--text-muted)">${r.line}</td><td style="font-family:Menlo,'Courier New',monospace;font-size:11px;white-space:pre-wrap">${esc(r.text)}</td><td style="font-size:12px">${r.id?esc(tr('ex.'+r.id)):''}</td></tr>`).join('');
+    h+=rows.map(r=>`<tr><td style="color:var(--text-muted)">${r.line}</td><td style="font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11px;white-space:pre-wrap">${esc(r.text)}</td><td style="font-size:12px">${r.id?esc(tr('ex.'+r.id)):''}</td></tr>`).join('');
     h+='</tbody></table>';
   }
   return h+'</div>';
@@ -489,7 +489,7 @@ function renderEndpointCard(){
   let h=`<div style="padding:16px 18px;overflow-y:auto;flex:1">
     <h2 style="margin:0 0 8px">${esc(tr('ep.title'))}</h2>
     <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px">${esc(tr('ep.hint'))}</div>
-    <textarea id="ep-text" spellcheck="false" style="width:100%;height:160px;box-sizing:border-box;font-family:Menlo,'Courier New',monospace;font-size:11px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px" oninput="epText=this.value">${esc(epText)}</textarea>
+    <textarea id="ep-text" spellcheck="false" style="width:100%;height:160px;box-sizing:border-box;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px" oninput="epText=this.value">${esc(epText)}</textarea>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 14px">
       <button style="${btn}" onclick="epParse(true)">${esc(tr('ep.parse_btn'))}</button>
       <button style="${btn2}" onclick="epLoadSample()">${esc(tr('btn.loadSample'))}</button>
@@ -678,7 +678,7 @@ function renderDiffCard(){
       <button style="align-self:flex-end;background:var(--accent);color:#fff;border:none;border-radius:6px;padding:7px 18px;font-size:12px;cursor:pointer" onclick="performDiff()">${esc(tr('diff.runBtn'))}</button>
     </div>
     <div id="diff-impact"></div>
-    <div id="diff-result" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;max-height:520px;overflow-y:auto;font-family:Menlo,'Courier New',monospace;font-size:11px;line-height:1.5"></div>
+    <div id="diff-result" style="display:none;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px;max-height:520px;overflow-y:auto;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11px;line-height:1.5"></div>
   </div>`;
 }
 function performDiff(){

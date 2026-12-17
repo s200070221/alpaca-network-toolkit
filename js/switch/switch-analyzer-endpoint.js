@@ -636,7 +636,7 @@ body{font-family:system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",san
 h1{font-size:14pt;margin:0 0 2px}.meta{color:#444;margin-bottom:8px}
 table{border-collapse:collapse;width:100%}th,td{border:1px solid #888;padding:3px 5px;vertical-align:top;text-align:left}
 th{background:#eee}thead{display:table-header-group}tr{page-break-inside:avoid;break-inside:avoid}
-td.port{font-family:ui-monospace,Consolas,monospace;font-weight:600;white-space:nowrap}td.ep,td.neighbor{font-family:ui-monospace,Consolas,monospace;font-size:8pt}
+td.port{font-family:ui-monospace,Consolas,Menlo,monospace;font-weight:600;white-space:nowrap}td.ep,td.neighbor{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:8pt}
 th.chk,td.chk{width:5%;text-align:center}th.note,td.note{width:16%}
 .bar{margin-bottom:8px}@media print{.bar{display:none}body{margin:0}}
 </style></head><body>

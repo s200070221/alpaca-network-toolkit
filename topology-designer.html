@@ -19,15 +19,14 @@
 <title>拓樸設計（試作）</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
 <style>
-:root{--surface:var(--card);--surface2:var(--chip);--text-dim:var(--dim);--bg:#f5f6f8;--card:#fff;--text:#1f2328;--dim:#59636e;--border:#d0d7de;--accent:#0969da;--accent-solid:#0969da;--lag:#7c3aed;--green:#116329;--red:#cf222e;--yellow:#9a6700;--chip:#eef1f4}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0d1117;--card:#161b22;--text:#e6edf3;--dim:#9198a1;--border:#30363d;--accent:#4493f8;--accent-solid:#1f6feb;--lag:#c084fc;--green:#3fb950;--red:#f85149;--yellow:#d29922;--chip:#21262d}}
-:root[data-theme="dark"]{--bg:#0d1117;--card:#161b22;--text:#e6edf3;--dim:#9198a1;--border:#30363d;--accent:#4493f8;--accent-solid:#1f6feb;--lag:#c084fc;--green:#3fb950;--red:#f85149;--yellow:#d29922;--chip:#21262d}
+:root{--surface:var(--card);--surface2:var(--chip);--text-dim:var(--dim);--bg:#f0f4f8;--card:#fff;--text:#1e293b;--dim:#475569;--border:#cbd5e1;--accent:#007396;--accent-solid:#007396;--lag:#7c3aed;--green:#047857;--red:#b91c1c;--yellow:#92400e;--chip:#e8f0f8;--on-accent:#fff;--border2:#94a3b8}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#080c17;--card:#0f1629;--text:#dde8f5;--dim:#94a3b8;--border:#1e3a5f;--accent:#00c8f0;--accent-solid:#00c8f0;--lag:#c084fc;--green:#10b981;--red:#f87171;--yellow:#f59e0b;--chip:#162035;--on-accent:#04121a;--border2:#243d63}}
+:root[data-theme="dark"]{--bg:#080c17;--card:#0f1629;--text:#dde8f5;--dim:#94a3b8;--border:#1e3a5f;--accent:#00c8f0;--accent-solid:#00c8f0;--lag:#c084fc;--green:#10b981;--red:#f87171;--yellow:#f59e0b;--chip:#162035;--on-accent:#04121a;--border2:#243d63}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,-apple-system,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif}
-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--card)}
-header h1{font-size:18px;margin:0;flex:1;min-width:200px}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 var(--tk-font)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--card)}
+header h1{font-size:18px;margin:0}
 .td-hdr{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.td-hdr .btn.active{background:var(--accent-solid);border-color:var(--accent-solid);color:#fff;font-weight:600}
 #td-lang-sel{font-size:12px;padding:2px 4px;max-width:120px;field-sizing:content}
 .tb-menu-note{display:block;padding:6px 10px 4px;font-size:11px;color:var(--dim);border-top:1px solid var(--border);margin-top:4px}
 main{max-width:1100px;margin:0 auto;padding:16px}
@@ -36,7 +35,7 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 .hint{color:var(--dim);font-size:13px;margin:4px 0 8px}
 .notice{border-left:4px solid var(--yellow);padding:8px 12px;background:var(--chip);border-radius:4px;font-size:13px}
 .btn{border:1px solid var(--border);background:var(--chip);color:var(--text);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
-.btn.primary{background:var(--accent-solid);border-color:var(--accent-solid);color:#fff}
+.btn.primary{background:var(--accent-solid);border-color:var(--accent-solid);color:var(--on-accent)}
 .btn-sm{padding:2px 8px;font-size:12px}
 .btn:disabled{opacity:.45;cursor:default}
 .row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin:6px 0}
@@ -53,7 +52,7 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{border-bottom:1px solid var(--border);padding:5px 8px;text-align:left;vertical-align:top}
 th{color:var(--dim);font-weight:600;white-space:nowrap}
-.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.mono{font-family:var(--tk-mono);font-size:12px}
 #td-canvas{overflow-x:auto}
 /* UX70：窄螢幕畫布縮到符合寬度，按「放大檢視」改回 900px 寬並橫向捲動 */
 #td-canvas.td-zoomed svg{min-width:900px}
@@ -107,10 +106,11 @@ tr[data-td-lag-head] td{background:var(--chip);font-size:12px}
 </head>
 <body>
 <header>
-  <h1><span data-td-i18n="td.title"></span> <span class="exp-badge" data-experimental>🧪 <span data-td-i18n="td.experimental"></span></span></h1>
+  <div class="tk-hdr-brand"><span class="tk-hdr-icon" aria-hidden="true">✏️</span><div class="tk-hdr-text"><h1><span data-td-i18n="td.title"></span> <span class="exp-badge" data-experimental>🧪 <span data-td-i18n="td.experimental"></span></span></h1><p class="tk-hdr-sub" data-td-i18n="td.subtitle"></p></div></div>
   <div class="td-hdr">
     <span id="td-lang-btns"></span>
     <select id="td-lang-sel"></select>
+    <button class="btn btn-sm" id="theme-btn" type="button">🌙</button>
     <button class="btn btn-sm" id="tools-nav-btn" type="button">🧭</button>
   </div>
   <div id="tools-nav-panel" style="display:none"></div>

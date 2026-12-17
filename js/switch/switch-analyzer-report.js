@@ -674,7 +674,7 @@ function renderVC(){
     ports:parsed.interfaces.filter(ii=>{
       const mid=m.id; return ii.type==='physical'&&(ii.name.startsWith('ge-'+mid+'/')||ii.name.startsWith('xe-'+mid+'/')||ii.name.startsWith('et-'+mid+'/'));
     }).length}));
-  let svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="font-family:'IBM Plex Sans TC','JetBrains Mono',sans-serif;max-width:100%">
+  let svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="font-family:system-ui,-apple-system,Segoe UI,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;max-width:100%">
 <defs><marker id="vcarr" markerWidth="7" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="${tc}" opacity=".8"/></marker>
 <filter id="vcglow"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
 <rect width="${W}" height="${H}" fill="#080c17" rx="12"/>
@@ -924,7 +924,7 @@ th{background:#2c3e50;color:#fff;padding:9px 10px;text-align:left;font-weight:60
 td{padding:8px 10px;border-bottom:1px solid #eee;vertical-align:top;word-break:break-word;overflow-wrap:break-word}
 tr:nth-child(even) td{background:#f9fafb}
 tr:hover td{background:#edf2f7}
-.mono{font-family:'Courier New',monospace;font-size:12px}
+.mono{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12px}
 .badge{display:inline-block;padding:1px 8px;border-radius:4px;font-size:11px;font-weight:700;white-space:nowrap}
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .badge-allow{background:#d1fae5;color:#065f46}.badge-deny{background:#fee2e2;color:#991b1b}

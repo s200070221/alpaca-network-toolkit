@@ -1467,10 +1467,10 @@ function buildConvReportHtml(info){
   let h=`<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>${e(tr('crpt.title'))}</title><style>
 :root{--text:#1f2937;--text-dim:#6b7280;--border:#d1d5db;--surface2:#f9fafb;--green:#15803d;--orange:#b45309;--red:#b91c1c}
-body{font-family:system-ui,'Noto Sans TC',sans-serif;color:var(--text);margin:24px;font-size:13px;line-height:1.5}
+body{font-family:system-ui,-apple-system,Segoe UI,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;color:var(--text);margin:24px;font-size:13px;line-height:1.5}
 h1{font-size:20px}h2{font-size:15px;margin-top:22px;border-bottom:1px solid var(--border);padding-bottom:4px}
 table,.data-tbl{border-collapse:collapse;margin:6px 0}th,td{border:1px solid var(--border);padding:4px 8px;text-align:left;vertical-align:top}
-th{background:var(--surface2)}.mono,code{font-family:Consolas,monospace;font-size:12px}.dim{color:var(--text-dim)}.warn{color:var(--orange)}
+th{background:var(--surface2)}.mono,code{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12px}.dim{color:var(--text-dim)}.warn{color:var(--orange)}
 </style></head><body><h1>${e(tr('crpt.title'))}</h1><p class="dim">${e(tr('crpt.disclaimer'))}</p>
 <table>${meta.map(([k,v])=>`<tr><th>${e(k)}</th><td>${e(v)}</td></tr>`).join('')}</table>`;
   h+=sec(tr('pm.title'),info.rows&&info.rows.length

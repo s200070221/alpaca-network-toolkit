@@ -1410,7 +1410,7 @@ function buildCasePackHtml(m) {
 <title>${esc(m.title || L.title)}</title>
 <style>body{font-family:system-ui,"Microsoft JhengHei",sans-serif;margin:24px;color:#1e293b;background:#fff}h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:22px 0 8px;border-bottom:1px solid #cbd5e1;padding-bottom:4px}
 table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid #cbd5e1;padding:4px 6px;text-align:left;vertical-align:top}th{background:#f1f5f9}
-.mono{font-family:Consolas,Menlo,monospace;word-break:break-all}.sev{color:#fff;border-radius:3px;padding:1px 6px;font-size:11px}.mitre{background:#e0e7ff;color:#3730a3;border-radius:3px;padding:0 4px;font-size:11px}
+.mono{font-family:ui-monospace,Consolas,Menlo,monospace;word-break:break-all}.sev{color:#fff;border-radius:3px;padding:1px 6px;font-size:11px}.mitre{background:#e0e7ff;color:#3730a3;border-radius:3px;padding:0 4px;font-size:11px}
 .meta{color:#475569;font-size:12px}.note{color:#475569;font-size:12px}.summary{white-space:pre-wrap;background:#f8fafc;border-left:3px solid #6366f1;padding:8px 10px;font-size:13px}</style>
 </head><body>
 <h1>${esc(m.title || L.title)}</h1>

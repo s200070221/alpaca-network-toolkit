@@ -1049,13 +1049,13 @@
     // 貼上 show version 輸出讀出完整版本（XN141）：讀出的版本寫回上方版本欄的同一份記憶體值
     if (V.versionFromText && (V.SHOW_VER_SCHEMES || []).includes(sch)) h += `<details id="vuln-showver-box" style="margin:0 0 8px;font-size:11px"${st.showverMiss ? ' open' : ''}><summary style="cursor:pointer;color:var(--text-dim)">${esc(tr('vuln.showver_title'))}</summary>` +
       `<div style="margin:6px 0;color:var(--text-dim)">${esc(tr('vuln.showver_hint').replace('{cmd}', (V.SHOW_VER_CMDS || {})[sch] || 'show version'))}</div>` +
-      `<textarea id="vuln-showver" spellcheck="false" style="width:100%;height:70px;box-sizing:border-box;font-family:Menlo,'Courier New',monospace;font-size:11px;${inp}">${esc(st.showverMiss ? st.showverText || '' : '')}</textarea>` +
+      `<textarea id="vuln-showver" spellcheck="false" style="width:100%;height:70px;box-sizing:border-box;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11px;${inp}">${esc(st.showverMiss ? st.showverText || '' : '')}</textarea>` +
       `<button class="btn btn-ghost btn-sm" style="margin-top:4px" onclick="window._fwVulnFromShow()">${esc(tr('vuln.showver_btn'))}</button>` +
       (st.showverMiss ? `<div style="color:var(--orange,#f59e0b);margin-top:4px">${esc(tr('vuln.showver_miss'))}</div>` : '') + '</details>';
     if (!V.parseDevice(sch, ver)) h += `<div style="font-size:11px;color:var(--orange,#f59e0b);margin-bottom:6px">${esc(tr(sch === 'fortios' && /^\d+\.\d{2}\b/.test(fw) ? 'vuln.version_fortios_short' : 'vuln.version_missing'))}</div>`;
     // Check Point：設定檔只有 train（R81.20），依 Jumbo Hotfix Take 判斷的漏洞需補填 Take（XN42）
     else if (sch === 'gaia' && V.parse(sch, ver).take == null) h += `<div style="font-size:11px;color:var(--orange,#f59e0b);margin-bottom:6px">${esc(tr('vuln.version_gaia_take'))}</div>`;
-    h += `<textarea id="vuln-text" spellcheck="false" placeholder="${esc(V.CSV_HEADER)}" style="width:100%;height:90px;box-sizing:border-box;font-family:Menlo,'Courier New',monospace;font-size:11px;${inp}">${esc(st.text || '')}</textarea>`;
+    h += `<textarea id="vuln-text" spellcheck="false" placeholder="${esc(V.CSV_HEADER)}" style="width:100%;height:90px;box-sizing:border-box;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11px;${inp}">${esc(st.text || '')}</textarea>`;
     const vs = fwVulnStatus(p, { vulnText: st.text, vulnVersion: st.version });
     if (vs.errors.length) h += `<div style="font-size:12px;color:var(--red);margin:6px 0">${vs.errors.map(e => esc(tr('vuln.err_' + e.reason).replace('{n}', e.line))).join('<br>')}</div>`;
     const entries = vs.entries, r = vs.r;
@@ -3476,7 +3476,7 @@ function buildSuspectAcctHtml(parsed, text, remember) {
   let h = '<div id="suspect-acct-card" style="margin-top:18px;padding:14px 0 0;border-top:1px solid var(--border)">' +
     '<div style="font-size:13px;font-weight:600;margin-bottom:6px">🔎 ' + esc(tr('sacct.title')) + '</div>' +
     '<div style="font-size:11px;color:var(--text-dim);margin-bottom:8px">' + esc(tr('sacct.hint')) + '</div>' +
-    '<textarea id="fw-suspect-accts" spellcheck="false" placeholder="' + esc(tr('sacct.ph')) + '" style="width:100%;height:70px;box-sizing:border-box;font-family:Menlo,\'Courier New\',monospace;font-size:11px">' + esc(text || '') + '</textarea>' +
+    '<textarea id="fw-suspect-accts" spellcheck="false" placeholder="' + esc(tr('sacct.ph')) + '" style="width:100%;height:70px;box-sizing:border-box;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11px">' + esc(text || '') + '</textarea>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px">' +
     '<button class="btn btn-ghost btn-sm" onclick="window._fwSuspectRun()">' + esc(tr('sacct.btn')) + '</button>' +
     '<button class="btn btn-ghost btn-sm" onclick="document.getElementById(\'fw-suspect-file\').click()">' + esc(tr('sacct.file')) + '</button>' +
@@ -3511,7 +3511,7 @@ function buildFwEolHtml(parsed, text) {
     '<div style="font-size:13px;font-weight:600;margin-bottom:6px">📅 ' + esc(tr('eol.title')) + '</div>' +
     '<div style="font-size:11px;color:var(--text-dim);margin-bottom:8px;white-space:pre-line">' + esc(tr('eol.hint')) + '</div>' +
     '<div style="font-size:11px;margin-bottom:6px">' + esc([r.vendor, r.model || '-', r.version || '-'].join(' / ')) + '</div>' +
-    '<textarea id="fw-eol-text" spellcheck="false" placeholder="vendor,model,version,end_of_sale,end_of_support,note" style="width:100%;height:70px;box-sizing:border-box;font-family:Menlo,\'Courier New\',monospace;font-size:11px">' + esc(text || '') + '</textarea>' +
+    '<textarea id="fw-eol-text" spellcheck="false" placeholder="vendor,model,version,end_of_sale,end_of_support,note" style="width:100%;height:70px;box-sizing:border-box;font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11px">' + esc(text || '') + '</textarea>' +
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">' +
     '<button class="btn btn-ghost btn-sm" onclick="window._fwEolRun()">' + esc(tr('eol.run_btn')) + '</button>' +
     '<button class="btn btn-ghost btn-sm" onclick="document.getElementById(\'fw-eol-file\').click()">' + esc(tr('eol.upload_btn')) + '</button>' +

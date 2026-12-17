@@ -148,7 +148,7 @@
     document.documentElement.lang = htmlLangFor(lang);
     document.title = tr('fg.title');
     document.querySelectorAll('[data-fg-i18n]').forEach(el => { el.textContent = tr(el.getAttribute('data-fg-i18n')); });
-    $('fg-lang-btns').innerHTML = TK_LANG_BTNS.slice(0, 3).map(b => `<button type="button" class="btn btn-sm${b[0] === lang ? ' active' : ''}" data-fg-lang="${b[0]}" aria-pressed="${b[0] === lang}">${esc(b[1])}</button>`).join(' ');
+    $('fg-lang-btns').innerHTML = TK_LANG_BTNS.slice(0, 3).map(b => `<button type="button" class="lang-btn${b[0] === lang ? ' active' : ''}" data-fg-lang="${b[0]}" aria-pressed="${b[0] === lang}">${esc(b[1])}</button>`).join(' ');
     $('fg-lang-sel').innerHTML = '<option value="">🥚</option>' + TK_LANG_BTNS.slice(3).map(b => `<option value="${b[0]}"${b[0] === lang ? ' selected' : ''}>${esc(b[1])}</option>`).join('');
     if (window.renderToolkitVersion) window.renderToolkitVersion(lang);
   }

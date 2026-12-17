@@ -677,7 +677,7 @@ table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
 th{background:#2c3e50;color:#fff;padding:8px 9px;text-align:left;font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 td{padding:7px 9px;border-bottom:1px solid #eee;vertical-align:top;word-break:break-word;overflow-wrap:break-word}
 tr:nth-child(even) td{background:#f9fafb}
-.mono{font-family:'Courier New',monospace;font-size:11px}
+.mono{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:11px}
 .badge{display:inline-block;padding:1px 8px;border-radius:4px;font-size:11px;font-weight:700;color:#fff;white-space:nowrap}
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .empty{text-align:center;color:#aaa;font-style:italic;padding:16px 0}

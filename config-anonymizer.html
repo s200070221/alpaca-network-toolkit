@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'none'; frame-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'none'; frame-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <!-- preload:begin（scripts/sync_preload.py 產生，勿手改） -->
 <link rel="preload" as="script" href="js/shared/toolkit-version.js">
 <link rel="preload" as="script" href="js/shared/tk-bg.js">
@@ -18,8 +18,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>設定檔去識別化工具</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🦙</text></svg>">
-<!-- Google Fonts 不可用 @import：@import 會擋住首次繪製，連不到 fonts.googleapis.com（公司代理、受限網路）時整頁空白到逾時；改為非阻擋載入，先用系統字型顯示 -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&amp;family=IBM+Plex+Sans+TC:wght@300;400;500;700&amp;display=swap" media="print" onload="this.media='all'">
 <style>
 :root{
   --bg:#080c17;--surface:#0f1629;--surface2:#162035;--surface3:#1e2d4a;
@@ -41,7 +39,7 @@ body[data-theme="light"]{
 }
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{height:100%;overflow:hidden}
-body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans TC',system-ui,sans-serif;font-size:13px;display:flex;flex-direction:column;}
+body{background:var(--bg);color:var(--text);font-family:var(--tk-font);font-size:13px;display:flex;flex-direction:column;}
 ::-webkit-scrollbar{width:5px;height:5px}
 ::-webkit-scrollbar-track{background:var(--bg)}
 ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
@@ -52,7 +50,7 @@ body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans TC',syste
 .sidebar-logo{padding:16px 18px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;}
 .sidebar-logo .icon{width:32px;height:32px;background:linear-gradient(135deg,#00c8f0,#0080ff);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;box-shadow:0 0 14px rgba(0,200,240,.3);}
 .sidebar-logo h2{font-size:12px;font-weight:700;color:var(--text)}
-.sidebar-logo p{font-size:9px;color:var(--text-dim);font-family:'JetBrains Mono',monospace;margin-top:1px}
+.sidebar-logo p{font-size:9px;color:var(--text-dim);font-family:var(--tk-mono);margin-top:1px}
 .sidebar-nav{padding:10px 0;flex:0 0 auto}
 .nav-group{margin-bottom:2px}
 .nav-group-label{font-size:9px;text-transform:uppercase;letter-spacing:1px;color:var(--text-muted);padding:6px 16px 3px;font-weight:600;}
@@ -102,7 +100,7 @@ body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans TC',syste
    p-allow/p-deny/p-warn/p-dim 四個 class（見 status===done/error/processing 分支），但全檔案
    查無 .pill 基底樣式與這四個 variant 的任何 CSS 定義，pill 完全沒有顏色/樣式；比照
    switch_analyzer／firewall_analyzer 既有 .pill/.p-* 命名慣例補上，深色/淺色模式一併到位 */
-.pill{display:inline-block;padding:1px 7px;border-radius:5px;font-size:10px;font-family:'JetBrains Mono',monospace;font-weight:600;white-space:nowrap}
+.pill{display:inline-block;padding:1px 7px;border-radius:5px;font-size:10px;font-family:var(--tk-mono);font-weight:600;white-space:nowrap}
 .p-allow{background:rgba(16,185,129,.12);color:var(--green);border:1px solid rgba(16,185,129,.25)}
 .p-deny{background:rgba(239,68,68,.12);color:var(--red);border:1px solid rgba(239,68,68,.25)}
 .p-warn{background:rgba(245,158,11,.12);color:var(--yellow);border:1px solid rgba(245,158,11,.25)}
@@ -129,7 +127,7 @@ body[data-theme="light"] .p-dim{background:rgba(100,116,139,.18);color:#334155;b
 /* Topbar */
 #topbar{min-height:48px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;row-gap:6px;align-items:center;padding:4px 16px;gap:8px;flex-shrink:0}
 .topbar-title{font-size:14px;font-weight:700;color:var(--text);flex:1}
-.vendor-badge{padding:3px 10px;border-radius:20px;font-size:10px;font-weight:600;font-family:'JetBrains Mono',monospace;background:var(--surface2);color:var(--text-dim);border:1px solid var(--border2);}
+.vendor-badge{padding:3px 10px;border-radius:20px;font-size:10px;font-weight:600;font-family:var(--tk-mono);background:var(--surface2);color:var(--text-dim);border:1px solid var(--border2);}
 .topbar-btn{padding:5px 12px;border-radius:6px;border:1px solid var(--border2);background:transparent;color:var(--text-dim);cursor:pointer;font-size:11px;transition:all .15s;font-family:inherit}
 .topbar-btn:hover:not(:disabled){background:var(--surface2);color:var(--text)}
 .topbar-btn.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
@@ -148,7 +146,7 @@ body[data-theme="light"] .p-dim{background:rgba(100,116,139,.18);color:#334155;b
 .upload-icon{font-size:42px;margin-bottom:12px;opacity:.6}
 .upload-title{font-size:16px;font-weight:600;color:var(--text);margin-bottom:4px}
 .upload-sub{font-size:11px;color:var(--text-dim);margin-bottom:14px}
-.paste-area{width:100%;min-height:100px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:11px;resize:vertical;outline:none;line-height:1.5}
+.paste-area{width:100%;min-height:100px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font-family:var(--tk-mono);font-size:11px;resize:vertical;outline:none;line-height:1.5}
 .paste-area::placeholder{color:var(--text-muted)}
 .divider{font-size:11px;color:var(--text-muted);margin:12px 0}
 .vendor-row{display:flex;align-items:center;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap}
@@ -159,7 +157,7 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
 .anon-btn:hover{background:var(--accent2)}
 .anon-btn:disabled{opacity:.4;cursor:not-allowed}
 .upload-hint{margin-top:8px;font-size:10px;color:var(--text-muted)}
-.file-name{margin-top:8px;font-size:11px;color:var(--green);font-family:'JetBrains Mono',monospace}
+.file-name{margin-top:8px;font-size:11px;color:var(--green);font-family:var(--tk-mono)}
 
 /* Preview view */
 /* 預覽頁：上方替換統計列、下方原始／去識別化兩欄並排。原本三者同在一個橫向 flex 列裡，
@@ -169,8 +167,8 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
 .preview-pane{flex:1;display:flex;flex-direction:column;overflow:hidden;border-right:1px solid var(--border)}
 .preview-pane:last-child{border-right:none}
 .pane-header{height:36px;padding:0 14px;background:var(--surface);border-bottom:1px solid var(--border);font-size:11px;font-weight:600;color:var(--text-dim);display:flex;align-items:center;gap:8px;flex-shrink:0}
-.pane-badge{font-size:9px;padding:2px 7px;border-radius:10px;background:var(--surface2);border:1px solid var(--border2);font-family:'JetBrains Mono',monospace}
-.pane-body{flex:1;overflow:auto;font-family:'JetBrains Mono',monospace;font-size:11px;line-height:1.6;background:var(--bg)}
+.pane-badge{font-size:9px;padding:2px 7px;border-radius:10px;background:var(--surface2);border:1px solid var(--border2);font-family:var(--tk-mono)}
+.pane-body{flex:1;overflow:auto;font-family:var(--tk-mono);font-size:11px;line-height:1.6;background:var(--bg)}
 .code-line{display:flex;white-space:pre}
 .code-line .ln{min-width:44px;text-align:right;padding:0 10px 0 0;color:var(--text-muted);user-select:none;flex-shrink:0;border-right:1px solid var(--border);margin-right:10px}
 .code-line .lc{flex:1;overflow-x:visible}
@@ -186,20 +184,20 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
 .log-section h3{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;color:var(--accent)}
 .stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
 .stat-card{background:var(--surface2);border-radius:8px;padding:10px 14px;border:1px solid var(--border)}
-.stat-card .sv{font-size:24px;font-weight:700;color:var(--accent);font-family:'JetBrains Mono',monospace}
+.stat-card .sv{font-size:24px;font-weight:700;color:var(--accent);font-family:var(--tk-mono)}
 .stat-card .sl{font-size:10px;color:var(--text-dim);margin-top:2px}
 .warn-list{list-style:none;display:flex;flex-direction:column;gap:3px}
-.warn-item{padding:5px 10px;background:rgba(245,158,11,.1);border-left:3px solid var(--yellow);border-radius:0 4px 4px 0;font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--yellow)}
+.warn-item{padding:5px 10px;background:rgba(245,158,11,.1);border-left:3px solid var(--yellow);border-radius:0 4px 4px 0;font-size:11px;font-family:var(--tk-mono);color:var(--yellow)}
 .no-warn{font-size:12px;color:var(--green)}
 .vendor-info{font-size:12px;color:var(--text-dim);display:flex;align-items:center;gap:8px}
-.vendor-info .vb{padding:3px 10px;border-radius:20px;font-size:10px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.vendor-info .vb{padding:3px 10px;border-radius:20px;font-size:10px;font-weight:700;font-family:var(--tk-mono)}
 
 /* Mapping view */
 #view-mapping{overflow-y:auto;padding:20px;gap:14px}
 .mapping-section{background:var(--surface);border-radius:10px;border:1px solid var(--border);padding:16px}
 .mapping-section h3{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;color:var(--accent)}
-.map-table{width:100%;border-collapse:collapse;font-size:11px;font-family:'JetBrains Mono',monospace}
-.map-table th{padding:6px 12px;text-align:left;color:var(--text-muted);border-bottom:1px solid var(--border);font-size:10px;font-weight:600;font-family:'IBM Plex Sans TC',sans-serif}
+.map-table{width:100%;border-collapse:collapse;font-size:11px;font-family:var(--tk-mono)}
+.map-table th{padding:6px 12px;text-align:left;color:var(--text-muted);border-bottom:1px solid var(--border);font-size:10px;font-weight:600;font-family:var(--tk-font)}
 .map-table td{padding:5px 12px;color:var(--text);border-bottom:1px solid var(--border)}
 .map-table tr:last-child td{border-bottom:none}
 .map-table .arrow{color:var(--text-muted)}
@@ -214,7 +212,7 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
 @keyframes beanFall{0%{transform:translateY(0) rotate(0deg);}100%{transform:translateY(110vh) rotate(720deg);}}
 
 .matrix-overlay{position:fixed;inset:0;pointer-events:none;z-index:9998;overflow:hidden;background:rgba(8,12,23,.9);}
-.matrix-col{position:absolute;top:0;display:flex;flex-direction:column;gap:4px;font-family:'JetBrains Mono',monospace;font-size:10px;white-space:nowrap;line-height:1.4;animation:matrixDrop linear forwards;}
+.matrix-col{position:absolute;top:0;display:flex;flex-direction:column;gap:4px;font-family:var(--tk-mono);font-size:10px;white-space:nowrap;line-height:1.4;animation:matrixDrop linear forwards;}
 @keyframes matrixDrop{0%{transform:translateY(-120%);}100%{transform:translateY(110vh);}}
 
 @keyframes rainbowPulse{
@@ -245,9 +243,6 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
 
 /* ── i18n lang switcher ── */
 .lang-switcher{display:flex;flex-wrap:wrap;gap:3px;margin-right:8px;max-width:100%}
-.lang-btn{padding:3px 7px;border-radius:4px;border:1px solid var(--border2);background:transparent;color:var(--text-dim);cursor:pointer;font-size:10px;font-family:inherit;transition:all .15s}
-.lang-btn:hover{background:var(--surface2);color:var(--text)}
-.lang-btn.active{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
 
 #lang-klingon:hover,#lang-klingon.active{border-color:#e74c3c;color:#ff6b6b;box-shadow:0 0 8px rgba(231,76,60,.4)}
 
@@ -256,7 +251,7 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
 .qapla-toast{position:fixed;top:24px;left:50%;transform:translateX(-50%);
   background:#1a0a0a;border:1px solid #e74c3c;border-radius:10px;
   padding:12px 24px;z-index:99999;font-size:13px;color:#ff6b6b;
-  font-family:'JetBrains Mono',monospace;white-space:nowrap;pointer-events:none;
+  font-family:var(--tk-mono);white-space:nowrap;pointer-events:none;
   box-shadow:0 0 20px rgba(231,76,60,.4);
   animation:qapla-in .3s ease,qapla-out .4s ease 2s forwards}
 
@@ -295,7 +290,6 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
 }
 @media(max-width:380px){
   .lang-bar{gap:4px}
-  .lang-btn{padding:4px 8px;font-size:10px}
 }
 .global-tip{position:fixed;display:none;z-index:99999;pointer-events:none;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:7px 11px;font-size:11px;line-height:1.6;max-width:260px;white-space:pre-wrap;word-break:break-word;box-shadow:0 4px 14px rgba(0,0,0,.45);font-weight:400;font-family:inherit;text-transform:none;letter-spacing:0}
 /* UX44：送到其他工具選單（沿用原本綠色強調），面板內是選工具的下拉與送出按鈕 */
@@ -444,8 +438,8 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
       <div class="lang-switcher"></div><script>tkFillLangSwitcher()</script>
       <h1 class="topbar-title tb-title" data-i18n="title">設定檔去識別化工具</h1>
       <div id="vendor-badge" class="vendor-badge" style="display:none"></div>
-      <button id="theme-btn" onclick="toggleTheme()" title="切換明/暗模式" style="background:none;border:1px solid var(--border);border-radius:6px;color:var(--text-dim);cursor:pointer;font-size:14px;padding:3px 8px;margin-left:8px;line-height:1">☀️</button>
-      <button id="tools-nav-btn" onclick="toggleToolsNav(event)" title="切換工具" style="background:none;border:1px solid var(--border);border-radius:6px;color:var(--text-dim);cursor:pointer;font-size:14px;padding:3px 8px;margin-left:6px;line-height:1">🧭</button>
+      <button id="theme-btn" onclick="toggleTheme()" title="切換明/暗模式" style="margin-left:8px">☀️</button>
+      <button id="tools-nav-btn" onclick="toggleToolsNav(event)" title="切換工具" style="margin-left:6px">🧭</button>
       <div id="tools-nav-panel" style="display:none"></div>
       <button class="topbar-btn" id="btn-reset" onclick="resetAll()" disabled hidden><span data-i18n="btn.reset">重置</span></button>
       <details class="tb-menu" id="anon-export-menu" hidden><summary class="topbar-btn" data-i18n="menu.export">⬇ 匯出 ▾</summary><div class="tb-menu-panel">

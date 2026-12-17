@@ -384,7 +384,7 @@ const Reporter = (() => {
   // 報告配色（XN54）：淺色、可直接列印交給主管，比照交換器分析與 log 報告
   const REPORT_CSS_FW=`*{margin:0;padding:0;box-sizing:border-box}
 :root{--green:#047857;--teal:#0e7490;--yellow:#b45309;--orange:#c2410c;--red:#dc2626}
-body{font-family:'Noto Sans TC',system-ui,sans-serif;background:#f8f9fa;color:#1e293b;font-size:13px;padding:32px;line-height:1.5}
+body{font-family:system-ui,-apple-system,Segoe UI,Noto Sans TC,Microsoft JhengHei,PingFang TC,sans-serif;background:#f8f9fa;color:#1e293b;font-size:13px;padding:32px;line-height:1.5}
 h1{font-size:24px;font-weight:700;color:#0f172a;margin-bottom:4px;border-left:5px solid #0e7490;padding-left:12px}
 h2{font-size:17px;color:#0f172a;margin-bottom:12px;border-left:4px solid #0e7490;padding-left:10px}
 h3{font-size:14px;color:#475569;margin:10px 0 6px;font-weight:600}
@@ -409,7 +409,7 @@ td{padding:9px 14px;border-bottom:1px solid #eef2f6;vertical-align:middle;max-wi
 tr:last-child td{border-bottom:none}
 tr:nth-child(even) td{background:#f9fafb}
 td:first-child,th:first-child{padding-left:16px}
-.mono{font-family:'Courier New',monospace;font-size:12px}
+.mono{font-family:ui-monospace,Consolas,Menlo,monospace;font-size:12px}
 .badge{display:inline-block;padding:2px 7px;border-radius:5px;font-size:10px;font-family:monospace;font-weight:600}
 .badge-allow{background:#d1fae5;color:#065f46}
 .badge-deny{background:#fee2e2;color:#991b1b}
