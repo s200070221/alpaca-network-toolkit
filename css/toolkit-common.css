@@ -78,8 +78,9 @@
      語言、標題、主題、工具切換一列，動作按鈕一列可橫向捲動；韌體與時間、廠牌標籤在結果頁與摘要已有，這裡不顯示 */
   #topbar:has(#tb-actions){flex-wrap:wrap;row-gap:4px;column-gap:6px;padding:6px 10px}
   #topbar #tb-meta,#topbar:has(#tb-actions) #tb-vendor{display:none}
-  #topbar #tb-title{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #topbar #tb-actions{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;margin-left:0}
+  /* UX97：標題改為可換行（原本截成「Switch Con…」），按鈕列右緣漸層提示還能往右捲 */
+  #topbar #tb-title{flex:1 1 0;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2;font-size:13px}
+  #topbar #tb-actions{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;margin-left:0;padding-right:28px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
   #topbar #tb-actions>*{flex:none}
   /* UX61：結果上方的健康度提示列（防火牆／交換器分析的 #next-bar；log 的 .next-bar 另有換行規則）在手機寬度不換行：
      文字可縮、按鈕一列橫向捲動，避免整列佔掉四分之一個畫面；inline style 有 flex-wrap，所以加 !important */
@@ -112,3 +113,31 @@
 .tk-cmp-tbl th,.tk-cmp-tbl td{padding:3px 6px;border-bottom:1px solid var(--border,#ddd);text-align:left;overflow-wrap:anywhere}
 .tk-cmp-tbl thead th:first-child,.tk-cmp-tbl tbody th{width:28%}
 .tk-cmp-diff td{font-weight:600;color:var(--orange,#c26a00)}
+
+/* UX97：背景切換（js/shared/tk-bg.js 在 <html> 設 data-tk-bg）。內建圖案為內嵌 SVG，線條用半透明石板灰，淺色與深色共用；
+   custom 以 --tk-bg-img（上傳後縮小的 data URL）加一層 --tk-bg-fade 比例的頁面底色，確保文字可讀 */
+html[data-tk-bg="nodes"] body{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cg stroke='rgba(100,116,139,.11)' stroke-width='1'%3E%3Cline x1='30' y1='40' x2='120' y2='20'/%3E%3Cline x1='120' y1='20' x2='210' y2='70'/%3E%3Cline x1='30' y1='40' x2='70' y2='130'/%3E%3Cline x1='120' y1='20' x2='170' y2='150'/%3E%3Cline x1='70' y1='130' x2='170' y2='150'/%3E%3Cline x1='210' y1='70' x2='170' y2='150'/%3E%3Cline x1='170' y1='150' x2='240' y2='200'/%3E%3Cline x1='70' y1='130' x2='40' y2='220'/%3E%3Cline x1='40' y1='220' x2='130' y2='240'/%3E%3Cline x1='170' y1='150' x2='130' y2='240'/%3E%3Cline x1='240' y1='200' x2='130' y2='240'/%3E%3C/g%3E%3Cg fill='rgba(100,116,139,.18)'%3E%3Ccircle cx='30' cy='40' r='5'/%3E%3Ccircle cx='120' cy='20' r='3.5'/%3E%3Ccircle cx='210' cy='70' r='3.5'/%3E%3Ccircle cx='70' cy='130' r='5'/%3E%3Ccircle cx='170' cy='150' r='3.5'/%3E%3Ccircle cx='240' cy='200' r='3.5'/%3E%3Ccircle cx='40' cy='220' r='5'/%3E%3Ccircle cx='130' cy='240' r='3.5'/%3E%3C/g%3E%3C/svg%3E");background-attachment:fixed}
+html[data-tk-bg="dots"] body{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='11' cy='11' r='1.3' fill='rgba(100,116,139,.18)'/%3E%3C/svg%3E");background-attachment:fixed}
+html[data-tk-bg="circuit"] body{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg fill='none' stroke='rgba(100,116,139,.11)' stroke-width='1.2'%3E%3Cpath d='M0 30h50l20 20h40l20-20h30'/%3E%3Cpath d='M0 110h30l20-20v-20'/%3E%3Cpath d='M80 160v-40l20-20h60'/%3E%3Cpath d='M120 0v40l-20 20'/%3E%3Cpath d='M30 160v-30h40'/%3E%3C/g%3E%3Cg fill='rgba(100,116,139,.18)'%3E%3Ccircle cx='50' cy='70' r='3'/%3E%3Ccircle cx='100' cy='60' r='3'/%3E%3Ccircle cx='70' cy='130' r='3'/%3E%3Ccircle cx='110' cy='50' r='2.5'/%3E%3Ccircle cx='130' cy='30' r='2.5'/%3E%3C/g%3E%3C/svg%3E");background-attachment:fixed}
+html[data-tk-bg="custom"] body{background-image:linear-gradient(color-mix(in srgb,var(--bg) var(--tk-bg-fade,85%),transparent),color-mix(in srgb,var(--bg) var(--tk-bg-fade,85%),transparent)),var(--tk-bg-img);background-size:auto,cover;background-position:center;background-attachment:fixed}
+/* 🧭 選單底部的背景列 */
+#tools-nav-panel .tk-bg-menu{border-top:1px solid var(--border);margin-top:4px;padding:8px 6px 2px;max-width:250px}
+#tools-nav-panel .tk-bg-title{font-size:11px;font-weight:600;color:var(--text);opacity:.75;margin-bottom:6px;padding:0}
+#tools-nav-panel .tk-bg-row{display:flex;flex-wrap:wrap;gap:4px}
+#tools-nav-panel .tk-bg-opt{display:inline-block;font:inherit;font-size:11px;padding:3px 8px;margin:0;border:1px solid var(--border);border-radius:999px;background:transparent;color:var(--text);cursor:pointer;line-height:1.5}
+#tools-nav-panel .tk-bg-opt:hover{border-color:var(--accent)}
+#tools-nav-panel .tk-bg-opt.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#tools-nav-panel .tk-bg-fade{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text);margin-top:6px;padding:0}
+#tools-nav-panel .tk-bg-fade input{flex:1;accent-color:var(--accent)}
+#tools-nav-panel .tk-bg-clear{font:inherit;font-size:11px;margin-top:4px;padding:0;border:0;background:none;color:var(--text);opacity:.75;text-decoration:underline;cursor:pointer}
+#tools-nav-panel .tk-bg-msg{font-size:11px;color:var(--red,#dc2626);margin-top:4px;padding:0}
+#tools-nav-panel .tk-bg-msg:empty{display:none}
+
+/* UX97：手機寬度捲動時羊駝、口袋按鈕與頭盔淡出（js/shared/alpaca-buddy.js 加 body.tk-scrolling），頁尾留空間讓最後內容能捲到羊駝上方 */
+@media (max-width:720px){
+  #mini-alpaca,#alpaca-corner,#alpaca-buddy-mascot,#alpaca-pocket-btn,#alpaca-helmet{transition:opacity .2s}
+  body.tk-scrolling #mini-alpaca,body.tk-scrolling #alpaca-corner,body.tk-scrolling #alpaca-buddy-mascot,body.tk-scrolling #alpaca-pocket-btn,body.tk-scrolling #alpaca-helmet{opacity:.25;pointer-events:none}
+  body:has(#alpaca-buddy-room):not(:has(#app)){padding-bottom:72px}
+  .tb-menu-panel{max-width:calc(100vw - 16px)}
+  .tb-menu-panel select{max-width:100%}
+}

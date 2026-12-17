@@ -1326,7 +1326,7 @@
       const cx = pos.x, ty = pos.y;
       placed.push(boxAt(cx, ty, txt));
       return `<g data-td-lag="${xesc(lg.id)}"><rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${(x1 - x0).toFixed(1)}" height="${(y1 - y0).toFixed(1)}" rx="8" fill="none" stroke="#a855f7" stroke-width="1.5" stroke-dasharray="4 3"/>`
-        + `<text x="${cx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="#a855f7" stroke="var(--card)" stroke-width="3" paint-order="stroke">${xesc(txt)}</text></g>`;
+        + `<text x="${cx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--lag,#7c3aed)" stroke="var(--card)" stroke-width="3" paint-order="stroke">${xesc(txt)}</text></g>`;
     }).join('');
     const lines = geo.map(g => {
       if (!g) return '';
@@ -2178,7 +2178,7 @@
       const iss = idx.flatMap(k => linkIssues(D, D.links[k])), worst = ['high', 'medium', 'info'].find(lv => iss.some(x => x.level === lv));
       const st = worst ? `<span style="color:${color[worst]}">⚠ ${iss.length}</span>` : `<span style="color:var(--green)">${esc(tr('td.st_ok'))}</span>`;
       out.push(`<tr data-td-lag-head="${esc(g.id)}"><td colspan="7"><button class="btn btn-sm" data-td-lag-fold="${esc(g.id)}" aria-expanded="${folded ? 'false' : 'true'}" title="${esc(tr(folded ? 'td.unfold' : 'td.fold'))}">${folded ? '▸' : '▾'}</button> `
-        + `<b class="mono" style="color:#a855f7">${esc(lagName(g))}</b> ${esc(T('td.lag_group', { a: unitName(g.a.dev), b: unitName(g.b.dev), n: idx.length }))} · ${st}</td></tr>`);
+        + `<b class="mono" style="color:var(--lag,#7c3aed)">${esc(lagName(g))}</b> ${esc(T('td.lag_group', { a: unitName(g.a.dev), b: unitName(g.b.dev), n: idx.length }))} · ${st}</td></tr>`);
       if (!folded) idx.forEach(k => out.push(rowOf(D.links[k], k)));
     });
     return out.join('');

@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <!-- preload:begin（scripts/sync_preload.py 產生，勿手改） -->
 <link rel="preload" as="script" href="js/shared/toolkit-version.js">
+<link rel="preload" as="script" href="js/shared/tk-bg.js">
 <link rel="preload" as="script" href="js/shared/toolkit-common.js">
 <link rel="preload" as="script" href="js/shared/toolkit-data.js">
 <link rel="preload" as="script" href="js/shared/payload-sniff.js">
@@ -72,7 +73,7 @@
   --bg:#080c17;--surface:#0f1629;--surface2:#162035;--surface3:#1e2d4a;
   --border:#1e3a5f;--border2:#243d63;
   --accent:#00c8f0;--accent2:#0ea5e9;--accent3:#38bdf8;
-  --green:#10b981;--red:#ef4444;--yellow:#f59e0b;--purple:#a78bfa;--orange:#fb923c;--teal:#2dd4bf;
+  --green:#10b981;--red:#f87171;--yellow:#f59e0b;--purple:#a78bfa;--orange:#fb923c;--teal:#2dd4bf;
   --text:#dde8f5;--text-dim:#94a3b8;--text-muted:#7c8aa0;
   --comware:#00c8f0;--cisco:#1ba0d7;--aruba:#f97316;--cisco:#1ba0d7;--aruba:#f97316;--cisco:#1ba0d7;--aruba:#f97316;
   --rad:12px;
@@ -81,9 +82,9 @@ body[data-theme="light"]{
   --bg:#f0f4f8;--surface:#ffffff;--surface2:#f8fafc;--surface3:#e8f0f8;
   --border:#cbd5e1;--border2:#94a3b8;
   --text:#1e293b;--text-dim:#475569;--text-muted:#5b6b80;
-  --accent:#0090b8;--accent2:#0284c7;--accent3:#0369a1;
-  --green:#059669;--red:#dc2626;--yellow:#b45309;
-  --purple:#7c3aed;--orange:#ea580c;--teal:#0d9488;
+  --accent:#007396;--accent2:#0284c7;--accent3:#0369a1;
+  --green:#047857;--red:#b91c1c;--yellow:#92400e;
+  --purple:#7c3aed;--orange:#c2410c;--teal:#0d9488;
 }
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{height:100%;overflow:hidden}
@@ -596,6 +597,7 @@ body[data-theme="light"] .vb-cisco{color:#0b6e99}body[data-theme="light"] .vb-co
 </style>
 <link rel="stylesheet" href="css/toolkit-common.css">
 <script src="js/shared/toolkit-version.js"></script>
+<script src="js/shared/tk-bg.js"></script>
 <script src="js/shared/toolkit-common.js"></script>
 <script src="js/shared/toolkit-data.js"></script>
 <script src="js/shared/payload-sniff.js"></script>

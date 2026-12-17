@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'none'; frame-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <!-- preload:begin（scripts/sync_preload.py 產生，勿手改） -->
 <link rel="preload" as="script" href="js/shared/toolkit-version.js">
+<link rel="preload" as="script" href="js/shared/tk-bg.js">
 <link rel="preload" as="script" href="js/shared/toolkit-common.js">
 <link rel="preload" as="script" href="js/shared/toolkit-data.js">
 <link rel="preload" as="script" href="js/shared/payload-sniff.js">
@@ -63,14 +64,14 @@
 :root{
   --bg:#080c17;--surface:#0f1629;--surface2:#162035;--surface3:#1e2d4a;
   --border:#1e3a5f;--border2:#243d63;
-  --accent:#00c8f0;--accent2:#0ea5e9;--green:#10b981;--red:#ef4444;--yellow:#f59e0b;--orange:#fb923c;--teal:#2dd4bf;
-  --text:#dde8f5;--text-dim:#64748b;--text-mid:#94a3b8;
+  --accent:#00c8f0;--accent2:#0ea5e9;--green:#10b981;--red:#f87171;--yellow:#f59e0b;--orange:#fb923c;--teal:#2dd4bf;
+  --text:#dde8f5;--text-dim:#8b9ab0;--text-mid:#94a3b8;
 }
 body[data-theme="light"]{
   --bg:#f0f4f8;--surface:#ffffff;--surface2:#f8fafc;--surface3:#e8f0f8;
   --border:#cbd5e1;--border2:#94a3b8;
-  --text:#1e293b;--text-dim:#475569;--text-mid:#64748b;
-  --accent:#0090b8;--accent2:#0284c7;--green:#059669;--red:#dc2626;--yellow:#d97706;--orange:#ea580c;--teal:#0d9488;
+  --text:#1e293b;--text-dim:#475569;--text-mid:#5b6b80;
+  --accent:#007396;--accent2:#0284c7;--green:#047857;--red:#b91c1c;--yellow:#92400e;--orange:#c2410c;--teal:#0d9488;
 }
 body{background:var(--bg);color:var(--text);font-family:system-ui,'-apple-system','Segoe UI','Helvetica Neue',sans-serif;font-size:13px;min-height:100vh}
 ::-webkit-scrollbar{width:6px;height:6px}
@@ -135,7 +136,9 @@ td input.i-name{min-width:170px}
 #sec-nav .sn-title{font-weight:700;color:var(--text-dim);margin:0 0 4px 6px}
 #sec-nav a{display:block;padding:3px 6px;border-radius:4px;color:var(--text-mid);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #sec-nav a:hover{color:var(--text)}
-#sec-nav a.active{background:var(--accent);color:#fff}
+#sec-nav a.active{background:var(--accent);color:var(--bg)}
+/* UX97：淺色下綠字加深（原 #059669 在淡綠底只有 3.2:1） */
+body[data-theme="light"] #applied-model-notice{color:#047857!important}
 #sec-nav-sel{margin-left:10px;max-width:220px}
 @media(max-width:1439px){#sec-nav{display:none}}
 @media(min-width:1440px){#sec-nav-sel{display:none}}
@@ -264,6 +267,7 @@ input.valid,select.valid{border-color:var(--green)!important}
 <link rel="stylesheet" href="css/toolkit-common.css">
 <script src="https://cdn.jsdelivr.net/npm/docx@8.6.0/build/index.umd.js" integrity="sha384-4SKfH1E/s1imU9AjjNoxcGV2w4NxAzi4HDrJD7MweJJY+LZrRYDhP05DALqhQ15G" crossorigin="anonymous"></script>
 <script src="js/shared/toolkit-version.js"></script>
+<script src="js/shared/tk-bg.js"></script>
 <script src="js/shared/toolkit-common.js"></script>
 <script src="js/shared/toolkit-data.js"></script>
 <script src="js/shared/payload-sniff.js"></script>
@@ -508,7 +512,7 @@ input.valid,select.valid{border-color:var(--green)!important}
     <div id="gen-audit-result" style="margin-top:12px"></div>
   </div>
 
-  <div id="applied-model-notice" class="notice" style="display:none;white-space:pre-line;margin:16px 32px 0;padding:9px 16px;background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.3);color:#059669"></div>
+  <div id="applied-model-notice" class="notice" style="display:none;white-space:pre-line;margin:16px 32px 0;padding:9px 16px;background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.3);color:var(--green)"></div>
 
   <div class="card">
     <h2 data-i18n="sec.vlan">VLAN 設定</h2>

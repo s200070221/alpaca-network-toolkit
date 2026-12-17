@@ -273,5 +273,15 @@
   const api = { say, setDuty, refresh, togglePanel, rareRoll, _rare: rareSwap, pocket: () => pocket.map(x => x.text), classify, dutyText, TEXT, LANGS, POCKET_MAX, ACTIVE_MS,
     _reset() { pendingBubble = null; pocket.length = 0; unread = 0; duty = null; lastAct = 0; } };
   if (typeof window !== 'undefined') window.AlpacaBuddy = api;
+  // 手機寬度捲動時羊駝與口袋按鈕淡出，停止捲動 800ms 後恢復（UX97；樣式在 css/toolkit-common.css 的 body.tk-scrolling）。
+  // 捕獲階段可收到側欄版面內層容器的捲動；被動監聽不影響捲動效能
+  if (typeof document !== 'undefined' && document.addEventListener && typeof window !== 'undefined' && window.matchMedia) {
+    let scrollT = 0;
+    document.addEventListener('scroll', () => {
+      if (!window.matchMedia('(max-width:720px)').matches || !document.body) return;
+      document.body.classList.add('tk-scrolling');
+      clearTimeout(scrollT); scrollT = setTimeout(() => document.body.classList.remove('tk-scrolling'), 800);
+    }, { capture: true, passive: true });
+  }
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

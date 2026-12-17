@@ -61,6 +61,7 @@ function setLang(code) {
   renderHandoffBar();
   { const mr = document.getElementById('map-remind'); if (mr && !mr.hidden) showMapRemind(mr.dataset.batch === '1'); }
   document.documentElement.lang = htmlLangFor(code);
+  tkDocTitle(tr('title'));
   document.querySelectorAll('[data-i18n]').forEach(function(el) {
     var k = el.dataset.i18n;
     if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') el.placeholder = tr(k);

@@ -164,6 +164,7 @@ const FILES = [
   'js/shared/toolkit-version.js',
   'css/toolkit-common.css',
   'js/shared/toolkit-common.js',
+  'js/shared/tk-bg.js',
   'js/shared/toolkit-data.js',
   'js/shared/anon-core.js',
   'js/shared/vuln-check.js',

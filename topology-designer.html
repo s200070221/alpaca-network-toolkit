@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <!-- preload:begin（scripts/sync_preload.py 產生，勿手改） -->
 <link rel="preload" as="script" href="js/shared/toolkit-version.js">
+<link rel="preload" as="script" href="js/shared/tk-bg.js">
 <link rel="preload" as="script" href="js/shared/toolkit-common.js">
 <link rel="preload" as="script" href="js/generator/switch-generator-device-models.js">
 <link rel="preload" as="script" href="js/generator/switch-generator-models.js">
@@ -16,17 +17,18 @@
 <!-- preload:end -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>拓樸設計（試作）</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✏️</text></svg>">
 <style>
-:root{--surface:var(--card);--surface2:var(--chip);--text-dim:var(--dim);--bg:#f5f6f8;--card:#fff;--text:#1f2328;--dim:#59636e;--border:#d0d7de;--accent:#0969da;--green:#1a7f37;--red:#cf222e;--yellow:#9a6700;--chip:#eef1f4}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0d1117;--card:#161b22;--text:#e6edf3;--dim:#9198a1;--border:#30363d;--accent:#4493f8;--green:#3fb950;--red:#f85149;--yellow:#d29922;--chip:#21262d}}
-:root[data-theme="dark"]{--bg:#0d1117;--card:#161b22;--text:#e6edf3;--dim:#9198a1;--border:#30363d;--accent:#4493f8;--green:#3fb950;--red:#f85149;--yellow:#d29922;--chip:#21262d}
+:root{--surface:var(--card);--surface2:var(--chip);--text-dim:var(--dim);--bg:#f5f6f8;--card:#fff;--text:#1f2328;--dim:#59636e;--border:#d0d7de;--accent:#0969da;--accent-solid:#0969da;--lag:#7c3aed;--green:#116329;--red:#cf222e;--yellow:#9a6700;--chip:#eef1f4}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0d1117;--card:#161b22;--text:#e6edf3;--dim:#9198a1;--border:#30363d;--accent:#4493f8;--accent-solid:#1f6feb;--lag:#c084fc;--green:#3fb950;--red:#f85149;--yellow:#d29922;--chip:#21262d}}
+:root[data-theme="dark"]{--bg:#0d1117;--card:#161b22;--text:#e6edf3;--dim:#9198a1;--border:#30363d;--accent:#4493f8;--accent-solid:#1f6feb;--lag:#c084fc;--green:#3fb950;--red:#f85149;--yellow:#d29922;--chip:#21262d}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 system-ui,-apple-system,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 16px;border-bottom:1px solid var(--border);background:var(--card)}
 header h1{font-size:18px;margin:0;flex:1;min-width:200px}
 .td-hdr{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.td-hdr .btn.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
-#td-lang-sel{font-size:12px;padding:2px 4px;max-width:120px}
+.td-hdr .btn.active{background:var(--accent-solid);border-color:var(--accent-solid);color:#fff;font-weight:600}
+#td-lang-sel{font-size:12px;padding:2px 4px;max-width:120px;field-sizing:content}
 .tb-menu-note{display:block;padding:6px 10px 4px;font-size:11px;color:var(--dim);border-top:1px solid var(--border);margin-top:4px}
 main{max-width:1100px;margin:0 auto;padding:16px}
 .card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:14px}
@@ -34,12 +36,12 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 .hint{color:var(--dim);font-size:13px;margin:4px 0 8px}
 .notice{border-left:4px solid var(--yellow);padding:8px 12px;background:var(--chip);border-radius:4px;font-size:13px}
 .btn{border:1px solid var(--border);background:var(--chip);color:var(--text);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary{background:var(--accent-solid);border-color:var(--accent-solid);color:#fff}
 .btn-sm{padding:2px 8px;font-size:12px}
 .btn:disabled{opacity:.45;cursor:default}
 .row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin:6px 0}
 .row label{display:flex;flex-direction:column;font-size:12px;color:var(--dim);gap:2px;min-width:0}
-.txt,select{border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:6px;padding:5px 8px;font:inherit;max-width:100%}
+.txt,select,input[type=number]{border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:6px;padding:5px 8px;font:inherit;max-width:100%}
 #td-model{max-width:min(420px,100%)}
 .end{border:1px solid var(--border);border-radius:6px;padding:6px 10px}
 .end b{font-size:12px}
@@ -100,6 +102,7 @@ tr[data-td-lag-head] td{background:var(--chip);font-size:12px}
 </style>
 <link rel="stylesheet" href="css/toolkit-common.css">
 <script src="js/shared/toolkit-version.js"></script>
+<script src="js/shared/tk-bg.js"></script>
 <script src="js/shared/toolkit-common.js"></script>
 </head>
 <body>

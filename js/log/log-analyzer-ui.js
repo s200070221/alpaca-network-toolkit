@@ -1833,6 +1833,7 @@ function getRiskAsns() {
 // <html lang> 對應（2026-09-29，PB）：螢幕閱讀器依此決定朗讀語言；中文系彩蛋語言視為 zh-TW
 function renderAll() {
   document.documentElement.lang = htmlLangFor(currentLang);
+  tkDocTitle(tr('app.title'));
   renderLangBar();
   renderStatic();
   if (typeof lsRenderTrustBar === 'function' && document.getElementById('ls-trust-bar').dataset.origin) lsRenderTrustBar();

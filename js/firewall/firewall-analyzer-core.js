@@ -921,6 +921,7 @@ function setLang(code) {
   saveLangPref(code);
   window.renderToolkitVersion&&renderToolkitVersion(code);
   document.documentElement.lang = htmlLangFor(code);
+  tkDocTitle(tr('title'));
   window.FileHowto&&FileHowto.render(code);
   document.querySelectorAll('[data-i18n]').forEach(function(el) {
     var k = el.dataset.i18n;

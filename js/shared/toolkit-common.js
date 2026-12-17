@@ -114,6 +114,8 @@ function tkFillToolsNav(p) {
     }
     p.appendChild(a);
   });
+  // 背景切換（UX97，js/shared/tk-bg.js）
+  if (typeof window !== 'undefined' && typeof window.tkBgMenu === 'function') window.tkBgMenu(p);
 }
 function toggleToolsNav(e) {
   if (e) e.stopPropagation();
@@ -130,6 +132,8 @@ if (typeof document !== 'undefined' && document.addEventListener) document.addEv
 }, true);
 
 // ── 以下為防火牆／交換器分析／產生器／log／去識別化／入口頁共用的小型介面函式（RV17-C）──
+// 分頁標題跟著介面語言（UX97）；已有羊駝彩蛋的 🦙 前綴時保留
+function tkDocTitle(t){if(!t)return;document.title=(/^🦙 /.test(document.title)?'🦙 ':'')+t;}
 function toggleTheme(){setTheme(document.body.dataset.theme==='light'?'dark':'light');}
 // 第一次使用導覽已看過的工具（_netAnalyzer_tourSeen）
 function _tourSeen(){try{return JSON.parse(localStorage.getItem('_netAnalyzer_tourSeen')||'{}')||{};}catch(e){return {};}}
