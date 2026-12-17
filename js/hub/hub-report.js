@@ -103,8 +103,12 @@ function _readDesignSummary() {
   const hiRatio = arr(o.hiRatio).filter(x => x && str(x.name) && Number.isFinite(x.ratio) && x.ratio > 0).map(x => ({ name: x.name, ratio: Math.round(x.ratio * 10) / 10 }));
   const b = o.bom && typeof o.bom === 'object' ? o.bom : {};
   const bom = { links: int(b.links), optics: int(b.optics), specs: arr(b.specs).filter(x => x && typeof x.spec === 'string' && HS_OPTIC_RE.test(x.spec) && Number.isInteger(x.n) && x.n > 0).map(x => ({ spec: x.spec, n: x.n })) };
+  // XN311：存取層剩餘使用者埠（台數、總數、最少的 3 台）；格式不對整段忽略
+  const c = o.cap && typeof o.cap === 'object' ? o.cap : null;
+  const cap = c && int(c.devs) && Array.isArray(c.low) && c.low.length <= 3 && c.low.every(x => x && str(x.name) && Number.isInteger(x.free) && x.free >= 0)
+    ? { devs: int(c.devs), free: int(c.free), low: c.low.map(x => ({ name: x.name, free: x.free })) } : null;
   return { ts: Number.isFinite(o.ts) ? o.ts : 0, devices, links: int(o.links), nBreaks: Math.max(int(o.nBreaks), breaks.length), nSpof: Math.max(int(o.nSpof), spof.length),
-    breaks, spof, stpAdvice, stpMix: int(o.stpMix), ratioMax, hiRatio, bom };
+    breaks, spof, stpAdvice, stpMix: int(o.stpMix), ratioMax, hiRatio, bom, cap };
 }
 const _hsDesignOver = g => tr('hs.design').replace('{d}', g.devices).replace('{l}', g.links).replace('{b}', g.nBreaks).replace('{s}', g.nSpof);
 function _hsDesignLines(g) {
@@ -115,6 +119,7 @@ function _hsDesignLines(g) {
   if (g.stpAdvice.length) L.push('- ' + tr('hs.design_stp').replace('{list}', g.stpAdvice.map(a => `${a.root} → ${a.suggest}`).join(tr('hs.sep'))));
   if (g.stpMix) L.push('- ' + tr('hs.design_mix'));
   if (g.hiRatio.length) L.push('- ' + tr('hs.design_ratio').replace('{max}', g.ratioMax).replace('{list}', g.hiRatio.map(x => `${x.name} ${x.ratio}:1`).join(tr('hs.sep'))));
+  if (g.cap) L.push('- ' + tr('hs.design_cap').replace('{devs}', g.cap.devs).replace('{free}', g.cap.free).replace('{list}', g.cap.low.map(x => `${x.name} ${x.free}`).join(tr('hs.sep')) || '-'));
   if (g.bom.optics) L.push('- ' + tr('hs.design_optics').replace('{n}', g.bom.optics).replace('{list}', g.bom.specs.map(x => `${x.spec} ×${x.n}`).join(tr('hs.sep')) || '-'));
   L.push('', tr('hs.design_note').replace('{time}', g.ts ? new Date(g.ts).toLocaleString(tkLocale()) : '—'));
   return L.map(_hsMdLine);

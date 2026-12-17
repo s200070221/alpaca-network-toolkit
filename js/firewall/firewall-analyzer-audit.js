@@ -962,7 +962,7 @@
   function _srcLimitBasis(l) {
     return l.by === 'localin' ? 'local-in-policy' + (l.rule ? ' ' + l.rule : '') : /^pa-/.test(l.by) ? 'permitted-ip (' + (l.profile || '') + ')' : l.by === 'asa' ? l.svc + ' … ' + l.nameif : String(l.by || '');
   }
-  function buildExposedServicesHtml(res) {
+  function buildExposedServicesHtml(res, parsed) {
     let h = '<div id="expose-card" style="margin-bottom:24px"><div style="font-size:13px;font-weight:600;color:var(--teal);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)">' + esc(tr('expose.title')) + '</div>';
     h += '<div style="font-size:11px;color:var(--text-dim);margin-bottom:8px">' + esc(tr('expose.hint')) + '</div>';
     if (!res.supported) return h + '<div class="nodata" style="padding:14px 0">' + esc(tr('expose.unsupported')) + '</div></div>';
@@ -979,7 +979,17 @@
         `<td class="mono" style="font-size:11px">${x.cves.length ? x.cves.map(esc).join('<br>') : '-'}</td><td style="font-size:11px">${esc(tr('expose.act_' + x.svc))}</td></tr>`;
     });
     const tnote = (res.items.some(x => x.trust) ? ' ' + tr('expose.trust_note') : '') + (res.items.some(x => x.srcLimit) ? ' ' + tr('expose.src_limit_note') : '');
-    return h + '</tbody></table></div><div style="font-size:11px;color:var(--text-dim);margin-top:6px">' + esc(tr('expose.note') + tnote) + '</div></div>';
+    h += '</tbody></table></div><div style="font-size:11px;color:var(--text-dim);margin-top:6px">' + esc(tr('expose.note') + tnote) + '</div>';
+    // 關閉草稿（XN312）：有對外且沒有來源限制的管理服務才顯示；不支援的廠牌提示手動處理
+    const todo = res.items.filter(x => x.ext === true && !x.srcLimit && x.trust !== 'all' && FW_EXPOSE_DRAFT_TOK[x.svc]);
+    if (todo.length && parsed) {
+      const d = fwExposeDraft(parsed, res.items);
+      if (d) {
+        const note = '# ' + tr('expose.draft_note') + (d.shared.length ? '\n# ' + tr('expose.draft_shared').replace('{list}', d.shared.join(', ')) : '');
+        h += '<details class="wwan-fix" id="expose-draft" style="margin-top:8px"><summary>' + esc(tr('expose.draft_title').replace('{n}', d.ifaces)) + '</summary><pre>' + esc(note + '\n' + d.text) + '</pre><button type="button" class="btn btn-ghost btn-sm" data-wwan-copy>' + esc(tr('wwan.fix_copy')) + '</button></details>';
+      } else h += '<div id="expose-draft-manual" style="font-size:11px;color:var(--text-dim);margin-top:6px">' + esc(tr('expose.draft_manual')) + '</div>';
+    }
+    return h + '</div>';
   }
 
   // ── 韌體版本比對已知漏洞（2026-10-24，XN19）：比對邏輯在共用模組 vuln-check.js（VulnCheck），這裡只組畫面 ──
@@ -3663,6 +3673,43 @@ function buildIntelExposureHtml(r, intel, parsed) {
 // PAN-OS set 指令（rulebase security rules … disabled yes，非 vsys1 加 vsys 前綴；Panorama 不產生）、
 // Junos（deactivate security policies from-zone … policy／global policy）。其他廠牌回 null
 function _fwCliName(s) { s = String(s == null ? '' : s); return /^[\w.\-\/:]+$/.test(s) ? s : '"' + s.replace(/["\\]/g, '\\$&') + '"'; }
+// ── WAN 管理服務關閉草稿（XN312）：analyzeExposedServices() 中對外、沒有來源限制、非 trusthost 全限制的管理類服務 ──
+// FortiGate：介面 allowaccess 去掉對應項目（全部去掉時 unset）；多 VDOM 時介面在 config global。
+// Palo Alto：介面使用的管理設定檔把對應服務設為 no；同一設定檔也用在其他介面時列在 shared（會一起受影響）。其他廠牌回 null
+const FW_EXPOSE_DRAFT_TOK = { 'fg-admin': ['http', 'https'], 'fg-fgfm': ['fgfm'], 'admin-ssh': ['ssh'], 'admin-telnet': ['telnet'], 'pa-admin': ['http', 'https'] };
+function fwExposeDraft(parsed, items) {
+  const v = parsed && parsed.vendor;
+  const hit = (items || []).filter(x => x && x.ext === true && !x.srcLimit && x.trust !== 'all' && FW_EXPOSE_DRAFT_TOK[x.svc]);
+  if (!hit.length || (v !== 'FortiGate' && v !== 'PaloAlto')) return null;
+  const byIf = new Map();
+  hit.forEach(x => { if (!byIf.has(x.iface)) byIf.set(x.iface, new Set()); FW_EXPOSE_DRAFT_TOK[x.svc].forEach(t => byIf.get(x.iface).add(t)); });
+  const ifOf = n => (parsed.interfaces || []).find(i => i.name === n);
+  if (v === 'FortiGate') {
+    const multi = !!parsed._isMultiVdom, L = [];
+    if (multi) L.push('config global');
+    L.push('config system interface');
+    byIf.forEach((drop, n) => {
+      const keep = String((ifOf(n) || {}).allowaccess || '').split(/[\s,]+/).filter(t => t && t !== '-' && !drop.has(t.toLowerCase()));
+      L.push('    edit ' + _fwCliName(n), keep.length ? '        set allowaccess ' + keep.join(' ') : '        unset allowaccess', '    next');
+    });
+    L.push('end');
+    if (multi) L.push('end');
+    return { text: L.join('\n'), ifaces: byIf.size, shared: [] };
+  }
+  if (parsed.deviceInfo && parsed.deviceInfo.model === 'Panorama') return null;
+  const prof = (parsed.mgmtPlane && parsed.mgmtPlane.profiles) || {}, byProf = new Map();
+  byIf.forEach((drop, n) => {
+    const pn = (ifOf(n) || {}).allowaccess;
+    if (!pn || !Object.prototype.hasOwnProperty.call(prof, pn)) return;
+    if (!byProf.has(pn)) byProf.set(pn, new Set());
+    drop.forEach(t => { if (prof[pn][t]) byProf.get(pn).add(t); });
+  });
+  const L = [];
+  byProf.forEach((ts, pn) => ts.forEach(t => L.push('set network profiles interface-management-profile ' + _fwCliName(pn) + ' ' + t + ' no')));
+  if (!L.length) return null;
+  const shared = (parsed.interfaces || []).filter(i => byProf.has(i.allowaccess) && !byIf.has(i.name)).map(i => i.name);
+  return { text: L.join('\n'), ifaces: byIf.size, shared };
+}
 function fwDisableDraft(parsed, policies) {
   const v = parsed && parsed.vendor, list = (policies || []).filter(Boolean);
   if (!list.length) return null;

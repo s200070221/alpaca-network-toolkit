@@ -1697,7 +1697,7 @@ function onParsed(){
           ...(_fwIntel ? (() => { const _ie = analyzeIntelExposure(PARSED, _fwIntel); return [[buildIntelExposureHtml(_ie, _fwIntel, PARSED), _ie.hits.length]]; })() : []),
           [buildDuplicateHtml(_dup), _dup.length], [buildUnusedHtml(_un), _un.unusedAddrs.length + _un.unusedSvcs.length], [buildDuplicateObjectsHtml(_do), _do.length],
           [buildComplianceHtml(_co, buildFirewallAuditEvidence(_fwEvidenceSources(), _co), PARSED.vendor, _fwAuditMarks(), _fwAuditReviewer()), 1],
-          [buildExposedServicesHtml(_exp), (_exp.items || []).length],
+          [buildExposedServicesHtml(_exp, PARSED), (_exp.items || []).length],
           [buildVulnCheckHtml({ text: _fwVulnText(), version: _fwVulnVer[_acceptedRiskHost()] || '', parsed: PARSED, showverMiss: _fwShowverMiss, showverText: _fwShowverText, remember: _fwVerOn() }), 1],
           // 型號與版本限制（XN144）：只有 FortiGate；有命中才放在前面，沒有時收進沒有發現的區塊
           ...(PARSED.vendor === 'FortiGate' && window.FwModelLimits ? (() => { const _v = _fwVulnVer[_acceptedRiskHost()] || '', _ml = window.FwModelLimits.assess(PARSED, _v);

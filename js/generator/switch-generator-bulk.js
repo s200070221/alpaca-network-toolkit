@@ -192,13 +192,20 @@ function cleanWorkOrder(wo){
   // 不穩定接線（XN235）：設計頁依 log 埠事件整理，類別只收 \w{1,32}、次數非負整數，最多 50 條
   const unstable=(Array.isArray(wo.unstable)?wo.unstable:[]).slice(0,50).filter(u=>u&&typeof u==='object'&&Array.isArray(u.kinds)).map(u=>({a:end(u.a),b:end(u.b),
     kinds:u.kinds.slice(0,5).map(String).filter(k=>/^\w{1,32}$/.test(k)),count:Math.max(0,Math.floor(Number(u.count))||0)})).filter(u=>u.a.host&&u.b.host&&u.kinds.length);
-  return {cables:wo.cables.slice(0,500).filter(c=>c&&WO_OPS.includes(c.op)&&/^C\d{3,4}$/.test(String(c.id))).map(c=>{const o=c.optics&&typeof c.optics==='object'?c.optics:{},opt=v=>(typeof v==='string'&&WO_OPTIC_RE.test(v)?v:'');return {op:c.op,id:String(c.id),a:end(c.a),b:end(c.b),speed:str(c.speed,16),optics:{a:opt(o.a),b:opt(o.b)}};}),unstable};
+  // 光模組備品比例（XN310）：設計頁的 optSpare，1～100 的整數才收
+  const sr=Number(wo.spareRate),spareRate=Number.isInteger(sr)&&sr>=1&&sr<=100?sr:0;
+  return {spareRate,cables:wo.cables.slice(0,500).filter(c=>c&&WO_OPS.includes(c.op)&&/^C\d{3,4}$/.test(String(c.id))).map(c=>{const o=c.optics&&typeof c.optics==='object'?c.optics:{},opt=v=>(typeof v==='string'&&WO_OPTIC_RE.test(v)?v:'');return {op:c.op,id:String(c.id),a:end(c.a),b:end(c.b),speed:str(c.speed,16),optics:{a:opt(o.a),b:opt(o.b)}};}),unstable};
 }
 // 施工包附設計檔（XN234）：只收設計頁 buildDesign() 的 JSON（format alpaca-design、≤2MB），重新排版後放進 ZIP
 const BULK_DESIGN_MAX=2000000, BULK_DESIGN_FILE='topology-design.json';
 function cleanDesignText(t){
   if(typeof t!=='string'||!t||t.length>BULK_DESIGN_MAX)return null;
   try{ const o=JSON.parse(t); return o&&typeof o==='object'&&o.format==='alpaca-design'&&Array.isArray(o.devices)?JSON.stringify(o,null,2):null; }catch(e){ return null; }
+}
+function woOpticBuy(wo){
+  const m=new Map();
+  (wo.cables||[]).filter(c=>c.op==='add').forEach(c=>[c.optics.a,c.optics.b].filter(Boolean).forEach(x=>m.set(x,(m.get(x)||0)+1)));
+  return [...m].map(([spec,n])=>({spec,n,spare:Math.ceil(n*(wo.spareRate||0)/100)})).sort((a,b)=>(parseFloat(b.spec)||0)-(parseFloat(a.spec)||0)||(a.spec<b.spec?-1:1));
 }
 // WORK_ORDER.md：①要拉／要拆的線 ②每台檔案與增量驗證、讀回結論（下載當下的狀態文字）③建議施工順序
 function buildWorkOrderMd(wo,results,files){
@@ -208,6 +215,12 @@ function buildWorkOrderMd(wo,results,files){
     const opt=c=>[c.optics.a&&'A '+c.optics.a,c.optics.b&&'B '+c.optics.b].filter(Boolean).join(' / ')||'-';
     wo.cables.forEach(c=>L.push(`| ${tr('bulk.wo_op_'+c.op)} | ${_mdCell(c.id)} | ${_mdCell(c.a.host+' '+c.a.port)} | ${_mdCell(c.b.host+' '+c.b.port)} | ${_mdCell(c.speed||'-')} | ${_mdCell(opt(c))} |`));
   }else L.push(tr('bulk.wo_no_cables'));
+  // 光模組採購（XN310）：要拉的線兩端的光模組依規格彙總，備品＝ceil(需求×比例÷100)
+  const buy=woOpticBuy(wo);
+  if(buy.length){
+    L.push('',`### ${tr('bulk.wo_optbuy').replace('{rate}',wo.spareRate||0)}`,'',`| ${tr('bulk.wo_col_spec')} | ${tr('bulk.wo_col_need')} | ${tr('bulk.wo_col_spare')} | ${tr('bulk.wo_col_total')} |`,'|---|---|---|---|');
+    buy.forEach(x=>L.push(`| ${_mdCell(x.spec)} | ${x.n} | ${x.spare} | ${x.n+x.spare} |`));
+  }
   L.push('',`## 2. ${tr('bulk.wo_devices')}`,'',`| ${tr('bulk.wo_col_dev')} | ${tr('bulk.wo_col_files')} | ${tr('bulk.wo_col_status')} |`,'|---|---|---|');
   results.forEach(r=>{
     const base=sanitizeZipEntryName(r.name);
