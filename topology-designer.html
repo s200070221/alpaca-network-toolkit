@@ -98,6 +98,12 @@ tr[data-td-lag-head] td{background:var(--chip);font-size:12px}
 .td-devtbl td[data-label]::before{content:attr(data-label);color:var(--dim)}
 .td-devtbl .td-devact{white-space:normal;padding-top:4px}}
 
+/* XN315 列印：一律淺色（覆寫系統深色與手動深色），只留內容 */
+@media print{
+  :root,:root:not([data-theme="light"]),:root[data-theme="dark"]{--surface:var(--card);--surface2:var(--chip);--text-dim:var(--dim);--bg:#f0f4f8;--card:#fff;--text:#1e293b;--dim:#475569;--border:#cbd5e1;--accent:#007396;--accent-solid:#007396;--lag:#7c3aed;--green:#047857;--red:#b91c1c;--yellow:#92400e;--chip:#e8f0f8;--on-accent:#fff;--border2:#94a3b8}
+  .td-grid{display:block}.td-side,#td-zoom,.btn,.tb-menu{display:none!important}
+  #td-canvas svg{max-width:100%!important}
+}
 </style>
 <link rel="stylesheet" href="css/toolkit-common.css">
 <script src="js/shared/toolkit-version.js"></script>
@@ -160,6 +166,7 @@ tr[data-td-lag-head] td{background:var(--chip);font-size:12px}
       <details class="tb-menu" id="td-exp-menu"><summary class="btn" data-td-i18n="td.menu_export"></summary><div class="tb-menu-panel">
         <button type="button" id="td-save"><b data-td-i18n="td.save"></b><small data-td-i18n="td.d_save"></small></button>
         <button type="button" id="td-exp-svg"><b data-td-i18n="td.exp_svg"></b><small data-td-i18n="td.d_svg"></small></button>
+        <button type="button" id="td-exp-svg-dark"><b data-td-i18n="td.exp_svg_dark"></b><small data-td-i18n="td.d_svg_dark"></small></button>
         <button type="button" id="td-exp-drawio"><b data-td-i18n="td.exp_drawio"></b><small data-td-i18n="td.d_drawio"></small></button>
         <button type="button" id="td-exp-mmd"><b data-td-i18n="td.exp_mmd"></b><small data-td-i18n="td.d_mmd"></small></button>
         <small class="tb-menu-note" data-td-i18n="td.exp_hint"></small>

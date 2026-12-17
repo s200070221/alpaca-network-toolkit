@@ -229,6 +229,11 @@ section.card{scroll-margin-top:64px}
 #fw-draft-box{scroll-margin-top:72px}
 @media (max-width:720px){.next-bar>*{flex:none}.next-bar>[data-zero-note]{flex:1 1 100%;min-width:0}.nb-nav{margin-left:0}.nb-nav button{min-height:32px}.exp-menu[open]{flex-basis:100%}.exp-menu-panel{position:static;width:auto;margin-top:6px;box-shadow:none}.exp-menu-panel button{min-height:32px}}
 
+/* XN315 列印：一律淺色，不印上傳區、導覽卡與表格操作按鈕 */
+@media print{
+  body,body[data-theme]{--bg:#f0f4f8;--surface:#ffffff;--surface2:#f8fafc;--surface3:#e8f0f8; --border:#cbd5e1;--border2:#94a3b8; --text:#1e293b;--text-dim:#475569;--text-muted:#5b6b80; --accent:#007396;--accent2:#0284c7;--accent3:#0369a1; --green:#047857;--red:#b91c1c;--yellow:#92400e;--purple:#7c3aed;--orange:#c2410c;}
+  #import-card,#tour,#disclaimer,.note-btn,.fwq-btn,.rel-btn{display:none!important}
+}
 </style>
 <link rel="stylesheet" href="css/toolkit-common.css">
 <script src="js/shared/toolkit-version.js"></script>

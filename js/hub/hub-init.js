@@ -20,9 +20,11 @@ hubRoute();   // 首頁導引頁（UX39）：依網址 #<畫面 id> 開啟對應
     if (!el) return;
     _t.textContent = el.dataset.tip;
     _t.style.display = 'block';
-    var r = el.getBoundingClientRect(), tw = _t.offsetWidth, th = _t.offsetHeight;
+    // 字級放大（XN313）時視窗座標換回 CSS px
+    var z = typeof window.tkZoom === 'function' ? window.tkZoom() : 1;
+    var b = el.getBoundingClientRect(), r = { left: b.left / z, top: b.top / z, bottom: b.bottom / z, width: b.width / z }, tw = _t.offsetWidth, th = _t.offsetHeight;
     var x = r.left + r.width / 2 - tw / 2;
-    x = Math.max(8, Math.min(x, window.innerWidth - tw - 8));
+    x = Math.max(8, Math.min(x, window.innerWidth / z - tw - 8));
     var y = r.top - th - 8;
     _t.style.left = x + 'px';
     _t.style.top = (y < 8 ? r.bottom + 8 : y) + 'px';

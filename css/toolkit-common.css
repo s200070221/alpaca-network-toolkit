@@ -159,3 +159,22 @@ html[data-tk-bg="custom"] body{background-image:linear-gradient(color-mix(in srg
   .tb-menu-panel{max-width:calc(100vw - 16px)}
   .tb-menu-panel select{max-width:100%}
 }
+
+/* XN313 字級：整頁縮放（各頁字級寫死 px，用 zoom 一次處理）；浮動面板定位以 tkZoom() 換算 */
+html[data-tk-scale="sm"]{zoom:.9}
+html[data-tk-scale="lg"]{zoom:1.15}
+
+/* XN314 減少動態：系統要求或 🧭 選單開啟時，動畫與轉場幾乎立即結束 */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+html[data-tk-motion="reduce"] *,html[data-tk-motion="reduce"] *::before,html[data-tk-motion="reduce"] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+
+/* XN315 列印：不印背景圖案、頁首控制項、切換工具選單與羊駝；卡片不跨頁斷開；字級縮放不帶進列印 */
+@media print{
+  html{zoom:1!important}
+  html[data-tk-bg] body{background-image:none!important}
+  #theme-btn,#tools-nav-btn,#tools-nav-panel,.lang-btn,.lang-switcher,.lang-bar,.tb-menu,#td-lang-sel,#fg-lang-sel,#lang-sel,
+  #mini-alpaca,#alpaca-corner,#alpaca-buddy-mascot,#alpaca-buddy-room,#alpaca-pocket-btn,#alpaca-helmet,#alpaca-panel,#alpaca-bubble,.egg-toast{display:none!important}
+  .card{break-inside:avoid}
+}

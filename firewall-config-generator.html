@@ -82,6 +82,12 @@ select.bad-port{border-color:var(--red);color:var(--red)}
   .tbl-wrap td{border:0;padding:0;min-width:0}.tbl-wrap td::before{content:attr(data-label);display:block;font-size:11px;color:var(--dim)}
   .tbl-wrap td .txt,.tbl-wrap td .w-s,.tbl-wrap td .w-l,.tbl-wrap td .txt[list],td select[data-k=kind]{min-width:0;width:100%}
   .tbl-wrap td.fg-del{grid-column:1/-1;text-align:right}}
+/* XN315 列印：一律淺色（覆寫系統深色與手動深色），只留內容 */
+@media print{
+  :root,:root:not([data-theme="light"]),:root[data-theme="dark"]{--bg:#f0f4f8;--card:#fff;--text:#1e293b;--dim:#475569;--border:#cbd5e1;--accent:#007396;--accent-solid:#007396;--green:#047857;--red:#b91c1c;--yellow:#92400e;--chip:#e8f0f8;--on-accent:#fff;--border2:#94a3b8}
+  .btn,.fg-hdr,.tk-hdr-sub{display:none!important}
+  pre#fg-out{max-height:none!important;overflow:visible!important;white-space:pre-wrap;word-break:break-all}
+}
 </style>
 <link rel="stylesheet" href="css/toolkit-common.css">
 <script src="js/shared/toolkit-version.js"></script>

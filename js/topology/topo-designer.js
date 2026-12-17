@@ -1374,13 +1374,19 @@
   }
 
   // ── 匯出（XN203）：只含名稱、廠牌、型號、埠與模式／VLAN，不含位址 ──
-  // 獨立 SVG：畫布的 CSS 變數換成固定的淺色配色，下載後直接開啟也正確
-  const FILE_COLORS = { bg: '#ffffff', card: '#ffffff', text: '#1f2328', dim: '#59636e', border: '#d0d7de', accent: '#0969da', chip: '#eef1f4' };
-  function designToSvg(d, T) {
-    const H = canvasH(d);
+  // 獨立 SVG：畫布的 CSS 變數換成固定配色，下載後直接開啟也正確；淺色與深色（XN316）兩組，色票與頁面相同
+  const FILE_COLORS = {
+    light: { bg: '#ffffff', card: '#ffffff', text: '#1e293b', dim: '#475569', border: '#cbd5e1', accent: '#007396', chip: '#e8f0f8', lag: '#7c3aed' },
+    dark: { bg: '#080c17', card: '#0f1629', text: '#dde8f5', dim: '#94a3b8', border: '#1e3a5f', accent: '#00c8f0', chip: '#162035', lag: '#c084fc' }
+  };
+  function designToSvg(d, T, theme) {
+    const C = FILE_COLORS[theme === 'dark' ? 'dark' : 'light'], H = canvasH(d);
     const body = canvasSvg(d, null, T || (k => k)).replace(/^<svg[^>]*>/, '');
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CANVAS_W} ${H}" width="${CANVAS_W}" height="${H}" font-family="sans-serif" color="${FILE_COLORS.text}">`
-      + body.replace(/var\(--([a-z]+)\)/g, (m, k) => FILE_COLORS[k] || FILE_COLORS.text).replace(/currentColor/g, FILE_COLORS.text).replace(/ style="cursor:grab"/g, '') + '\n';
+    // var(--x) 與帶預設值的 var(--x,#色碼) 都換成固定色；沒有對應色時用預設值，再沒有就用文字色
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${CANVAS_W} ${H}" width="${CANVAS_W}" height="${H}" font-family="sans-serif" color="${C.text}">`
+      + body.replace(/var\(--([a-z]+)(?:,([^)]+))?\)/g, (m, k, fb) => C[k] || (fb && fb.trim()) || C.text).replace(/currentColor/g, C.text).replace(/ style="cursor:grab"/g, '')
+        // 畫布互動用的 data-td-* 屬性（含不帶值的 data-td-links）不是合法 XML，獨立檔一律拿掉
+        .replace(/ data-td-[\w-]+(?:="[^"]*")?/g, '') + '\n';
   }
   // draw.io：標籤樣式 html=1，XML 解開後會當 HTML 解讀，名稱先 HTML 再 XML 兩層跳脫（與接線拓樸 cablingToDrawio 相同）
   const xh = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -2730,6 +2736,7 @@
     $('td-send-all').addEventListener('click', sendAllToGenerator);
     $('td-bom-csv').addEventListener('click', () => download('cabling-bom.csv', bomCsv(cableBom(D)), 'text/csv'));
     $('td-exp-svg').addEventListener('click', () => download('topology-design.svg', designToSvg(D, T), 'image/svg+xml'));
+    $('td-exp-svg-dark').addEventListener('click', () => download('topology-design-dark.svg', designToSvg(D, T, 'dark'), 'image/svg+xml'));
     $('td-exp-drawio').addEventListener('click', () => download('topology-design.drawio', designToDrawio(D), 'application/xml'));
     $('td-exp-mmd').addEventListener('click', () => download('topology-design.mmd', designToMermaid(D), 'text/plain'));
     document.addEventListener('click', e => {

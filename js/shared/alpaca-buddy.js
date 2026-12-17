@@ -75,8 +75,10 @@
   }
   // 依羊駝位置算出：右緣距離與上緣距離（fixed 定位用）
   function anchor() {
-    const r = mascot().getBoundingClientRect();
-    return { right: Math.max(8, window.innerWidth - r.right), bottom: Math.max(8, window.innerHeight - r.top + 8), left: r.left, top: r.top, w: r.width };
+    // 字級放大（XN313，html zoom）時視窗座標換回 CSS px
+    const z = typeof window.tkZoom === 'function' ? window.tkZoom() : 1, b = mascot().getBoundingClientRect();
+    const r = { left: b.left / z, top: b.top / z, right: b.right / z, width: b.width / z }, iw = window.innerWidth / z, ih = window.innerHeight / z;
+    return { right: Math.max(8, iw - r.right), bottom: Math.max(8, ih - r.top + 8), left: r.left, top: r.top, w: r.width };
   }
   function pocketBtn() {
     let b = $('alpaca-pocket-btn');
@@ -87,7 +89,7 @@
       document.body.appendChild(b);
     }
     const a = anchor();
-    css(b, { right: (window.innerWidth - a.left + 4) + 'px', top: (a.top + 2) + 'px' });
+    css(b, { right: (window.innerWidth / (typeof window.tkZoom === 'function' ? window.tkZoom() : 1) - a.left + 4) + 'px', top: (a.top + 2) + 'px' });
     const dutyMark = duty ? '⛑️' + duty.n + ' ' : '';
     b.textContent = dutyMark + '🎒' + (unread ? ' ' + unread : '');
     b.title = dutyMark ? dutyText(duty.n, duty.top, curLang()) : t('open', curLang());

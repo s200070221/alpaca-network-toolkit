@@ -193,11 +193,14 @@ function tkGlossary(after){
 // 同時只開一個；點選項目、點選單外或按 Esc 即收起
 function tkTbMenu(){
   function place(d) {
-    var r = d.querySelector('summary').getBoundingClientRect(), p = d.querySelector('.tb-menu-panel');
+    // 字級放大（XN313，html zoom）時視窗座標要換回 CSS px 再寫回 left／top
+    var z = typeof window.tkZoom === 'function' ? window.tkZoom() : 1;
+    var b = d.querySelector('summary').getBoundingClientRect(), p = d.querySelector('.tb-menu-panel');
+    var r = { top: b.top / z, bottom: b.bottom / z, left: b.left / z }, iw = window.innerWidth / z, ih = window.innerHeight / z;
     // 下方放不下時改往上展開（按鈕不在頁面頂端時，如設計頁畫布下的匯出選單）
-    var below = r.bottom + 4 + p.offsetHeight <= window.innerHeight - 8;
+    var below = r.bottom + 4 + p.offsetHeight <= ih - 8;
     p.style.top = Math.round(below ? r.bottom + 4 : Math.max(8, r.top - 4 - p.offsetHeight)) + 'px';
-    p.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - p.offsetWidth - 8))) + 'px';
+    p.style.left = Math.round(Math.max(8, Math.min(r.left, iw - p.offsetWidth - 8))) + 'px';
   }
   function closeAll(except) { document.querySelectorAll('details.tb-menu[open]').forEach(function (d) { if (d !== except) d.open = false; }); }
   document.addEventListener('toggle', function (e) {
@@ -404,7 +407,8 @@ function showEggToast(msg, duration) {
 }
 // words：各工具自己的字詞清單（只差這個）
 function tkMatrixRain(words) {
-  if (document.querySelector('.matrix-overlay')) return;
+  // 減少動態（XN314）時不產生覆蓋層
+  if (document.querySelector('.matrix-overlay') || (typeof window.tkReducedMotion === 'function' && window.tkReducedMotion())) return;
   var overlay = document.createElement('div');
   overlay.className = 'matrix-overlay';
   document.body.appendChild(overlay);
