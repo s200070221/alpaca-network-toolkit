@@ -176,5 +176,7 @@ html[data-tk-motion="reduce"] *,html[data-tk-motion="reduce"] *::before,html[dat
   html[data-tk-bg] body{background-image:none!important}
   #theme-btn,#tools-nav-btn,#tools-nav-panel,.lang-btn,.lang-switcher,.lang-bar,.tb-menu,#td-lang-sel,#fg-lang-sel,#lang-sel,
   #mini-alpaca,#alpaca-corner,#alpaca-buddy-mascot,#alpaca-buddy-room,#alpaca-pocket-btn,#alpaca-helmet,#alpaca-panel,#alpaca-bubble,.egg-toast{display:none!important}
+  /* 紙本上沒有作用的操作按鈕、下一步列與選單篩選框不印（UX100）；表單欄位保留，才看得到填了什麼 */
+  button,.next-bar,#next-bar,.tk-sel-filter{display:none!important}
   .card{break-inside:avoid}
 }

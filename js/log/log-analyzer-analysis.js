@@ -931,13 +931,9 @@ function fwDraftTuple(e) {
   if (!q || !v4(q.src) || !v4(q.dst) || !q.port || (q.proto !== 'TCP' && q.proto !== 'UDP')) return null;
   return q;
 }
-// 「轉成規則草稿」「批次查詢防火牆」是否有可用事件（UX99）：找到第一筆就停，條件與 buildFwRuleDraft／buildFwBatchCsv 相同
+// 「轉成規則草稿」「批次查詢防火牆」可用的組數（UX99／UX100）：與實際送出的彙整相同（未截到上限前的總組數），0 表示停用
 function fwBtnAvail(events) {
-  const evs = events || [];
-  return {
-    draft: evs.some(e => !!fwDraftTuple(e)),
-    batch: evs.some(e => !!eventFwOutcome(e) && !!buildFwQueryPayload(getEventNetTuple(e)))
-  };
+  return { draft: buildFwRuleDraft(events).total, batch: buildFwBatchCsv(events).total };
 }
 function buildFwRuleDraft(events) {
   const groups = new Map();

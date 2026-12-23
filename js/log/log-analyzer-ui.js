@@ -453,8 +453,6 @@ function renderStatic() {
   document.getElementById('t-hint-cross-tool-mapping').textContent = tr('hint.crossToolMapping');
   document.getElementById('btn-export-csv').textContent = tr('export.csv_btn');
   document.getElementById('btn-export-events-csv').textContent = tr('results.export_csv_btn');
-  document.getElementById('btn-fw-batch').textContent = tr('fwq.batch_btn');
-  document.getElementById('btn-fw-draft').textContent = tr('fwq.rule_draft');
   updateFwBtns();
   if (FW_DRAFT.rows.length) renderFwDraft();
   document.getElementById('l-btn-mitre-layer').textContent = tr('btn.mitre_layer');
@@ -1237,18 +1235,19 @@ function renderIssues() {
 
 // 規則草稿勾選面板（XN289）：依目前篩選列出彙整後的連線，預設全勾，只送出勾選的列
 let FW_DRAFT = { rows: [], checked: [], total: 0, key: null };
-// 目前篩選結果能不能轉成規則草稿／批次查詢（UX99）：沒有可用事件時停用按鈕，提示改說明原因
-let FW_BTN_AVAIL = { draft: false, batch: false };
+// 目前篩選結果可轉成規則草稿／批次查詢的組數（UX99／UX100）：按鈕文字附組數，0 時停用並以提示說明原因
+let FW_BTN_AVAIL = { draft: 0, batch: 0 };
 function updateFwBtns(filtered) {
   if (filtered) FW_BTN_AVAIL = fwBtnAvail(filtered);
-  const set = (id, ok, tip, none) => {
+  const set = (id, n, label, tip, none) => {
     const b = document.getElementById(id);
     if (!b) return;
-    b.disabled = !ok;
-    b.title = tr(ok ? tip : none);
+    b.disabled = !n;
+    b.textContent = tr(label) + (n ? tkParen(n) : '');
+    b.title = tr(n ? tip : none);
   };
-  set('btn-fw-batch', FW_BTN_AVAIL.batch, 'fwq.batch_tip', 'fwq.batch_none');
-  set('btn-fw-draft', FW_BTN_AVAIL.draft, 'fwq.rule_draft_tip', 'fwq.rule_draft_none');
+  set('btn-fw-batch', FW_BTN_AVAIL.batch, 'fwq.batch_btn', 'fwq.batch_tip', 'fwq.batch_none');
+  set('btn-fw-draft', FW_BTN_AVAIL.draft, 'fwq.rule_draft', 'fwq.rule_draft_tip', 'fwq.rule_draft_none');
 }
 // 面板內容對應的篩選條件（UX86）：搜尋、時間範圍、檔案篩選與事件陣列本身；任一改變時面板內容就過期
 const fwDraftKey = () => [document.getElementById('results-search').value.trim(), JSON.stringify(TIMELINE_RANGE_FILTER || null), RESULTS_FILE_FILTER || '', EVENTS];

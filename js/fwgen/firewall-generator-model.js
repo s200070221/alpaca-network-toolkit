@@ -16,9 +16,12 @@
   const targetInfo = t => TARGETS.find(x => x[0] === t) || null;
   const models = () => (typeof window !== 'undefined' && window.FW_MODELS) || {};
   function modelsFor(target) { const k = (targetInfo(target) || [])[2]; return (k && models()[k]) || []; }
+  // 可選的埠：型號的實體埠，加上出廠的硬體交換器名稱（FortiGate 的 internal 等，UX100），表單驗證、埠選單與交接判斷共用
   function portChoices(target, modelId) {
     const m = modelsFor(target).find(x => x.id === modelId);
-    return m ? m.ports.map(p => p.name) : [];
+    if (!m) return [];
+    const hw = (m.factory && m.factory.hwswitch) || {};
+    return m.ports.map(p => p.name).concat(Object.keys(hw).filter(k => !m.ports.some(p => p.name === k)));
   }
   // 可自動分配的資料埠：排除型號資料標 mgmt 的管理／HA 埠（使用者手動選仍可用）
   function dataPorts(target, modelId) {
