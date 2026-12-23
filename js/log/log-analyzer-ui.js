@@ -454,9 +454,8 @@ function renderStatic() {
   document.getElementById('btn-export-csv').textContent = tr('export.csv_btn');
   document.getElementById('btn-export-events-csv').textContent = tr('results.export_csv_btn');
   document.getElementById('btn-fw-batch').textContent = tr('fwq.batch_btn');
-  document.getElementById('btn-fw-batch').title = tr('fwq.batch_tip');
   document.getElementById('btn-fw-draft').textContent = tr('fwq.rule_draft');
-  document.getElementById('btn-fw-draft').title = tr('fwq.rule_draft_tip');
+  updateFwBtns();
   if (FW_DRAFT.rows.length) renderFwDraft();
   document.getElementById('l-btn-mitre-layer').textContent = tr('btn.mitre_layer');
   document.getElementById('l-btn-export-ioc').textContent = tr('issues.export_ioc_btn');
@@ -856,6 +855,7 @@ function renderResults(keepLimit) {
     renderResults();
   });
   const filtered = filterEventsBySourceFile(filterEventsByTimeRange(filterEvents(EVENTS, document.getElementById('results-search').value.trim()), TIMELINE_RANGE_FILTER), RESULTS_FILE_FILTER);
+  updateFwBtns(filtered);
   const sorted = sortEventsByColumn(filtered, SORT_COL, SORT_DIR);
   if (!sorted.length) {
     // 已有事件但被搜尋／篩選濾光時，提示「沒有符合」而非「尚無資料」，避免誤以為資料不見
@@ -1237,6 +1237,19 @@ function renderIssues() {
 
 // 規則草稿勾選面板（XN289）：依目前篩選列出彙整後的連線，預設全勾，只送出勾選的列
 let FW_DRAFT = { rows: [], checked: [], total: 0, key: null };
+// 目前篩選結果能不能轉成規則草稿／批次查詢（UX99）：沒有可用事件時停用按鈕，提示改說明原因
+let FW_BTN_AVAIL = { draft: false, batch: false };
+function updateFwBtns(filtered) {
+  if (filtered) FW_BTN_AVAIL = fwBtnAvail(filtered);
+  const set = (id, ok, tip, none) => {
+    const b = document.getElementById(id);
+    if (!b) return;
+    b.disabled = !ok;
+    b.title = tr(ok ? tip : none);
+  };
+  set('btn-fw-batch', FW_BTN_AVAIL.batch, 'fwq.batch_tip', 'fwq.batch_none');
+  set('btn-fw-draft', FW_BTN_AVAIL.draft, 'fwq.rule_draft_tip', 'fwq.rule_draft_none');
+}
 // 面板內容對應的篩選條件（UX86）：搜尋、時間範圍、檔案篩選與事件陣列本身；任一改變時面板內容就過期
 const fwDraftKey = () => [document.getElementById('results-search').value.trim(), JSON.stringify(TIMELINE_RANGE_FILTER || null), RESULTS_FILE_FILTER || '', EVENTS];
 const sameDraftKey = (a, b) => !!a && !!b && a.every((x, i) => x === b[i]);

@@ -303,6 +303,11 @@ select.vendor-sel{background:var(--surface2);border:1px solid var(--border2);col
 #anon-summary .sum-item{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;background:rgba(0,212,255,.08);color:var(--accent);font-weight:600}
 #anon-summary .sum-label{color:var(--text-dim);font-weight:400}
 @media print{
+  /* 列印一律用淺色色票（UX99） */
+  body,body[data-theme]{--bg:#f0f4f8;--surface:#ffffff;--surface2:#f8fafc;--surface3:#e8f0f8; --border:#cbd5e1;--border2:#94a3b8; --text:#1e293b;--text-dim:#475569;--text-muted:#5b6b80; --accent:#007396;--accent2:#0284c7;--accent3:#0369a1; --green:#047857;--red:#b91c1c;--yellow:#92400e; --purple:#7c3aed;--orange:#c2410c;}
+  /* 列印一律淺色、印出全部內容（UX99）：版面原本整頁固定高度、內部捲動，列印時改為自然高度 */
+  html,body,#app,#main,#content{height:auto!important;overflow:visible!important}
+  #content *{overflow:visible!important;max-height:none!important}
   #sidebar,#topbar,.tab-bar,.btn-row,.upload-hint,#view-mapping,.view:not(#view-preview){display:none!important}
   #view-preview{display:block!important}
   .preview-cols{flex-direction:column!important}

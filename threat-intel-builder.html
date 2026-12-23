@@ -64,6 +64,10 @@ a{color:var(--accent)}
   tr.grp{display:block}tr.grp th{display:block}}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 
+@media print{
+  /* 列印一律淺色（UX99） */
+  :root,:root:not([data-theme="light"]),:root[data-theme="dark"]{--bg:#f0f4f8;--card:#fff;--text:#1e293b;--dim:#475569;--border:#cbd5e1;--accent:#007396;--accent-solid:#007396;--green:#047857;--red:#b91c1c;--yellow:#92400e;--chip:#e8f0f8;--on-accent:#fff;--border2:#94a3b8}
+}
 </style>
 <link rel="stylesheet" href="css/toolkit-common.css">
 <script src="js/shared/toolkit-version.js"></script>

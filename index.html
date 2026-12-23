@@ -323,6 +323,8 @@ body.hub-in-view .hero,body.hub-in-view #h-notice{display:none}
 .drop-debug-panel .ddp-label:first-child{margin-top:0}
 .drop-debug-panel pre{white-space:pre-wrap;word-break:break-all;background:#020617;border-radius:6px;padding:8px;margin:0;font-family:var(--tk-mono);font-size:11px;max-height:160px;overflow:auto}
 @media print{
+  /* 列印一律用淺色色票（UX99） */
+  :root,body,body[data-theme]{--bg:#f0f4f8;--surface:#ffffff;--surface2:#f8fafc; --border:#cbd5e1;--text:#1e293b;--text-dim:#475569;--text-mid:#5b6b80; --accent:#007396;--accent2:#0284c7;}
   .header,.cards{page-break-inside:avoid}
   .upload-actions,.lang-bar,.drop-zone{display:none!important}
   body{background:#fff!important;color:#000!important}

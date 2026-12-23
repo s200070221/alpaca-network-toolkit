@@ -923,13 +923,27 @@ function buildFwBatchCsv(events, opts) {
 }
 // log 流量轉防火牆規則草稿（XN282）：依「來源、目的、協定、目的埠」彙整，排除 log 判為拒絕的事件，
 // 只收 IPv4、TCP／UDP 且有目的埠的連線，依筆數取前 FW_BATCH_MAX 組；交給防火牆設定產生器建立物件、服務與放行規則
+// 單筆事件可轉成規則草稿時回傳 {src,dst,proto,port}，否則 null（UX99 抽出，按鈕可用狀態與草稿共用）
+function fwDraftTuple(e) {
+  if (eventFwOutcome(e) === 'deny') return null;
+  const q = buildFwQueryPayload(getEventNetTuple(e));
+  const v4 = v => /^\d{1,3}(\.\d{1,3}){3}$/.test(v);
+  if (!q || !v4(q.src) || !v4(q.dst) || !q.port || (q.proto !== 'TCP' && q.proto !== 'UDP')) return null;
+  return q;
+}
+// 「轉成規則草稿」「批次查詢防火牆」是否有可用事件（UX99）：找到第一筆就停，條件與 buildFwRuleDraft／buildFwBatchCsv 相同
+function fwBtnAvail(events) {
+  const evs = events || [];
+  return {
+    draft: evs.some(e => !!fwDraftTuple(e)),
+    batch: evs.some(e => !!eventFwOutcome(e) && !!buildFwQueryPayload(getEventNetTuple(e)))
+  };
+}
 function buildFwRuleDraft(events) {
   const groups = new Map();
-  const v4 = v => /^\d{1,3}(\.\d{1,3}){3}$/.test(v);
   (events || []).forEach(e => {
-    if (eventFwOutcome(e) === 'deny') return;
-    const q = buildFwQueryPayload(getEventNetTuple(e));
-    if (!q || !v4(q.src) || !v4(q.dst) || !q.port || (q.proto !== 'TCP' && q.proto !== 'UDP')) return;
+    const q = fwDraftTuple(e);
+    if (!q) return;
     const k = [q.src, q.dst, q.proto, q.port].join('|');
     const g = groups.get(k);
     if (g) g.count++; else groups.set(k, { src: q.src, dst: q.dst, proto: q.proto, port: q.port, count: 1 });

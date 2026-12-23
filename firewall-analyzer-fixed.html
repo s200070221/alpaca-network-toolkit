@@ -511,8 +511,13 @@ body[data-theme="light"] .p-orange{background:rgba(251,146,60,.2);color:#9a3412;
 
 #fw-print-header{display:none}
 @media print{
+  /* 列印一律用淺色色票（UX99） */
+  body,body[data-theme]{--bg:#f0f4f8;--surface:#ffffff;--surface2:#f8fafc;--surface3:#e8f0f8; --border:#cbd5e1;--border2:#94a3b8; --text:#1e293b;--text-dim:#475569;--text-muted:#5b6b80; --accent:#007396;--accent2:#0284c7;--accent3:#0369a1; --green:#047857;--red:#b91c1c;--yellow:#92400e; --purple:#7c3aed;--orange:#c2410c;}
+  /* 列印一律淺色、印出全部內容（UX99）：版面原本整頁固定高度、內部捲動，列印時改為自然高度 */
+  html,body,#app,#main,#content{height:auto!important;overflow:visible!important}
+  #content *{overflow:visible!important;max-height:none!important}
   #fw-print-header{display:block;margin-bottom:14px;font-size:13px;color:#111;border-bottom:1px solid #ccc;padding-bottom:8px}
-  .sidebar,#tb-top,#tb-actions,#vdom-bar,.lang-bar,#view-upload,#view-export,#view-convert,#view-perms{display:none!important}
+  #sidebar,#topbar,#tb-actions,#vdom-bar,.lang-bar,#view-upload,#view-export,#view-convert,#view-perms{display:none!important}
   #content-wrap{margin-left:0!important}
   body{background:#fff}
   .card{break-inside:avoid}

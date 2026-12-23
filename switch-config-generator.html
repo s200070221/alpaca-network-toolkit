@@ -235,6 +235,9 @@ input.valid,select.valid{border-color:var(--green)!important}
 
 /* ── 列印 ── */
 @media print{
+  /* 列印一律用淺色色票（UX99） */
+  body,body[data-theme]{--bg:#f0f4f8;--surface:#ffffff;--surface2:#f8fafc;--surface3:#e8f0f8; --border:#cbd5e1;--border2:#94a3b8; --text:#1e293b;--text-dim:#475569;--text-mid:#5b6b80; --accent:#007396;--accent2:#0284c7;--green:#047857;--red:#b91c1c;--yellow:#92400e;--orange:#c2410c;--teal:#0d9488;}
+  #generate-card{display:none!important}
   .header .lang-bar,#theme-btn,.notice,.file-input-wrapper,.out-actions,.add-btn,.rm-btn,.mini-alpaca,.mini-alpaca-hint,.global-tip,.egg-toast,.qapla-toast{display:none!important}
   body{background:#fff;color:#000}
   .card{border-color:#ccc;break-inside:avoid}
@@ -373,7 +376,7 @@ input.valid,select.valid{border-color:var(--green)!important}
     <!-- 型號自成一列（UX96）：篩選框（tkSelectFilter）、選單、⇄ 比較、保留勾選排在同一列 -->
     <div class="row">
       <label data-i18n="lbl.deviceModel">常用機種</label>
-      <select id="device-model" style="max-width:340px" onchange="applyDeviceModel()" data-tip="套用後會清空並重新產生 Interface 表格（含 mgmt 介面），僅供快速帶入常見機型的埠位數量與速度，之後仍可手動調整">
+      <select id="device-model" style="max-width:min(340px,100%)" onchange="applyDeviceModel()" data-tip="套用後會清空並重新產生 Interface 表格（含 mgmt 介面），僅供快速帶入常見機型的埠位數量與速度，之後仍可手動調整">
         <option value="" data-i18n="opt.modelNone">不套用</option>
       </select>
       <label style="font-size:12px;display:flex;align-items:center;gap:4px"><input type="checkbox" id="device-model-keep"> <span data-i18n="model.keep">保留目前介面表，只標記型號</span></label>
