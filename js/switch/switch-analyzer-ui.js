@@ -157,6 +157,41 @@ function _sendToGenerator(focusFindingId, convert){
   if(wrote&&!w){ localStorage.removeItem('_netAnalyzer_swParsedModel'); alert(tr('err.send_popup_blocked')); }
 }
 
+// VLAN 送到防火牆設定產生器（XN319）：形狀同拓樸設計頁 fwGenHandoff()（每個 VLAN 一個掛在 port1 的子介面＋一個網段物件），
+// 有 SVI 的 VLAN 沿用 SVI 位址（閘道搬到防火牆），沒有的用 10.<高位>.<低位>.1/24 範例值；VLAN 1 沒有 SVI 時略過
+function swFwGenHandoff(p){
+  if(!p)return null;
+  const toCidr=s=>{const t=String(s||'').trim().split(/\s+/);if(t.length===1)return /^\d{1,3}(\.\d{1,3}){3}\/\d{1,2}$/.test(t[0])?t[0]:'';
+    if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(t[0])||!/^\d{1,3}(\.\d{1,3}){3}$/.test(t[1]))return '';
+    const bits=t[1].split('.').reduce((n,o)=>n+((+o).toString(2).match(/1/g)||[]).length,0);return t[0]+'/'+bits;};
+  const svi=Object.create(null);
+  (p.interfaces||[]).forEach(i=>{if(!i||i.type!=='svi')return;const m=/(\d{1,4})$/.exec(String(i.name||''));const ip=toCidr(i.ip);if(m&&ip&&!svi[+m[1]])svi[+m[1]]=ip;});
+  const vl=new Map();
+  (p.vlans||[]).forEach(v=>{const id=+(v&&v.id);if(id>=1&&id<=4094&&!vl.has(id))vl.set(id,String(v.name||''));});
+  Object.keys(svi).forEach(k=>{if(+k>=1&&+k<=4094&&!vl.has(+k))vl.set(+k,'');});
+  const used=Object.create(null),uniq=n=>{let x=n,k=2;while(used[x.toLowerCase()])x=n+'_'+k++;used[x.toLowerCase()]=1;return x;};
+  const interfaces=[],addresses=[];
+  [...vl.keys()].sort((a,b)=>a-b).forEach(id=>{
+    if(id===1&&!svi[id])return;
+    const nm=vl.get(id).replace(/[^A-Za-z0-9_.\-]/g,'_').replace(/^[^A-Za-z0-9]+/,'').slice(0,40);
+    const ip=svi[id]||`10.${id>>8}.${id&255}.1/24`,c=ip.split('/'),bits=+c[1];
+    const n=c[0].split('.').reduce((a,o)=>a*256+(+o),0),mask=bits?(0xFFFFFFFF<<(32-bits))>>>0:0,net=((n&mask)>>>0);
+    const netIp=[24,16,8,0].map(s=>(net>>>s)&255).join('.');
+    interfaces.push({name:'vlan'+id,type:'vlan',interface:'port1',vlanId:String(id),ip,mask:'',role:'LAN',alias:vl.get(id)});
+    addresses.push({name:uniq('NET_'+(nm||'VLAN'+id)),category:'address',type:'ipmask',subnet:netIp+'/'+bits});
+  });
+  if(!interfaces.length)return null;
+  const host=String((p.sys&&p.sys.hostname)||'SW').replace(/[^A-Za-z0-9_.\-]/g,'_').slice(0,28)+'-FW';
+  return {from:'switch',target:'fortigate',model:'',parsed:{deviceInfo:{hostname:host,model:''},interfaces,addresses,services:[],policies:[],routes:[],nat:[],users:[]},svi:Object.keys(svi).length};
+}
+function _sendToFwGen(){
+  const h=swFwGenHandoff(parsed);
+  if(!h){alert(tr('err.fwgen_no_vlan'));return;}
+  try{localStorage.setItem('_netAnalyzer_fwParsedModel',JSON.stringify(Object.assign({ts:Date.now()},h)));}catch(e){alert(tr('err.send_fail'));return;}
+  const w=window.open('firewall-config-generator.html','_blank');
+  if(!w){localStorage.removeItem('_netAnalyzer_fwParsedModel');alert(tr('err.send_popup_blocked'));}
+}
+
 // 無法解析設定檔回報（2026-09-29 新增）：解析後若無法辨識廠牌或結果過少，在結果頁上方顯示
 // 提示列；按下回報會帶 report 中繼資料轉送 config_anonymizer（強制全開遮蔽、填寫原因、
 // 殘留警告全數審閱後才能開啟 GitHub 回報頁），沿用既有 `_netAnalyzer_pending` 交接 key

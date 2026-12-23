@@ -378,7 +378,7 @@ function tkShortcuts(opt) {
 // ── 一次性交接 key（RV20）：6 頁原本各有一份相同的清單與掃描迴圈，新增交接 key 只改這裡 ──
 // 開頁時 tkHandoffScan() 掃描全部 key：JSON 壞掉或過期的一律刪除（不論是不是本工具負責），回傳仍有效的 {key: data}；
 // 各工具只取自己負責的再 removeItem。封鎖儲存區時 localStorage 存取會拋錯，回傳空物件
-var TK_HANDOFF_TTL = { _netAnalyzer_pending: 10000, _netAnalyzer_anonThenOpen: 30000, _netAnalyzer_anonResult: 30000, _netAnalyzer_swParsedModel: 30000, _netAnalyzer_fwParsedModel: 30000, _netAnalyzer_swParsedBatch: 30000, _netAnalyzer_design: 30000, _netAnalyzer_fwQuery: 30000, _netAnalyzer_swPortQuery: 30000, _netAnalyzer_swPortEvents: 30000, _netAnalyzer_fwWwanEvents: 30000, _netAnalyzer_intelFw: 30000, _netAnalyzer_fwRuleDraft: 30000, _netAnalyzer_route: 30000 };
+var TK_HANDOFF_TTL = { _netAnalyzer_pending: 10000, _netAnalyzer_anonThenOpen: 30000, _netAnalyzer_anonResult: 30000, _netAnalyzer_swParsedModel: 30000, _netAnalyzer_fwParsedModel: 30000, _netAnalyzer_fwBlockDraft: 30000, _netAnalyzer_swParsedBatch: 30000, _netAnalyzer_design: 30000, _netAnalyzer_fwQuery: 30000, _netAnalyzer_swPortQuery: 30000, _netAnalyzer_swPortEvents: 30000, _netAnalyzer_fwWwanEvents: 30000, _netAnalyzer_intelFw: 30000, _netAnalyzer_fwRuleDraft: 30000, _netAnalyzer_route: 30000 };
 function tkHandoffScan() {
   var out = Object.create(null);
   try {
@@ -756,3 +756,35 @@ function tkModelCompare(sel, resolve, willReset, extra) {
   render();
   return box;
 }
+
+// ── 列印頁首（XN320）：列印時在頁面最前面加一行「工具（分頁標題）· 來源 · 列印時間」，紙本看得出內容出處 ──
+// 各頁以 tkPrintHead(fn) 登記取得來源名稱（檔名或主機名稱）的函式；沒登記時只印標題與時間。
+// 文字不進各工具 LANG，依 <html lang> 取 zhTW／en／ja；螢幕上隱藏（toolkit-common.css）
+var TK_PRINT_TEXT = { zhTW: { src: '來源', at: '列印時間' }, en: { src: 'Source', at: 'Printed' }, ja: { src: 'ソース', at: '印刷日時' } };
+var _tkPrintSrc = null;
+function tkPrintHeadText(src, now) {
+  var l = (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) || '';
+  var T = TK_PRINT_TEXT[/^ja/i.test(l) ? 'ja' : /^zh/i.test(l) ? 'zhTW' : 'en'];
+  var title = (typeof document !== 'undefined' && document.title) || '';
+  var parts = [title.replace(/^\s*🦙\s*/, '')];
+  if (src) parts.push(T.src + tkColon() + src);
+  parts.push(T.at + tkColon() + (now || new Date()).toLocaleString(tkLocale()));
+  return parts.filter(Boolean).join(' · ');
+}
+function tkPrintHeadUpdate() {
+  if (typeof document === 'undefined' || !document.body) return null;
+  var el = document.getElementById('tk-print-head');
+  if (!el) { el = document.createElement('div'); el.id = 'tk-print-head'; el.setAttribute('aria-hidden', 'true'); document.body.insertBefore(el, document.body.firstChild); }
+  var src = '';
+  try { src = _tkPrintSrc ? String(_tkPrintSrc() || '').slice(0, 200) : ''; } catch (e) { src = ''; }
+  el.textContent = tkPrintHeadText(src);
+  return el;
+}
+function tkPrintHead(getSrc) {
+  if (typeof getSrc === 'function') _tkPrintSrc = getSrc;
+  if (typeof window === 'undefined' || window._tkPrintHeadOn) return;
+  window._tkPrintHeadOn = true;
+  window.addEventListener('beforeprint', tkPrintHeadUpdate);
+  if (window.matchMedia) { var mq = window.matchMedia('print'); var h = function (e) { if (e.matches) tkPrintHeadUpdate(); }; if (mq.addEventListener) mq.addEventListener('change', h); else if (mq.addListener) mq.addListener(h); }
+}
+if (typeof window !== 'undefined' && typeof document !== 'undefined') tkPrintHead();

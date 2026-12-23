@@ -961,6 +961,32 @@ function sendFwRuleDraft(rows, merge, deny) {
   const w = window.open('firewall-config-generator.html', '_blank');
   if (!w) { try { localStorage.removeItem('_netAnalyzer_fwRuleDraft'); } catch (e) {} alert(tr('err.popup_blocked')); }
 }
+// 攻擊來源封鎖草稿（XN317）：Critical／High／Medium 問題的相關事件來源 IPv4，排除私有、CGNAT、迴路、鏈路本地與 0.x
+// （自家設備不封鎖），依出現次數排序；cats 為命中的問題類別。交給防火牆設定產生器 blockListToForm() 產生拒絕規則
+const BLOCK_SRC_PRIV_RE = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|169\.254\.|127\.|0\.)/;
+const BLOCK_SRC_MAX = 1000;
+function blockSources(issues) {
+  const m = new Map();
+  (issues || []).forEach(i => {
+    if (!i || !/^(Critical|High|Medium)$/.test(i.severityNorm || '')) return;
+    (i.relatedEvents || []).forEach(e => {
+      const ip = String(getEventNetTuple(e).src || '');
+      if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip) || ip.split('.').some(n => +n > 255) || +ip.split('.')[0] >= 224 || BLOCK_SRC_PRIV_RE.test(ip)) return;
+      const x = m.get(ip) || { ip, count: 0, cats: [] };
+      x.count++;
+      if (!x.cats.includes(i.category)) x.cats.push(i.category);
+      m.set(ip, x);
+    });
+  });
+  return [...m.values()].sort((a, b) => b.count - a.count || (a.ip < b.ip ? -1 : 1)).slice(0, BLOCK_SRC_MAX);
+}
+function sendFwBlockDraft(list) {
+  const items = (list || []).map(x => x.ip);
+  if (!items.length) { alert(tr('fwq.block_none')); return; }
+  try { localStorage.setItem('_netAnalyzer_fwBlockDraft', JSON.stringify({ ts: Date.now(), from: 'log', items })); } catch (e) { alert(tr('err.storage_full')); return; }
+  const w = window.open('firewall-config-generator.html', '_blank');
+  if (!w) { try { localStorage.removeItem('_netAnalyzer_fwBlockDraft'); } catch (e) {} alert(tr('err.popup_blocked')); }
+}
 function sendFwBatchQuery() {
   const filtered = filterEventsBySourceFile(filterEventsByTimeRange(filterEvents(EVENTS, document.getElementById('results-search').value.trim()), TIMELINE_RANGE_FILTER), RESULTS_FILE_FILTER);
   const b = buildFwBatchCsv(filtered);

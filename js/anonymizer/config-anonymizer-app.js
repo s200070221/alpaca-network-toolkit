@@ -1751,3 +1751,5 @@ function setTheme(t){document.body.dataset.theme=t;const b=document.getElementBy
 // 共用快捷鍵（XN217）
 tkShortcuts({ run: function () { runAnonymize(); }, nav: '.nav-item' });
 tkTbMenu();   // 頂端「匯出」「送到其他工具」選單（共用 toolkit-common.js，UX44）
+// 列印頁首的來源名稱（XN320，toolkit-common tkPrintHead）
+if (typeof tkPrintHead === 'function') tkPrintHead(() => STATE.filename || '');

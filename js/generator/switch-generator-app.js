@@ -699,3 +699,5 @@ function showDemoBanner(){
     upd(t);
   });
 })();
+// 列印頁首的來源名稱（XN320，toolkit-common tkPrintHead）
+if(typeof tkPrintHead==='function')tkPrintHead(function(){var h=document.getElementById('hostname');return h?h.value.trim():'';});

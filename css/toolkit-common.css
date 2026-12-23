@@ -171,11 +171,14 @@ html[data-tk-scale="lg"]{zoom:1.15}
 html[data-tk-motion="reduce"] *,html[data-tk-motion="reduce"] *::before,html[data-tk-motion="reduce"] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 
 /* XN315 列印：不印背景圖案、頁首控制項、切換工具選單與羊駝；卡片不跨頁斷開；字級縮放不帶進列印 */
+/* 列印頁首（XN320）：螢幕上不顯示 */
+#tk-print-head{display:none}
 @media print{
   html{zoom:1!important}
   html[data-tk-bg] body{background-image:none!important}
   #theme-btn,#tools-nav-btn,#tools-nav-panel,.lang-btn,.lang-switcher,.lang-bar,.tb-menu,#td-lang-sel,#fg-lang-sel,#lang-sel,
   #mini-alpaca,#alpaca-corner,#alpaca-buddy-mascot,#alpaca-buddy-room,#alpaca-pocket-btn,#alpaca-helmet,#alpaca-panel,#alpaca-bubble,.egg-toast{display:none!important}
+  #tk-print-head{display:block!important;font-size:11px;color:#444;border-bottom:1px solid #bbb;padding:0 0 4px;margin:0 0 8px}
   /* 紙本上沒有作用的操作按鈕、下一步列與選單篩選框不印（UX100）；表單欄位保留，才看得到填了什麼 */
   button,.next-bar,#next-bar,.tk-sel-filter{display:none!important}
   .card{break-inside:avoid}

@@ -831,6 +831,45 @@
     return { form: f, added, skipped, skippedRows };
   }
 
+  // 封鎖草稿（XN317／XN318）：log 攻擊來源或情資清單的 IPv4 位址／網段 → 位址物件、BLOCK_<來源> 群組與最前面的拒絕規則。
+  // 匯出時每個欄位最長 MAX_LEN 字元，群組每 BLOCK_CHUNK 個成員拆一組、最多 BLOCK_MAX 筆，其餘列為略過（limit）
+  const BLOCK_MAX = 200, BLOCK_CHUNK = 20;
+  function blockListToForm(form, items, opts) {
+    const f = JSON.parse(JSON.stringify(form)), o = opts || {}, tag = o.from === 'intel' ? 'INTEL' : 'LOG';
+    const addrN = new Set(f.addresses.map(a => String(a.name || '').trim())), polN = new Set(f.policies.map(p => String(p.name || '').trim()));
+    const added = { addr: 0, grp: 0, pol: 0, intf: 0 }, skippedRows = [], seen = new Set(), names = [];
+    const P = o.ports;
+    if (!f.interfaces.length && P && P.wan && P.lan && P.wan !== P.lan) {
+      f.interfaces.push({ port: P.wan, vlan: '', name: '', role: 'wan', ip: '', alias: '', mode: 'dhcp' }, { port: P.lan, vlan: '', name: '', role: 'lan', ip: '', alias: '', mode: 'static' });
+      added.intf = 2;
+    }
+    (items || []).forEach(it => {
+      const raw = String(it && typeof it === 'object' ? it.ip : it || '').trim(), c = parseCidr(raw);
+      if (!c) { skippedRows.push({ ip: raw.slice(0, 60), why: /:/.test(raw) ? 'v6' : 'bad' }); return; }
+      const v = c.ip + '/' + c.bits;
+      if (seen.has(v)) return;
+      seen.add(v);
+      if (names.length >= BLOCK_MAX) { skippedRows.push({ ip: v, why: 'limit' }); return; }
+      const hit = f.addresses.find(a => a.kind === 'subnet' && (a.value === v || (c.bits === 32 && a.value === c.ip)));
+      let n = hit ? hit.name : (c.bits === 32 ? 'H_' + c.ip : 'N_' + c.ip + '_' + c.bits);
+      if (!hit && !addrN.has(n)) { f.addresses.push({ name: n, kind: 'subnet', value: v, members: '' }); addrN.add(n); added.addr++; }
+      names.push(n);
+    });
+    if (!names.length) return { form, added, skippedRows };
+    const uniq = base => { let n = base, i = 2; while (addrN.has(n) || polN.has(n)) n = base + '-' + i++; addrN.add(n); return n; };
+    const groups = [];
+    for (let i = 0; i < names.length; i += BLOCK_CHUNK) {
+      const gn = uniq(names.length > BLOCK_CHUNK ? 'BLOCK_' + tag + '_' + (groups.length + 1) : 'BLOCK_' + tag);
+      f.addresses.push({ name: gn, kind: 'group', value: '', members: names.slice(i, i + BLOCK_CHUNK).join(', ') }); added.grp++;
+      groups.push(gn);
+    }
+    const ref = groups.join(', '), rule = (name, src, dst) => { let n = name, i = 2; while (polN.has(n)) n = name + '-' + i++; polN.add(n); return { name: n, src: '', dst: '', srcAddr: src, dstAddr: dst, service: 'ALL', action: 'deny', nat: false, log: true }; };
+    const neu = [rule('block-' + tag.toLowerCase() + '-in', ref, 'all')];
+    if (tag === 'INTEL') neu.push(rule('block-intel-out', 'all', ref));
+    f.policies.unshift(...neu); added.pol = neu.length;
+    return { form: f, added, skippedRows };
+  }
+
   // 外部連入規則建議埠轉發（XN295）：WAN → LAN／DMZ、目的為單一私有主機、單一 TCP／UDP 埠、還沒有對應的埠轉發
   function vipSuggest(form) {
     const f = form || {}, role = Object.create(null), addr = Object.create(null), svcs = Object.create(null);
@@ -924,7 +963,7 @@
     return { parsed: { vendor: 'cisco', sys: { hostname: (host + '-SW').slice(0, 63) }, vlans, interfaces, lacp: [] }, n: vlans.length, p, a: interfaces.length - p };
   }
 
-  const api = { vipSuggest, applyVipSuggest, logCoverage, switchHandoff, IF_MODES, ifMode, unreachableRoutes, formToCsv, csvToForm, parsePasteAddresses, parsePasteServices, shadowedPolicies, formChanges, healthMarks, logRowsToForm, lanSuggest, noIpInterfaces, addLanSubnet, LOG_MAX_POL, TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
+  const api = { blockListToForm, BLOCK_MAX, vipSuggest, applyVipSuggest, logCoverage, switchHandoff, IF_MODES, ifMode, unreachableRoutes, formToCsv, csvToForm, parsePasteAddresses, parsePasteServices, shadowedPolicies, formChanges, healthMarks, logRowsToForm, lanSuggest, noIpInterfaces, addLanSubnet, LOG_MAX_POL, TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
   if (typeof window !== 'undefined') window.FwGenModel = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

@@ -1236,9 +1236,10 @@ function renderIssues() {
 // 規則草稿勾選面板（XN289）：依目前篩選列出彙整後的連線，預設全勾，只送出勾選的列
 let FW_DRAFT = { rows: [], checked: [], total: 0, key: null };
 // 目前篩選結果可轉成規則草稿／批次查詢的組數（UX99／UX100）：按鈕文字附組數，0 時停用並以提示說明原因
-let FW_BTN_AVAIL = { draft: 0, batch: 0 };
+// 封鎖草稿（XN317）看整份分析的問題，不隨篩選變動
+let FW_BTN_AVAIL = { draft: 0, batch: 0, block: 0 };
 function updateFwBtns(filtered) {
-  if (filtered) FW_BTN_AVAIL = fwBtnAvail(filtered);
+  if (filtered) FW_BTN_AVAIL = Object.assign(fwBtnAvail(filtered), { block: blockSources(typeof ISSUES !== 'undefined' ? ISSUES : []).length });
   const set = (id, n, label, tip, none) => {
     const b = document.getElementById(id);
     if (!b) return;
@@ -1248,6 +1249,7 @@ function updateFwBtns(filtered) {
   };
   set('btn-fw-batch', FW_BTN_AVAIL.batch, 'fwq.batch_btn', 'fwq.batch_tip', 'fwq.batch_none');
   set('btn-fw-draft', FW_BTN_AVAIL.draft, 'fwq.rule_draft', 'fwq.rule_draft_tip', 'fwq.rule_draft_none');
+  set('btn-fw-block', FW_BTN_AVAIL.block, 'fwq.block_btn', 'fwq.block_tip', 'fwq.block_none');
 }
 // 面板內容對應的篩選條件（UX86）：搜尋、時間範圍、檔案篩選與事件陣列本身；任一改變時面板內容就過期
 const fwDraftKey = () => [document.getElementById('results-search').value.trim(), JSON.stringify(TIMELINE_RANGE_FILTER || null), RESULTS_FILE_FILTER || '', EVENTS];

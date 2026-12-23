@@ -237,7 +237,18 @@
       el.innerHTML = `<b>${esc(T('fg.from_log_sum', p))}</b><ul>${li.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${skHtml}<button type="button" class="btn btn-sm" style="margin-top:6px" data-fg-gogen>${esc(tr('fg.go_gen'))}</button>`;
       return;
     }
-    el.innerHTML = `${esc(LOST.design ? T('fg.from_design', { n: F.interfaces.length }) : T('fg.from_fw', { host: LOST.host, vendor: LOST.vendor }))}`
+    if (LOST.block) {
+      const p = LOST.block.p, li = [], sk = LOST.block.skip || [];
+      if (p.intf) li.push(T('fg.from_log_if', p));
+      li.push(tr('fg.blk_chk'));
+      const prev = el.querySelector('details[data-fg-skip]');
+      if (prev) LOST.block.skipOpen = prev.open;
+      const skHtml = sk.length ? `<details data-fg-skip${LOST.block.skipOpen ? ' open' : ''}><summary>${esc(T('fg.skip_title', { n: sk.length }))}</summary><ul>${sk.map(x => `<li>${esc(x.ip + tr('fg.colon') + tr('fg.blk_skip_' + x.why))}</li>`).join('')}</ul></details>` : '';
+      el.innerHTML = `<b>${esc(T('fg.blk_sum', p))}</b><ul>${li.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${skHtml}<button type="button" class="btn btn-sm" style="margin-top:6px" data-fg-gogen>${esc(tr('fg.go_gen'))}</button>`;
+      return;
+    }
+    const head = LOST.src === 'design' ? T('fg.from_design', { n: F.interfaces.length }) : LOST.src === 'switch' ? T('fg.from_switch', { host: LOST.host, n: F.interfaces.length }) : T('fg.from_fw', { host: LOST.host, vendor: LOST.vendor });
+    el.innerHTML = `${esc(head)}`
       + (LOST.items.length ? `<br><b>${esc(tr('fg.lost_title'))}</b><ul>${LOST.items.map(x => `<li>${esc(T('fg.lost_' + x.k, { n: x.n, names: x.names.join(', ') + (x.n > x.names.length ? ' …' : '') }))}</li>`).join('')}</ul>` : '');
   }
   function renderRb() {
@@ -463,6 +474,18 @@
     renderAll(); renderLost();
     return true;
   }
+  // 封鎖草稿（XN317 log 攻擊來源／XN318 情資清單）：_netAnalyzer_fwBlockDraft {ts, from, items}，只存記憶體
+  function fromBlock(d) {
+    const from = d && d.from === 'intel' ? 'intel' : 'log';
+    const items = d && Array.isArray(d.items) ? d.items.slice(0, 1000).filter(x => typeof x === 'string' || (x && typeof x === 'object')) : [];
+    const r = G.blockListToForm(empty(), items, { from, ports: logPorts(empty()) });
+    if (!r.added.pol) return false;
+    loadForm(r.form);
+    const fi = r.form.interfaces;
+    LOST = { block: { skip: r.skippedRows, p: { src: tr('fg.blk_src_' + from), a: r.added.addr, g: r.added.grp, n: r.added.pol, intf: r.added.intf > 0, w: fi[0] ? rowIfName(fi[0]) : '', l: fi[1] ? rowIfName(fi[1]) : '' } }, items: [] };
+    renderAll(); renderLost();
+    return true;
+  }
   // VLAN 送到交換器設定產生器（XN293）：沿用 _netAnalyzer_swParsedModel 交接，新分頁被擋下時立刻清掉
   function sendToSwitch() {
     const h = G.switchHandoff(F);
@@ -480,7 +503,7 @@
     const r = G.parsedToForm(d.parsed, String(d.target || ''), String(d.model || ''), { keepModel: d.pickModel === true });
     loadForm(r.form);
     ORIG = JSON.parse(JSON.stringify(r.form));
-    LOST = { host: r.form.hostname, vendor: G.targetInfo(r.form.target)[1], items: r.lost, design: d.from === 'design' };
+    LOST = { host: r.form.hostname, vendor: G.targetInfo(r.form.target)[1], items: r.lost, src: d.from === 'design' || d.from === 'switch' ? d.from : '' };
     renderLost();
     return true;
   }
@@ -596,8 +619,13 @@
     const lg = ho._netAnalyzer_fwRuleDraft;
     if (lg) { try { localStorage.removeItem('_netAnalyzer_fwRuleDraft'); } catch (e) {} }
     if (lg && fromLog(lg)) return;
+    const bk = ho._netAnalyzer_fwBlockDraft;
+    if (bk) { try { localStorage.removeItem('_netAnalyzer_fwBlockDraft'); } catch (e) {} }
+    if (bk && fromBlock(bk)) return;
     if (/[?&]demo=1(?:&|$)/.test(location.search)) { loadForm(G.demoForm()); generate(); }
   }
-  window.FwGenApp = { redraw: () => { fillStatic(); renderAll(); renderOut(); }, generate, loadForm, fromAnalyzer, applyTpl, importText: t => importForm(new Blob([t])), csvImportText, fromLog, pasteAdd, changes: () => ORIG ? G.formChanges(ORIG, F) : null, getForm: () => F, sendToSwitch, getOutput: () => OUT, setLang };
+  window.FwGenApp = { redraw: () => { fillStatic(); renderAll(); renderOut(); }, generate, loadForm, fromAnalyzer, applyTpl, importText: t => importForm(new Blob([t])), csvImportText, fromLog, fromBlock, pasteAdd, changes: () => ORIG ? G.formChanges(ORIG, F) : null, getForm: () => F, sendToSwitch, getOutput: () => OUT, setLang };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
+// 列印頁首的來源名稱（XN320，toolkit-common tkPrintHead）
+if (typeof tkPrintHead === 'function') tkPrintHead(() => { const h = document.getElementById('fg-host'); return h ? h.value.trim() : ''; });

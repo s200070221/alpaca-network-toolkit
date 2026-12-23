@@ -1154,6 +1154,7 @@ document.getElementById('mapping-import-input').onchange = onMappingImportSelect
 document.getElementById('btn-export-events-csv').onclick = doExportEventsCSV;
 document.getElementById('btn-fw-batch').onclick = sendFwBatchQuery;
 document.getElementById('btn-fw-draft').onclick = openFwDraftPanel;
+document.getElementById('btn-fw-block').onclick = () => sendFwBlockDraft(blockSources(ISSUES));
 document.getElementById('btn-fwd-all').onclick = () => setFwDraftAll(true);
 document.getElementById('btn-fwd-none').onclick = () => setFwDraftAll(false);
 document.getElementById('btn-fwd-send').onclick = () => sendFwRuleDraft(pickDraftRows(FW_DRAFT.rows, FW_DRAFT.checked), document.getElementById('fwd-merge').checked, document.getElementById('fwd-deny').checked);
@@ -1315,3 +1316,5 @@ document.addEventListener('click', e => {
   ta.dispatchEvent(new Event('input', { bubbles: true }));
   ta.dispatchEvent(new Event('change', { bubbles: true }));
 });
+// 列印頁首的來源名稱（XN320，toolkit-common tkPrintHead）
+if (typeof tkPrintHead === 'function') tkPrintHead(() => { const fs = [...new Set(EVENTS.map(e => e.sourceFile).filter(Boolean))]; return fs.length ? tkJoin(fs.slice(0, 3)) + (fs.length > 3 ? ' …' : '') : ''; });

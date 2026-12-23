@@ -674,6 +674,7 @@ body[data-theme="light"] .vb-cisco{color:#0b6e99}body[data-theme="light"] .vb-co
       <details class="tb-menu"><summary class="btn btn-ghost btn-sm" data-i18n="menu.send">➜ 送到其他工具 ▾</summary><div class="tb-menu-panel">
         <button type="button" onclick="_sendToGenerator(null, true)"><b data-i18n="btn.convert_vendor">🔁 轉成其他廠牌</b><small data-i18n="menu.d_conv">換設備時，轉成其他廠牌的設定</small></button>
         <button type="button" onclick="_sendToGenerator()"><b data-i18n="btn.send_to_generator">➜ 傳送到產生器</b><small data-i18n="menu.d_gen">帶入產生器表單，修改後重新產生</small></button>
+        <button type="button" onclick="_sendToFwGen()"><b data-i18n="btn.send_to_fwgen">🧱 VLAN 送到防火牆設定產生器</b><small data-i18n="menu.d_fwgen">VLAN 與 SVI 位址變成防火牆的子介面與網段物件</small></button>
         <button type="button" onclick="_sendToAnonymizer()"><b data-i18n="btn.send_to_anonymizer">➜ 傳送到去識別化工具</b><small data-i18n="menu.d_anon">遮蔽 IP、帳號後再交給廠商</small></button>
       </div></details>
       <button class="btn btn-danger btn-sm" onclick="resetAll()" data-i18n="btn.clear">✕ 清除</button>

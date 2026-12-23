@@ -4518,3 +4518,5 @@ function onParsed(){
 // 頂端選單（UX19）：展開時依按鈕位置定位面板（fixed，避免手機寬度橫向捲動的工具列裁切），
 // 同時只開一個；點選項目、點選單外或按 Esc 即收起
 tkTbMenu();   // 共用 toolkit-common.js
+// 列印頁首的來源名稱（XN320，toolkit-common tkPrintHead）
+if(typeof tkPrintHead==='function')tkPrintHead(function(){var a=document.getElementById('tb-actions'),t=document.getElementById('tb-title');return a&&a.style.display!=='none'&&t?t.textContent:'';});
