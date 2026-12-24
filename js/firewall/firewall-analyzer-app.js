@@ -854,7 +854,7 @@ const App = (() => {
       if(p&&p.wwan&&typeof wwanDiagnose==='function'){const dx=wwanDiagnose(p.wwan);
         if(dx.length)entry.wwan={high:dx.filter(x=>x.sev==='high').length,medium:dx.filter(x=>x.sev==='medium').length,low:dx.filter(x=>x.sev==='low').length};}
       // 情資命中（XN263）：有情資清單時只存放行情資位址的規則數與清單筆數
-      if(_fwIntel&&typeof analyzeIntelExposure==='function'){const ie=analyzeIntelExposure(p,_fwIntel);entry.intel={rules:new Set(ie.hits.map(x=>x.policy)).size,n:_fwIntel.n};}
+      if(_fwIntel&&typeof analyzeIntelExposure==='function'){const ie=analyzeIntelExposure(p,_fwIntel);entry.intel={rules:new Set(ie.hits.filter(x=>!x.blocked).map(x=>x.policy)).size,n:_fwIntel.n};}
       // 支援期限（XN188）：依使用者自備清單 fw_eol_list，只存已終止／即將終止的狀態與日期
       if(typeof invEolSummary==='function'){let t='';try{t=localStorage.getItem('fw_eol_list')||'';}catch(e){}
         const eol=invEolSummary(fwEolRow(p),t,new Date());if(eol){entry.eol=eol;
@@ -1703,7 +1703,7 @@ function onParsed(){
         const _blocks = [
           [buildShadowHtml(_sh), _sh.length], [buildDenyBlockHtml(_db), _db.length], [buildMergeHtml(_mg), _mg.length],
           // 情資位址比對（XN256）：收到情資整理頁的清單才有這一塊，放在最前面
-          ...(_fwIntel ? (() => { const _ie = analyzeIntelExposure(PARSED, _fwIntel); return [[buildIntelExposureHtml(_ie, _fwIntel, PARSED), _ie.hits.length]]; })() : []),
+          ...(_fwIntel ? (() => { const _ie = analyzeIntelExposure(PARSED, _fwIntel); return [[buildIntelExposureHtml(_ie, _fwIntel, PARSED), _ie.open]]; })() : []),
           [buildDuplicateHtml(_dup), _dup.length], [buildUnusedHtml(_un), _un.unusedAddrs.length + _un.unusedSvcs.length], [buildDuplicateObjectsHtml(_do), _do.length],
           [buildComplianceHtml(_co, buildFirewallAuditEvidence(_fwEvidenceSources(), _co), PARSED.vendor, _fwAuditMarks(), _fwAuditReviewer()), 1],
           [buildExposedServicesHtml(_exp, PARSED), (_exp.items || []).length],

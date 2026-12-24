@@ -46,7 +46,12 @@
     if (cur && !list.some(o => o[0] === cur)) h += `<option value="${esc(cur)}" selected>${esc(cur)}</option>`;
     return h + list.map(o => `<option value="${esc(o[0])}"${o[0] === cur ? ' selected' : ''}>${esc(o[1])}</option>`).join('');
   }
+  // 說明（XN327，封鎖草稿寫入來源與日期）：名稱欄下方唯讀顯示，不另加欄位
   function cell(sec, i, c, r) {
+    const h = cellInner(sec, i, c, r);
+    return c[0] === 'name' && r.comment && (sec === 'addresses' || sec === 'policies') ? h + `<small class="fg-mcount fg-cmt" title="${esc(r.comment)}">${esc(r.comment)}</small>` : h;
+  }
+  function cellInner(sec, i, c, r) {
     const [k, lbl, type, extra, cls] = c, v = r[k], a = `data-sec="${sec}" data-row="${i}" data-k="${k}" aria-label="${esc(tr(lbl))}"`;
     if (type === 'sel') return `<select class="txt" ${a}>${opts(extra(), k === 'mode' ? G.ifMode(r) : v)}</select>`;
     // 介面 IP（XN287）：DHCP／PPPoE 由對方配發，欄位停用
@@ -76,7 +81,8 @@
     const hm = Object.create(null);
     if (LAST_RB && LAST_RB.health && !STALE) G.healthMarks(F, LAST_RB.health).filter(x => x.sec === sec).forEach(x => { hm[x.row] = x; });
     const rowAttr = i => {
-      const cls = [bad.has(i) ? 'bad' : '', shRow[i] ? 'shadow' : '', hm[i] ? 'risk' : ''].filter(Boolean), tip = [];
+      const fr = FRESH && FRESH[sec] && FRESH[sec][String(rows[i].name || '').trim()];
+      const cls = [bad.has(i) ? 'bad' : '', shRow[i] ? 'shadow' : '', hm[i] ? 'risk' : '', fr ? 'fresh' : ''].filter(Boolean), tip = [];
       if (shRow[i]) tip.push(T('fg.shadow_' + shRow[i].kind, { by: shRow[i].by + 1 }));
       if (hm[i]) tip.push(hm[i].labels.join(' / '));
       return (cls.length ? ` class="${cls.join(' ')}"` : '') + (tip.length ? ` title="${esc(tip.join('\n'))}"` : '');
@@ -258,6 +264,7 @@
     if (LOST.block) {
       const p = LOST.block.p, li = [], sk = LOST.block.skip || [];
       if (p.intf) li.push(T('fg.from_log_if', p));
+      if (p.reuse) li.push(T('fg.blk_reuse', { n: p.reuse }));
       li.push(tr('fg.blk_chk'));
       const prev = el.querySelector('details[data-fg-skip]');
       if (prev) LOST.block.skipOpen = prev.open;
@@ -378,6 +385,7 @@
     if (!sec) return;
     const r = F[sec][+t.getAttribute('data-row')], k = t.getAttribute('data-k');
     r[k] = t.type === 'checkbox' ? t.checked : t.value;
+    FRESH = null;
     markDirty();
     // 名稱、埠、類型改變會影響其他表格的選項，change 時重繪（input 時只更新資料，避免打字中失去焦點）
     if (e.type === 'change') { renameRefs(sec, r); renderAll(); }
@@ -504,10 +512,20 @@
     const r = G.blockListToForm(base, items, { from, ports: logPorts(base) });
     if (!r.added.pol) return false;
     loadForm(r.form);
+    // 合併時標出新加入的列（XN326），15 秒後或表單有編輯時清除
+    if (merge) markFresh(r.fresh);
     const fi = r.form.interfaces;
-    LOST = { block: { skip: r.skippedRows, p: { src: tr('fg.blk_src_' + from), a: r.added.addr, g: r.added.grp, n: r.added.pol, intf: r.added.intf > 0, w: fi[0] ? rowIfName(fi[0]) : '', l: fi[1] ? rowIfName(fi[1]) : '' } }, items: [] };
+    LOST = { block: { skip: r.skippedRows, p: { src: tr('fg.blk_src_' + from), a: r.added.addr, g: r.added.grp, n: r.added.pol, reuse: merge ? r.added.reuse : 0, intf: r.added.intf > 0, w: fi[0] ? rowIfName(fi[0]) : '', l: fi[1] ? rowIfName(fi[1]) : '' } }, items: [] };
     renderAll(); renderLost();
+    if (merge) { const nr = document.querySelector('#fg-policies tr.fresh'); if (nr) nr.scrollIntoView({ block: 'center' }); }
     return true;
+  }
+  let FRESH = null, FRESH_T = 0;
+  function markFresh(fr) {
+    FRESH = { addresses: Object.create(null), policies: Object.create(null) };
+    ['addresses', 'policies'].forEach(k => (fr[k] || []).forEach(n => { FRESH[k][n] = 1; }));
+    clearTimeout(FRESH_T);
+    FRESH_T = setTimeout(() => { FRESH = null; renderAll(); }, 15000);
   }
   function exportBlockList() {
     const t = G.blockListText(F);

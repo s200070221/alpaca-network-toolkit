@@ -1263,6 +1263,7 @@ function updateFwBtns(filtered) {
   set('btn-fw-batch', FW_BTN_AVAIL.batch, 'fwq.batch_btn', 'fwq.batch_tip', 'fwq.batch_none');
   set('btn-fw-draft', FW_BTN_AVAIL.draft, 'fwq.rule_draft', 'fwq.rule_draft_tip', 'fwq.rule_draft_none');
   set('btn-fw-block', FW_BTN_AVAIL.block, 'fwq.block_btn', 'fwq.block_tip', 'fwq.block_none');
+  set('btn-fw-blocktxt', FW_BTN_AVAIL.block, 'fwq.block_txt', 'fwq.block_txt_tip', 'fwq.block_none');
   const m = document.getElementById('fw-menu');
   if (m) m.classList.toggle('tb-menu-off', !(FW_BTN_AVAIL.batch || FW_BTN_AVAIL.draft || FW_BTN_AVAIL.block));
 }

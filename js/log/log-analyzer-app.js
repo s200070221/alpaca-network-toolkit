@@ -1156,6 +1156,7 @@ document.getElementById('btn-export-events-csv').onclick = doExportEventsCSV;
 document.getElementById('btn-fw-batch').onclick = sendFwBatchQuery;
 document.getElementById('btn-fw-draft').onclick = openFwDraftPanel;
 document.getElementById('btn-fw-block').onclick = () => sendFwBlockDraft(blockSources(blockIssues()));
+document.getElementById('btn-fw-blocktxt').onclick = () => exportBlockListTxt(blockSources(blockIssues()));
 document.getElementById('btn-fwd-all').onclick = () => setFwDraftAll(true);
 document.getElementById('btn-fwd-none').onclick = () => setFwDraftAll(false);
 document.getElementById('btn-fwd-send').onclick = () => sendFwRuleDraft(pickDraftRows(FW_DRAFT.rows, FW_DRAFT.checked), document.getElementById('fwd-merge').checked, document.getElementById('fwd-deny').checked);

@@ -3609,7 +3609,7 @@ function fwIntelSanitize(obj) {
 // 啟用的放行規則：來源或目的展開後與情資範圍重疊者列出；欄位為 any 的規則只計數（anyRules），
 // FQDN 等無法展開的欄位計入 unresolved。情資範圍已排序且不重疊，以二分搜尋找第一段 hi ≥ 查詢 lo
 function analyzeIntelExposure(parsed, intel) {
-  const out = { hits: [], anyRules: 0, unresolved: 0, total: 0, matched: [] };
+  const out = { hits: [], anyRules: 0, unresolved: 0, total: 0, matched: [], open: 0 };
   const mset = new Set();   // XN262：和規則重疊的情資範圍（合併後的 {f,lo,hi}，封鎖草稿轉成 CIDR）
   if (!parsed || !intel || !intel.ranges || !intel.ranges.length) return out;
   const R = intel.ranges;
@@ -3621,8 +3621,21 @@ function analyzeIntelExposure(parsed, intel) {
     return res;
   };
   const isFull = r => r.lo === 0n && r.hi === (r.f === 4 ? _V4_FULL.hi : _V6_FULL.hi);
+  // 已被前面的拒絕規則擋下（XN325）：同 vdom、介面 any 或相同、服務全部、沒有使用者／應用程式／排程限制、
+  // 對側為全範圍且同側涵蓋這次命中的每一段情資範圍；依解析出的規則順序判斷，不考慮 NAT
+  const denies = [], ALLSVC = /^(all|any|-|)$/i;
+  const anyIf = v => /^(any|all|-|)$/i.test(String(v == null ? '' : v).trim());
+  const ifOk = (d, v) => anyIf(d) || String(d).trim() === String(v == null ? '' : v).trim();
+  const blockedBy = (p, side, seg) => denies.find(d => d.vdom === (p._vdom || '') && ifOk(d.si, p.srcIntf) && ifOk(d.di, p.dstIntf)
+    && d[side === 'src' ? 'dst' : 'src'] && d[side === 'src' ? 'dst' : 'src'].some(isFull) && _rangesCover(d[side], seg));
   (parsed.policies || []).forEach(p => {
-    if (!p || p.platformRule || _isDisabledStatus(p) || p.action !== 'accept') return;
+    if (!p || p.platformRule || _isDisabledStatus(p)) return;
+    if (/^(deny|drop|reject|block)$/i.test(String(p.action || ''))) {
+      if (String(p.service || '').split(/,\s*/).every(x => ALLSVC.test(x.trim())) && !_shadowRestrictKey(p))
+        denies.push({ id: p.id, vdom: p._vdom || '', si: p.srcIntf, di: p.dstIntf, src: _shadowAddrRanges(p.srcAddr, parsed.addresses || [], p._vdom), dst: _shadowAddrRanges(p.dstAddr, parsed.addresses || [], p._vdom) });
+      return;
+    }
+    if (p.action !== 'accept') return;
     out.total++;
     let any = false;
     [['src', p.srcAddr], ['dst', p.dstAddr]].forEach(([side, str]) => {
@@ -3632,9 +3645,9 @@ function analyzeIntelExposure(parsed, intel) {
       const m = new Set();
       rs.forEach(q => find(q).forEach(x => m.add(x)));
       if (!m.size) return;
-      const seg = [...m];
-      seg.forEach(x => mset.add(x));
-      out.hits.push({ policy: p, side, addr: String(str), sample: [...new Set(seg.flatMap(x => x.labels))].slice(0, 5), n: seg.reduce((s, x) => s + x.n, 0) });
+      const seg = [...m], by = blockedBy(p, side, seg);
+      if (!by) { seg.forEach(x => mset.add(x)); out.open++; }
+      out.hits.push({ policy: p, side, addr: String(str), sample: [...new Set(seg.flatMap(x => x.labels))].slice(0, 5), n: seg.reduce((s, x) => s + x.n, 0), blocked: by ? String(by.id) : '' });
     });
     if (any) out.anyRules++;
   });
@@ -3649,20 +3662,22 @@ function buildIntelExposureHtml(r, intel, parsed) {
     h += '<div style="overflow-x:auto"><table class="data-tbl"><thead><tr><th>ID</th><th>' + esc(tr('col.name')) + '</th><th>' + esc(tr('fwi.col_side')) + '</th><th>' + esc(tr('fwi.col_addr')) + '</th><th>' + esc(tr('fwi.col_intel')) + '</th></tr></thead><tbody>';
     r.hits.forEach(x => {
       const p = x.policy;
-      h += `<tr><td class="mono"><span class="clickable-cell" data-jump-policy="${esc(String(p.id))}">${esc(String(p.id))}</span></td><td>${esc(p.name || '-')}${p._vdom ? ` <span style="color:var(--text-dim)">[${esc(p._vdom)}]</span>` : ''}</td>`
+      const blk = x.blocked ? ` <span class="pill p-allow" data-fwi-blocked>${esc(tr('fwi.blocked').replace('{id}', x.blocked))}</span> <span class="clickable-cell" data-jump-policy="${esc(x.blocked)}">→ ${esc(x.blocked)}</span>` : '';
+      h += `<tr${x.blocked ? ' style="opacity:.6"' : ''}><td class="mono"><span class="clickable-cell" data-jump-policy="${esc(String(p.id))}">${esc(String(p.id))}</span></td><td>${esc(p.name || '-')}${blk}${p._vdom ? ` <span style="color:var(--text-dim)">[${esc(p._vdom)}]</span>` : ''}</td>`
         + `<td>${esc(tr(x.side === 'src' ? 'fwi.side_src' : 'fwi.side_dst'))}</td><td class="mono" style="font-size:11px">${esc(x.addr)}</td>`
         + `<td class="mono" style="font-size:11px">${esc(x.sample.join(', '))}${x.n > x.sample.length ? ' <span style="color:var(--text-dim)">' + esc(tr('fwi.more').replace('{n}', x.n)) + '</span>' : ''}</td></tr>`;
     });
     h += '</tbody></table></div>';
+    if (!r.open) h += '<div id="fwi-all-blocked" style="font-size:12px;color:var(--green);margin-top:6px">' + esc(tr('fwi.all_blocked')) + '</div>';
   }
   const notes = [r.anyRules ? tr('fwi.any_note').replace('{n}', r.anyRules) : '', r.unresolved ? tr('fwi.unresolved').replace('{n}', r.unresolved) : '', intel && intel.dropped ? tr('fwi.dropped').replace('{n}', intel.dropped) : ''].filter(Boolean);
   if (notes.length) h += '<div style="font-size:11px;color:var(--text-dim);margin-top:8px">' + notes.map(esc).join('<br>') + '</div>';
   // 送到防火牆設定產生器（XN324）在前，廠牌 CLI 草稿（XN262）在後，同一列（UX104）
-  FW_INTEL_LAST = r.hits.length ? r.matched : null;
+  FW_INTEL_LAST = r.matched.length ? r.matched : null;
   let acts = '';
   if (FW_INTEL_LAST) acts += '<button type="button" class="btn btn-ghost btn-sm" data-fwi-fwgen title="' + esc(tr('fwi.to_fwgen_tip')) + '">' + esc(tr('fwi.to_fwgen')) + '</button>';
   // 封鎖指令草稿：命中的情資範圍組成群組＋拒絕規則，沿用 XN242 的 data-wwan-copy 複製
-  if (r.hits.length && parsed) {
+  if (r.matched.length && parsed) {
     const d = fwIntelBlockDraft(parsed, r.matched);
     if (d && d.count) {
       const note = '# ' + tr('fwi.draft_note') + (d.skipped6 ? '\n# ' + tr('fwi.draft_v6').replace('{n}', d.skipped6) : '');

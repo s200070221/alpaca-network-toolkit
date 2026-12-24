@@ -978,6 +978,17 @@ function blockSources(issues) {
   });
   return [...m.values()].sort((a, b) => b.count - a.count || (a.ip < b.ip ? -1 : 1)).slice(0, BLOCK_SRC_MAX);
 }
+// 封鎖清單純文字（XN328）：格式與防火牆設定產生器的封鎖清單 .txt（XN323）相同，可給外部動態清單（EDL）
+function blockListTxt(list) {
+  const ips = [...new Set((list || []).map(x => String(x && x.ip || '')).filter(Boolean))];
+  return ips.length ? '# BLOCK_LOG\n' + ips.join('\n') + '\n' : '';
+}
+function exportBlockListTxt(list) {
+  const t = blockListTxt(list);
+  if (!t) { alert(tr('fwq.block_none')); return; }
+  const d = new Date(), p2 = x => String(x).padStart(2, '0');
+  dlTxt(t, 'blocklist_' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '.txt');
+}
 function sendFwBlockDraft(list) {
   const items = (list || []).map(x => x.ip);
   if (!items.length) { alert(tr('fwq.block_none')); return; }

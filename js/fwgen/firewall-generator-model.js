@@ -66,7 +66,7 @@
       });
     });
     (f.addresses || []).forEach(a => {
-      const base = { name: String(a.name || '').trim(), fqdn: D, startIp: D, endIp: D, subnet: D, comment: D, members: D, iface: D };
+      const base = { name: String(a.name || '').trim(), fqdn: D, startIp: D, endIp: D, subnet: D, comment: String(a.comment || '').trim() || D, members: D, iface: D };
       if (a.kind === 'group') { p.addresses.push({ ...base, category: 'address-group', type: 'group', members: list(a.members).join(', ') }); return; }
       if (a.kind === 'fqdn') { p.addresses.push({ ...base, category: 'address', type: 'fqdn', fqdn: String(a.value || '').trim() }); return; }
       if (a.kind === 'range') { const [s, e] = String(a.value || '').split('-').map(x => x.trim()); p.addresses.push({ ...base, category: 'address', type: 'iprange', startIp: s, endIp: e }); return; }
@@ -84,7 +84,7 @@
         id: String(i + 1), name: String(r.name || '').trim() || 'rule' + (i + 1), srcIntf: String(r.src || '').trim() || 'any', dstIntf: String(r.dst || '').trim() || 'any',
         srcAddr: L(r.srcAddr), dstAddr: L(r.dstAddr), service: list(r.service).filter(x => !ANY.test(x)).join(', ') || 'ALL', schedule: 'always',
         action: r.action === 'deny' ? 'deny' : 'accept', nat: r.nat ? 'enable' : 'disable', logtraffic: r.log ? 'all' : 'disable',
-        status: 'enable', comments: D, users: D, groups: D, utm: { av: D, webfilter: D, ips: D, ssl: D, appctrl: D },
+        status: 'enable', comments: String(r.comment || '').trim() || D, users: D, groups: D, utm: { av: D, webfilter: D, ips: D, ssl: D, appctrl: D },
       });
     });
     (f.routes || []).forEach((r, i) => {
@@ -279,8 +279,8 @@
 
   // ── 表單匯出／匯入（XN266）：只收已知欄位、字串長度與列數上限，其餘丟棄 ──
   const ROW_KEYS = {
-    interfaces: ['port', 'vlan', 'name', 'role', 'ip', 'alias', 'mode'], addresses: ['name', 'kind', 'value', 'members'], services: ['name', 'proto', 'ports'],
-    policies: ['name', 'src', 'dst', 'srcAddr', 'dstAddr', 'service', 'action', 'nat', 'log'], routes: ['dst', 'gateway', 'device', 'distance'],
+    interfaces: ['port', 'vlan', 'name', 'role', 'ip', 'alias', 'mode'], addresses: ['name', 'kind', 'value', 'members', 'comment'], services: ['name', 'proto', 'ports'],
+    policies: ['name', 'src', 'dst', 'srcAddr', 'dstAddr', 'service', 'action', 'nat', 'log', 'comment'], routes: ['dst', 'gateway', 'device', 'distance'],
     vips: ['name', 'extIntf', 'extIp', 'mapIp', 'proto', 'extPort', 'mapPort'], admins: ['name', 'level'],
   };
   const BOOL_KEYS = { nat: 1, log: 1 };
@@ -834,11 +834,13 @@
   // 封鎖草稿（XN317／XN318）：log 攻擊來源或情資清單的 IPv4 位址／網段 → 位址物件、BLOCK_<來源> 群組與最前面的拒絕規則。
   // 匯出時每個欄位最長 MAX_LEN 字元，群組每 BLOCK_CHUNK 個成員拆一組、最多 BLOCK_MAX 筆，其餘列為略過（limit）
   const BLOCK_MAX = 200, BLOCK_CHUNK = 20;
+  const BLOCK_SRC_NAME = { log: 'log-analyzer', intel: 'threat-intel', fw: 'firewall-analyzer' };
   function blockListToForm(form, items, opts) {
     // from：log＝只擋進來；intel（情資整理頁）／fw（防火牆分析情資命中，XN324）＝進出都擋
     const f = JSON.parse(JSON.stringify(form)), o = opts || {}, tag = o.from === 'log' || !o.from ? 'LOG' : 'INTEL';
     const addrN = new Set(f.addresses.map(a => String(a.name || '').trim())), polN = new Set(f.policies.map(p => String(p.name || '').trim()));
-    const added = { addr: 0, grp: 0, pol: 0, intf: 0 }, skippedRows = [], seen = new Set(), names = [];
+    const added = { addr: 0, grp: 0, pol: 0, intf: 0, reuse: 0 }, skippedRows = [], seen = new Set(), names = [];
+    const fresh = { addresses: [], policies: [] };
     const P = o.ports;
     if (!f.interfaces.length && P && P.wan && P.lan && P.wan !== P.lan) {
       f.interfaces.push({ port: P.wan, vlan: '', name: '', role: 'wan', ip: '', alias: '', mode: 'dhcp' }, { port: P.lan, vlan: '', name: '', role: 'lan', ip: '', alias: '', mode: 'static' });
@@ -853,22 +855,27 @@
       if (names.length >= BLOCK_MAX) { skippedRows.push({ ip: v, why: 'limit' }); return; }
       const hit = f.addresses.find(a => a.kind === 'subnet' && (a.value === v || (c.bits === 32 && a.value === c.ip)));
       let n = hit ? hit.name : (c.bits === 32 ? 'H_' + c.ip : 'N_' + c.ip + '_' + c.bits);
-      if (!hit && !addrN.has(n)) { f.addresses.push({ name: n, kind: 'subnet', value: v, members: '' }); addrN.add(n); added.addr++; }
+      if (!hit && !addrN.has(n)) { f.addresses.push({ name: n, kind: 'subnet', value: v, members: '', comment: '' }); addrN.add(n); added.addr++; fresh.addresses.push(n); }
+      else added.reuse++;
       names.push(n);
     });
-    if (!names.length) return { form, added, skippedRows };
+    if (!names.length) return { form, added, skippedRows, fresh };
+    // 來源與日期寫進群組與規則的說明（XN327），純 ASCII，各廠牌都能放
+    const d = o.now instanceof Date ? o.now : new Date(), p2 = x => String(x).padStart(2, '0');
+    const note = 'alpaca block-list from ' + (BLOCK_SRC_NAME[o.from] || BLOCK_SRC_NAME.log) + ' ' + d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ', ' + names.length + (names.length === 1 ? ' address' : ' addresses');
     const uniq = base => { let n = base, i = 2; while (addrN.has(n) || polN.has(n)) n = base + '-' + i++; addrN.add(n); return n; };
     const groups = [];
     for (let i = 0; i < names.length; i += BLOCK_CHUNK) {
       const gn = uniq(names.length > BLOCK_CHUNK ? 'BLOCK_' + tag + '_' + (groups.length + 1) : 'BLOCK_' + tag);
-      f.addresses.push({ name: gn, kind: 'group', value: '', members: names.slice(i, i + BLOCK_CHUNK).join(', ') }); added.grp++;
+      f.addresses.push({ name: gn, kind: 'group', value: '', members: names.slice(i, i + BLOCK_CHUNK).join(', '), comment: note }); added.grp++; fresh.addresses.push(gn);
       groups.push(gn);
     }
-    const ref = groups.join(', '), rule = (name, src, dst) => { let n = name, i = 2; while (polN.has(n)) n = name + '-' + i++; polN.add(n); return { name: n, src: '', dst: '', srcAddr: src, dstAddr: dst, service: 'ALL', action: 'deny', nat: false, log: true }; };
+    const ref = groups.join(', '), rule = (name, src, dst) => { let n = name, i = 2; while (polN.has(n)) n = name + '-' + i++; polN.add(n); return { name: n, src: '', dst: '', srcAddr: src, dstAddr: dst, service: 'ALL', action: 'deny', nat: false, log: true, comment: note }; };
     const neu = [rule('block-' + tag.toLowerCase() + '-in', ref, 'all')];
     if (tag === 'INTEL') neu.push(rule('block-intel-out', 'all', ref));
     f.policies.unshift(...neu); added.pol = neu.length;
-    return { form: f, added, skippedRows };
+    neu.forEach(r => fresh.policies.push(r.name));
+    return { form: f, added, skippedRows, fresh };
   }
 
   // 封鎖草稿交接內容檢查（XN322，已開著的產生器分頁收到 storage 事件時用）

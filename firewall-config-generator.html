@@ -58,6 +58,9 @@ tr.bad td{background:color-mix(in srgb,var(--red) 10%,transparent)}
 /* 規則遮蔽（XN279）與健檢標列（XN281） */
 tr.shadow td{background:color-mix(in srgb,var(--orange,#d97706) 12%,transparent)}
 tr.risk td:first-child{box-shadow:inset 3px 0 0 var(--red)}
+/* 合併封鎖草稿後新加入的列（XN326） */
+tr.fresh td{background:color-mix(in srgb,var(--green) 14%,transparent)}
+.fg-cmt{display:block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fg-paste textarea{width:100%;min-height:80px;box-sizing:border-box;font-family:var(--tk-mono);font-size:12px}
 .fg-paste[hidden],#fg-changes[hidden]{display:none}
 #fg-changes pre{white-space:pre-wrap;max-height:300px;overflow:auto}
