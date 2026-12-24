@@ -1200,8 +1200,8 @@ function renderIssues() {
     const searchText = `${catLabel} ${sourceCell} ${basisText} ${issueSample(is)} ${noteText} ${tr('status.' + status)}`.toLowerCase();
     // 高風險服務埠問題可把連線送到防火牆分析對照設定（XN131）
     const fwBtn = FWV_ISSUE_CATS.has(baseCat) && issueFwBatch(is) ? ` <button class="fwq-btn" data-issue-fw="${ISSUES.indexOf(is)}" title="${esc(tr('fwv.issue_btn'))}" aria-label="${esc(tr('fwv.issue_btn'))}">🛡</button>` : '';
-    // 只封鎖這個問題的外部來源（XN321），組法與「封鎖草稿」相同
-    const nBlk = blockSources([is]).length;
+    // 只封鎖這個問題的外部來源（XN321），組法與「封鎖草稿」相同；標為誤判的不顯示（UX104）
+    const nBlk = status === 'falsePositive' ? 0 : blockSources([is]).length;
     const blkBtn = nBlk ? ` <button class="fwq-btn" data-issue-block="${ISSUES.indexOf(is)}" title="${esc(tr('fwq.block_one').replace('{n}', nBlk))}" aria-label="${esc(tr('fwq.block_one').replace('{n}', nBlk))}">🚫</button>` : '';
     const rel = relMap.get(is);
     const relBtn = rel ? `<button class="rel-btn" data-issue-rel="${ISSUES.indexOf(is)}" title="${esc(tr('issues.related_tip'))}">🔗 ${esc(tr('issues.related').replace('{n}', rel.n))}</button> ` : '';

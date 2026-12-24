@@ -73,6 +73,8 @@ a{color:var(--accent)}
 td .txt[list]{min-width:150px}
 select.bad-port{border-color:var(--red);color:var(--red)}
 #fg-ports .notice{margin-top:6px}
+/* 交接帶入時說明收成一行（UX104） */
+.fg-intro-min{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .fg-tpl{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin-left:8px;font-size:13px;max-width:100%}
 .fg-tpl select{max-width:100%}
 @media (max-width:600px){.fg-tpl{display:flex;margin:8px 0 0}.fg-tpl label{display:flex;flex-direction:column;gap:4px;width:100%}}
@@ -107,7 +109,7 @@ select.bad-port{border-color:var(--red);color:var(--red)}
   <div id="tools-nav-panel" style="display:none"></div>
 </header>
 <main id="fg-main">
-  <p class="notice" data-fg-i18n="fg.intro"></p>
+  <p class="notice" id="fg-intro" data-fg-i18n="fg.intro"></p>
   <div class="notice" id="fg-merge-bar" hidden></div>
   <div class="notice" id="fg-lost" hidden></div>
   <section class="card" id="fg-base">

@@ -219,10 +219,23 @@
     $('fg-changes-text').hidden = $('fg-changes-copy').hidden = !ch.total;
   }
   // 從防火牆分析帶入時放不進表單的項目（XN265）
-  let LOST = null;
+  let LOST = null, INTRO_OPEN = false;
+  // 有帶入結果時工具說明收成一行，點一下展開（UX104）
+  function renderIntro() {
+    const p = $('fg-intro'), min = !!LOST && !INTRO_OPEN;
+    p.classList.toggle('fg-intro-min', min);
+    if (min) { p.tabIndex = 0; p.setAttribute('role', 'button'); p.setAttribute('aria-expanded', 'false'); p.title = tr('fg.intro_more'); }
+    else { p.removeAttribute('tabindex'); p.removeAttribute('role'); p.removeAttribute('aria-expanded'); p.removeAttribute('title'); }
+  }
+  function openIntro(e) {
+    if (!$('fg-intro').classList.contains('fg-intro-min')) return;
+    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault(); INTRO_OPEN = true; renderIntro();
+  }
   function renderLost() {
     const el = $('fg-lost');
     el.hidden = !LOST;
+    renderIntro();
     if (!LOST) return;
     // log 帶入的訊息（UX87）也放頁首，與防火牆分析帶入一致
     // 一行摘要加條列（UX89），最後附「前往產生」
@@ -596,6 +609,8 @@
     });   // 型號並排比較（XN272）
     $('fg-model').addEventListener('change', e => { F.model = e.target.value; markDirty(); renderAll(); });
     $('fg-gen').addEventListener('click', generate);
+    $('fg-intro').addEventListener('click', openIntro);
+    $('fg-intro').addEventListener('keydown', openIntro);
     // 過期提示的重新產生（XN286）與 LAN 位址建議套用（XN283）
     document.addEventListener('click', e => {
       const t = e.target && e.target.closest ? e.target : null; if (!t) return;

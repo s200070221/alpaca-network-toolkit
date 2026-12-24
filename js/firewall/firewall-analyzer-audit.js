@@ -3657,17 +3657,19 @@ function buildIntelExposureHtml(r, intel, parsed) {
   }
   const notes = [r.anyRules ? tr('fwi.any_note').replace('{n}', r.anyRules) : '', r.unresolved ? tr('fwi.unresolved').replace('{n}', r.unresolved) : '', intel && intel.dropped ? tr('fwi.dropped').replace('{n}', intel.dropped) : ''].filter(Boolean);
   if (notes.length) h += '<div style="font-size:11px;color:var(--text-dim);margin-top:8px">' + notes.map(esc).join('<br>') + '</div>';
-  // 封鎖指令草稿（XN262）：命中的情資範圍組成群組＋拒絕規則，沿用 XN242 的 data-wwan-copy 複製
+  // 送到防火牆設定產生器（XN324）在前，廠牌 CLI 草稿（XN262）在後，同一列（UX104）
+  FW_INTEL_LAST = r.hits.length ? r.matched : null;
+  let acts = '';
+  if (FW_INTEL_LAST) acts += '<button type="button" class="btn btn-ghost btn-sm" data-fwi-fwgen title="' + esc(tr('fwi.to_fwgen_tip')) + '">' + esc(tr('fwi.to_fwgen')) + '</button>';
+  // 封鎖指令草稿：命中的情資範圍組成群組＋拒絕規則，沿用 XN242 的 data-wwan-copy 複製
   if (r.hits.length && parsed) {
     const d = fwIntelBlockDraft(parsed, r.matched);
     if (d && d.count) {
       const note = '# ' + tr('fwi.draft_note') + (d.skipped6 ? '\n# ' + tr('fwi.draft_v6').replace('{n}', d.skipped6) : '');
-      h += '<details class="wwan-fix" id="fwi-draft" style="margin-top:8px"><summary>' + esc(tr('fwi.draft_title').replace('{n}', d.count)) + '</summary><pre>' + esc(note + '\n' + d.text) + '</pre><button type="button" class="btn btn-ghost btn-sm" data-wwan-copy>' + esc(tr('wwan.fix_copy')) + '</button></details>';
-    } else if (!d) h += '<div id="fwi-draft-none" style="font-size:11px;color:var(--text-dim);margin-top:6px">' + esc(tr('fwi.draft_none')) + '</div>';
+      acts += '<details class="wwan-fix" id="fwi-draft" style="flex:1 1 320px;min-width:0;margin:0"><summary>' + esc(tr('fwi.draft_title').replace('{n}', d.count)) + '</summary><pre>' + esc(note + '\n' + d.text) + '</pre><button type="button" class="btn btn-ghost btn-sm" data-wwan-copy>' + esc(tr('wwan.fix_copy')) + '</button></details>';
+    } else if (!d) acts += '<div id="fwi-draft-none" style="font-size:11px;color:var(--text-dim);align-self:center">' + esc(tr('fwi.draft_none')) + '</div>';
   }
-  // 送到防火牆設定產生器（XN324）：不分廠牌，產生器可輸出各廠牌的封鎖規則
-  FW_INTEL_LAST = r.hits.length ? r.matched : null;
-  if (FW_INTEL_LAST) h += '<button type="button" class="btn btn-ghost btn-sm" data-fwi-fwgen style="margin-top:8px" title="' + esc(tr('fwi.to_fwgen_tip')) + '">' + esc(tr('fwi.to_fwgen')) + '</button>';
+  if (acts) h += '<div class="fwi-acts" style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:8px">' + acts + '</div>';
   return h + '</div>';
 }
 
