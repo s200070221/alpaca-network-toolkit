@@ -87,8 +87,10 @@
     const head = S.cols.map(c => `<th>${esc(tr(c[1]))}</th>`).join('') + (cov ? `<th>${esc(tr('fg.c_loghits'))}</th>` : '') + '<th></th>';
     const body = rows.map((r, i) => `<tr data-r="${i}"${rowAttr(i)}>${S.cols.map(c => `<td data-label="${esc(tr(c[1]))}">${cell(sec, i, c, r)}</td>`).join('')}${covTd(i)}<td class="fg-del"><button type="button" class="btn btn-sm" data-del="${sec}" data-row="${i}" title="${esc(tr('fg.del'))}" aria-label="${esc(tr('fg.del'))}">✕</button></td></tr>`).join('');
     const shNote = sh.length ? `<div class="notice" data-shadow-note>${esc(T('fg.shadow_n', { n: sh.length }))} ${sh.map(x => `<a href="#" data-goto="policies" data-row="${x.row}">${esc(T('fg.at', { sec: '', row: x.row + 1 }).trim() || '#' + (x.row + 1))} ${esc(T('fg.shadow_' + x.kind, { by: x.by + 1 }))}</a>`).join('；')}</div>` : '';
+    // 封鎖清單純文字（XN323）：有 BLOCK_ 群組時才顯示
+    const blkBtn = sec === 'addresses' && G.blockListText(F) ? ` <button type="button" class="btn btn-sm" data-blk-export title="${esc(tr('fg.blk_export_tip'))}">${esc(tr('fg.blk_export'))}</button>` : '';
     const paste = (sec === 'addresses' || sec === 'services')
-      ? ` <button type="button" class="btn btn-sm" data-paste-toggle="${sec}" aria-expanded="${!!PASTE[sec].open}">${esc(tr('fg.paste'))}</button>`
+      ? blkBtn + ` <button type="button" class="btn btn-sm" data-paste-toggle="${sec}" aria-expanded="${!!PASTE[sec].open}">${esc(tr('fg.paste'))}</button>`
         + `<div class="fg-paste" data-paste-box="${sec}"${PASTE[sec].open ? '' : ' hidden'}><textarea data-paste-text="${sec}" spellcheck="false" aria-label="${esc(tr('fg.paste'))}" placeholder="${esc(tr(sec === 'addresses' ? 'fg.paste_ph_addr' : 'fg.paste_ph_svc'))}">${esc(PASTE[sec].text)}</textarea><button type="button" class="btn btn-sm" data-paste="${sec}">${esc(tr('fg.paste_add'))}</button></div>`
       : '';
     const un = cov ? cov.uncovered : [];
@@ -478,16 +480,45 @@
     return true;
   }
   // 封鎖草稿（XN317 log 攻擊來源／XN318 情資清單）：_netAnalyzer_fwBlockDraft {ts, from, items}，只存記憶體
-  function fromBlock(d) {
-    const from = d && d.from === 'intel' ? 'intel' : 'log';
+  function fromBlock(d, merge) {
+    const from = d && (d.from === 'intel' || d.from === 'fw') ? d.from : 'log';
     const items = d && Array.isArray(d.items) ? d.items.slice(0, 1000).filter(x => typeof x === 'string' || (x && typeof x === 'object')) : [];
-    const r = G.blockListToForm(empty(), items, { from, ports: logPorts(empty()) });
+    // merge（XN322）：加到目前表單，保留原本的介面、物件與規則
+    const base = merge ? F : empty();
+    // 防火牆分析送來時沿用分析的主機名稱與廠牌（UX103），使用者不必再改回
+    if (!merge && d && G.TARGETS.some(t => t[0] === d.target)) base.target = d.target;
+    if (!merge && d && typeof d.host === 'string') { const h = d.host.replace(/[^A-Za-z0-9_.\-]/g, '_').slice(0, 63); if (h) base.hostname = h; }
+    const r = G.blockListToForm(base, items, { from, ports: logPorts(base) });
     if (!r.added.pol) return false;
     loadForm(r.form);
     const fi = r.form.interfaces;
     LOST = { block: { skip: r.skippedRows, p: { src: tr('fg.blk_src_' + from), a: r.added.addr, g: r.added.grp, n: r.added.pol, intf: r.added.intf > 0, w: fi[0] ? rowIfName(fi[0]) : '', l: fi[1] ? rowIfName(fi[1]) : '' } }, items: [] };
     renderAll(); renderLost();
     return true;
+  }
+  function exportBlockList() {
+    const t = G.blockListText(F);
+    if (t) dlTxt(t, (F.hostname || 'firewall').replace(/[^\w.-]+/g, '_') + '_blocklist.txt');
+  }
+  // 已開著的分頁收到封鎖草稿（XN322）：表單有內容時問要不要加到目前表單；新分頁照舊單獨載入
+  let MERGE = null;
+  const hasContent = () => F.interfaces.length > 0 || F.addresses.length > 0 || F.policies.length > 0;
+  function renderMerge() {
+    const el = $('fg-merge-bar');
+    if (!el) return;
+    el.hidden = !MERGE;
+    if (!MERGE) return;
+    el.innerHTML = `${esc(T('fg.merge_bar', { n: MERGE.items.length, src: tr('fg.blk_src_' + MERGE.from) }))} <button type="button" class="btn btn-sm" data-merge-add>${esc(tr('fg.merge_add'))}</button> <button type="button" class="btn btn-sm" data-merge-skip>${esc(tr('fg.merge_skip'))}</button>`;
+  }
+  function onStorage(e) {
+    if (e.key !== '_netAnalyzer_fwBlockDraft' || !e.newValue || !hasContent()) return;
+    let d = null; try { d = JSON.parse(e.newValue); } catch (_) { return; }
+    if (!G.blockDraftValid(d)) return;
+    MERGE = d; renderMerge();
+  }
+  function mergeClick(e) {
+    if (e.target.closest('[data-merge-add]')) { const d = MERGE; MERGE = null; renderMerge(); if (d) fromBlock(d, true); }
+    else if (e.target.closest('[data-merge-skip]')) { MERGE = null; renderMerge(); }
   }
   // VLAN 送到交換器設定產生器（XN293）：沿用 _netAnalyzer_swParsedModel 交接，新分頁被擋下時立刻清掉
   function sendToSwitch() {
@@ -535,6 +566,7 @@
       else if (e.target.closest('[data-tpl-apply]')) applyTpl();
       else if (e.target.closest('[data-paste-toggle]')) { const k = e.target.closest('[data-paste-toggle]').getAttribute('data-paste-toggle'); PASTE[k].open = !PASTE[k].open; renderSec(k); const ta = document.querySelector(`[data-paste-text="${k}"]`); if (ta && PASTE[k].open) ta.focus(); }
       else if (e.target.closest('[data-paste]')) pasteAdd(e.target.closest('[data-paste]').getAttribute('data-paste'));
+      else if (e.target.closest('[data-blk-export]')) exportBlockList();
       else if (go) { e.preventDefault(); goto(go.getAttribute('data-goto'), +go.getAttribute('data-row')); }
       else if (e.target.closest('[data-remap]')) {
         const r = G.remapPorts(F, G.portChoices(F.target, F.model), G.dataPorts(F.target, F.model));
@@ -624,10 +656,12 @@
     if (lg && fromLog(lg)) return;
     const bk = ho._netAnalyzer_fwBlockDraft;
     if (bk) { try { localStorage.removeItem('_netAnalyzer_fwBlockDraft'); } catch (e) {} }
+    window.addEventListener('storage', onStorage);
+    if ($('fg-merge-bar')) $('fg-merge-bar').addEventListener('click', mergeClick);
     if (bk && fromBlock(bk)) return;
     if (/[?&]demo=1(?:&|$)/.test(location.search)) { loadForm(G.demoForm()); generate(); }
   }
-  window.FwGenApp = { redraw: () => { fillStatic(); renderAll(); renderOut(); }, generate, loadForm, fromAnalyzer, applyTpl, importText: t => importForm(new Blob([t])), csvImportText, fromLog, fromBlock, pasteAdd, changes: () => ORIG ? G.formChanges(ORIG, F) : null, getForm: () => F, sendToSwitch, getOutput: () => OUT, setLang };
+  window.FwGenApp = { redraw: () => { fillStatic(); renderAll(); renderOut(); renderMerge(); }, generate, loadForm, fromAnalyzer, applyTpl, importText: t => importForm(new Blob([t])), csvImportText, fromLog, fromBlock, pasteAdd, changes: () => ORIG ? G.formChanges(ORIG, F) : null, getForm: () => F, sendToSwitch, getOutput: () => OUT, setLang };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 // 列印頁首的來源名稱（XN320，toolkit-common tkPrintHead）

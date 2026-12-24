@@ -149,7 +149,7 @@ function swcApply(){
   const sg=dm?SwPortMap.suggestSwitchMap(before,expandDeviceModelPorts(dm)):null;
   const map=Object.assign(Object.create(null),_swc.map||{});
   _swc.last={ srcVendor:_swcVendorLabel(before.brand==='h3c'?'h3c':before.vendor), dstVendor:_swcVendorLabel(target), modelId:_swc.model, modelLabel:dm?dm.label:'',
-    rows:sg?_swcRows(before,map,sg.targets,SwPortMap.switchMapWarnings(before,sg.targets,map,sg.info,poeInfo)):null, summary, time:new Date().toLocaleString(tkLocale()), target };
+    rows:sg?_swcRows(before,map,sg.targets,SwPortMap.switchMapWarnings(before,sg.targets,map,sg.info,poeInfo)):null, summary, time:tkDateTime(new Date(), true), target };
   // 鄰居跟著埠改名，復原時還原
   if(nbBefore&&_swc.map)window._swcNb={map:SwPortMap.renameNeighbors(nbBefore,_swc.map),prev:window._swcNb};
   _swc.summary=summary; _swc.map=null; _swc.target=''; _swc.model=''; _swc.csvMsg='';

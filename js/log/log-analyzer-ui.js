@@ -1200,10 +1200,13 @@ function renderIssues() {
     const searchText = `${catLabel} ${sourceCell} ${basisText} ${issueSample(is)} ${noteText} ${tr('status.' + status)}`.toLowerCase();
     // 高風險服務埠問題可把連線送到防火牆分析對照設定（XN131）
     const fwBtn = FWV_ISSUE_CATS.has(baseCat) && issueFwBatch(is) ? ` <button class="fwq-btn" data-issue-fw="${ISSUES.indexOf(is)}" title="${esc(tr('fwv.issue_btn'))}" aria-label="${esc(tr('fwv.issue_btn'))}">🛡</button>` : '';
+    // 只封鎖這個問題的外部來源（XN321），組法與「封鎖草稿」相同
+    const nBlk = blockSources([is]).length;
+    const blkBtn = nBlk ? ` <button class="fwq-btn" data-issue-block="${ISSUES.indexOf(is)}" title="${esc(tr('fwq.block_one').replace('{n}', nBlk))}" aria-label="${esc(tr('fwq.block_one').replace('{n}', nBlk))}">🚫</button>` : '';
     const rel = relMap.get(is);
     const relBtn = rel ? `<button class="rel-btn" data-issue-rel="${ISSUES.indexOf(is)}" title="${esc(tr('issues.related_tip'))}">🔗 ${esc(tr('issues.related').replace('{n}', rel.n))}</button> ` : '';
     const html = `<tr${status === 'falsePositive' ? ' style="opacity:.55"' : ''}>
-      <td class="is-cat">${catLabel}${mitreBadge}${fwBtn}${fwVerdictBadge(is.relatedEvents)}${nextStepHtml(baseCat)}</td>
+      <td class="is-cat">${catLabel}${mitreBadge}${fwBtn}${blkBtn}${fwVerdictBadge(is.relatedEvents)}${nextStepHtml(baseCat)}</td>
       <td class="is-inl" data-label="${L('severity')}"><span class="badge ${sevClass(is.severityNorm)}">${tr(SEV_KEY_MAP[is.severityNorm])}</span></td>
       <td class="is-inl" data-label="${L('count')}">${is.count}</td>
       <td class="is-inl" data-label="${L('confidence')}"><span class="conf-tag ${is.confidence}">${tr('conf.' + is.confidence)}</span></td>
@@ -1221,6 +1224,8 @@ function renderIssues() {
       if (r) { showActorProfile(String(r.actor)); const c = document.getElementById('actor-card'); if (c) c.scrollIntoView({ block: 'start' }); }
       return;
     }
+    const bb = ev.target.closest('[data-issue-block]');
+    if (bb) { sendFwBlockDraft(blockSources([ISSUES[+bb.getAttribute('data-issue-block')]])); return; }
     const fb = ev.target.closest('[data-issue-fw]');
     if (!fb) return;
     const csv = issueFwBatch(ISSUES[+fb.getAttribute('data-issue-fw')]);

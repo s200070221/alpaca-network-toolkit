@@ -80,7 +80,7 @@ function _hsUnstableLines(u) {
   if (!u) return [];
   const L = ['', `## ${tr('hs.unstable_title')}`, '', `| ${tr('hs.unstable_col_link')} | ${tr('hs.unstable_col_ev')} |`, '|---|---|'];
   u.links.forEach(l => L.push(`| ${_hsCell(_hsLinkText(l))} | ${_hsCell(_hsLinkEv(l))} |`));
-  L.push('', tr('hs.unstable_note').replace('{other}', u.other).replace('{nohost}', u.nohost).replace('{time}', u.ts ? new Date(u.ts).toLocaleString(tkLocale()) : '—'));
+  L.push('', tr('hs.unstable_note').replace('{other}', u.other).replace('{nohost}', u.nohost).replace('{time}', u.ts ? tkDateTime(u.ts, true) : '—'));
   return L;
 }
 // 拓樸設計摘要（XN249）：設計頁分析後寫入 `_netAnalyzer_designSummary`，只有設備名稱、埠、VLAN 編號與數量；
@@ -121,7 +121,7 @@ function _hsDesignLines(g) {
   if (g.hiRatio.length) L.push('- ' + tr('hs.design_ratio').replace('{max}', g.ratioMax).replace('{list}', g.hiRatio.map(x => `${x.name} ${x.ratio}:1`).join(tr('hs.sep'))));
   if (g.cap) L.push('- ' + tr('hs.design_cap').replace('{devs}', g.cap.devs).replace('{free}', g.cap.free).replace('{list}', g.cap.low.map(x => `${x.name} ${x.free}`).join(tr('hs.sep')) || '-'));
   if (g.bom.optics) L.push('- ' + tr('hs.design_optics').replace('{n}', g.bom.optics).replace('{list}', g.bom.specs.map(x => `${x.spec} ×${x.n}`).join(tr('hs.sep')) || '-'));
-  L.push('', tr('hs.design_note').replace('{time}', g.ts ? new Date(g.ts).toLocaleString(tkLocale()) : '—'));
+  L.push('', tr('hs.design_note').replace('{time}', g.ts ? tkDateTime(g.ts, true) : '—'));
   return L.map(_hsMdLine);
 }
 // 名稱來自設計檔，寫進 Markdown 前去掉換行
@@ -231,7 +231,7 @@ function buildHubHealthReport(list, now, unstable, design, intel) {
         + ((x.wwanHosts || []).length ? tr('hs.sep') + tr('hs.wwan_hosts_row').replace('{list}', x.wwanHosts.join(', ')) : '')
       : [x.kev ? tr('hs.kev_row').replace('{n}', x.kev) + (x.cves.length ? ' ' + x.cves.join(', ') : '') : '',
          _hsEolText(x.eol, x.repl, x), _hsWwanText(x.wwan), _hsIntelHitText(x), x.accepted ? tr('hs.note_accepted').replace('{n}', x.accepted) : ''].filter(Boolean).join(tr('hs.sep'));
-    L.push(`| ${_hsCell(tr('activity.tool_' + x.tool))} | ${_hsCell(_hsName(x) + (x.vendor ? ' (' + x.vendor + ')' : ''))} | ${_hsCell(x.ts ? new Date(x.ts).toLocaleString(tkLocale()) : '')} | ${grade} | ${_hsCell(_hsTrend(x) || '—')} | ${_hsCell(_hsSeries(x).length > 1 ? _hsSeries(x).join(' → ') : '—')} | ${x.crit || 0} / ${x.warn || 0} | ${_hsCell(top)} | ${_hsCell(note)} |`);
+    L.push(`| ${_hsCell(tr('activity.tool_' + x.tool))} | ${_hsCell(_hsName(x) + (x.vendor ? ' (' + x.vendor + ')' : ''))} | ${_hsCell(x.ts ? tkDateTime(x.ts, true) : '')} | ${grade} | ${_hsCell(_hsTrend(x) || '—')} | ${_hsCell(_hsSeries(x).length > 1 ? _hsSeries(x).join(' → ') : '—')} | ${x.crit || 0} / ${x.warn || 0} | ${_hsCell(top)} | ${_hsCell(note)} |`);
   });
   L.push(..._hsUnstableLines(unstable));
   L.push(..._hsDesignLines(design));

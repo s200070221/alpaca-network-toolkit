@@ -763,12 +763,12 @@ function tkModelCompare(sel, resolve, willReset, extra) {
 var TK_PRINT_TEXT = { zhTW: { src: '來源', at: '列印時間' }, en: { src: 'Source', at: 'Printed' }, ja: { src: 'ソース', at: '印刷日時' } };
 var _tkPrintSrc = null;
 // 日期時間一律 24 小時制（UX102，網管看 log 習慣）；hourCycle h23 避免午夜顯示成 24:00。
-// sec 為真時含秒；short 為真時只有月日時分（時間分布圖刻度）
-function tkDateTime(d, sec, short) {
+// sec 為真時含秒；short 為真時只有月日時分（時間分布圖刻度）；lang 給匯出報表指定語言用（預設目前介面語言）
+function tkDateTime(d, sec, short, lang) {
   const o = { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
   if (!short) o.year = 'numeric';
   if (sec) o.second = '2-digit';
-  return new Date(d).toLocaleString(tkLocale(), o);
+  return new Date(d).toLocaleString(tkLocale(lang), o);
 }
 function tkPrintHeadText(src, now) {
   var l = (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) || '';

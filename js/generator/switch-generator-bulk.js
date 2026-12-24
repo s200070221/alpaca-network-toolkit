@@ -580,7 +580,7 @@ function downloadBulkZip(){
   }
 
   const timestamp=new Date().toISOString().replace(/[:\-]/g,'').slice(0,14);
-  const manifest=buildBulkManifest(window.bulkConfigs,window.bulkExtra,window.bulkGold,new Date().toLocaleString(tkLocale()));
+  const manifest=buildBulkManifest(window.bulkConfigs,window.bulkExtra,window.bulkGold,tkDateTime(new Date(), true));
 
   // 使用純 JavaScript 建立 ZIP（未壓縮格式，相容所有解壓工具）
   // 設計差異批次另附施工總表（XN228）：每次下載依當下的驗證與讀回結論重新產生
@@ -649,7 +649,7 @@ function buildDocData(){
     device:{
       hostname:model.sysname||'Unknown',
       vendor:model.vendor||'N/A',
-      generatedTime:new Date().toLocaleString(tkLocale(_lang)),
+      generatedTime:tkDateTime(new Date(), true, false, _lang),
       disclaimer:tr('doc.disclaimerText')
     },
     sections:[]

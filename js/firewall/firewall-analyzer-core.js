@@ -937,7 +937,7 @@ function setLang(code) {
 function fwRenderTbMeta() {
   var m = document.getElementById('tb-meta');
   // 韌體版本沒有（'-'）時只顯示分析時間（UX73）
-  if (m && m.dataset.ts) m.textContent = (m.dataset.fw && m.dataset.fw !== '-' ? m.dataset.fw + ' · ' : '') + new Date(+m.dataset.ts).toLocaleString(tkLocale(_lang));
+  if (m && m.dataset.ts) m.textContent = (m.dataset.fw && m.dataset.fw !== '-' ? m.dataset.fw + ' · ' : '') + tkDateTime(+m.dataset.ts, true, false, _lang);
 }
 function _onLangChange() {
   // 若有分析結果，重繪目前 section

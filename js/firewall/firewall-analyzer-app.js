@@ -216,7 +216,7 @@ const App = (() => {
     const r = _fwHit.res, hc = _fwHit.hc;
     if (!hc) return '';
     if (!hc.format) return `<div style="font-size:12px;color:var(--red)">${esc(_hitKey('unrecognized'))}</div>`;
-    const fmt = d => d ? new Date(d).toLocaleString(tkLocale()) : '—';
+    const fmt = d => d ? tkDateTime(d, true) : '—';
     let h = `<div style="font-size:12px;margin:6px 0">${esc(tr('hit.summary').replace('{fmt}', _HIT_FMT_LABEL[hc.format] || hc.format).replace('{n}', hc.items.length)
       .replace('{zero}', r.zero).replace('{stale}', r.stale).replace('{days}', _fwHit.days))}</div>`;
     const notes = [];
@@ -1222,7 +1222,16 @@ function onParsed(){
   }
   window._wwanJump=_wwanJump;
   $('tbl-wrap').addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-wwan-jump]');if(t)_wwanJump(t.dataset.wwanJump);});
-  $('tbl-wrap').addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-fw-repl]'))window._fwOpenReplace();});   // 支援期限 → 汰換建議（XN276）
+  $('tbl-wrap').addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-fw-repl]'))window._fwOpenReplace();});
+  // 情資命中送到防火牆設定產生器（XN324）：沿用 _netAnalyzer_fwBlockDraft，新分頁被擋下時立刻清掉
+  $('tbl-wrap').addEventListener('click',e=>{
+    if(!(e.target.closest&&e.target.closest('[data-fwi-fwgen]')))return;
+    const items=fwIntelFwgenItems(FW_INTEL_LAST,FW_INTEL_DRAFT_MAX);
+    if(!items.length){alert(tr('fwi.to_fwgen_none'));return;}
+    try{localStorage.setItem('_netAnalyzer_fwBlockDraft',JSON.stringify({ts:Date.now(),from:'fw',items,host:String(((PARSED||{}).deviceInfo||{}).hostname||''),target:CONV_SRC_VENDOR||''}));}catch(_){return;}
+    const w=window.open('firewall-config-generator.html','_blank');
+    if(!w){try{localStorage.removeItem('_netAnalyzer_fwBlockDraft');}catch(_){}}
+  });   // 支援期限 → 汰換建議（XN276）
   // 修正指令草稿複製（XN242）：複製同一個 details 內 <pre> 的文字；不支援 Clipboard API 時以暫存 textarea 複製
   $('tbl-wrap').addEventListener('click',e=>{
     const b=e.target.closest&&e.target.closest('[data-wwan-copy]'); if(!b)return;
@@ -2265,7 +2274,7 @@ function onParsed(){
       const diffResult = diffCompliance(baseline.findings, newFindings);
       COMPLIANCE_DIFF_RESULT = diffResult;
       const statusEl = $('baseline-status');
-      if (statusEl) statusEl.textContent = tr('baseline.compared_at').replace('{time}', baseline.savedAt ? new Date(baseline.savedAt).toLocaleString(tkLocale()) : '-');
+      if (statusEl) statusEl.textContent = tr('baseline.compared_at').replace('{time}', baseline.savedAt ? tkDateTime(baseline.savedAt, true) : '-');
       const resEl = $('baseline-diff-result');
       if (resEl) resEl.innerHTML = buildComplianceDiffHtml(diffResult);
     };
@@ -2801,7 +2810,7 @@ function onParsed(){
     const review=[];
     CONV_RESULT.split('\n').forEach((l,i)=>{ if(/REVIEW|UNRESOLVED/.test(l))review.push({line:i+1,text:l.trim()}); });
     return buildConvReportHtml({ srcVendor:_CONV_NAMES[_pm.src]||_pm.src, srcModel:sm?((FwPortMap.getModel(sm.vendor,sm.id)||{}).label||sm.id):'',
-      dstVendor:_CONV_NAMES[_pm.target]||_pm.target, dstModel:r?r.model.label:'', vdom:_pm.vdom, time:new Date().toLocaleString(tkLocale()),
+      dstVendor:_CONV_NAMES[_pm.target]||_pm.target, dstModel:r?r.model.label:'', vdom:_pm.vdom, time:tkDateTime(new Date(), true),
       rows:r?r.rows:[], extraNotes:r?r.extraNotes:[],
       loss:Converter.getConversionLoss(_pm.parsed,_pm.target), caveats:Converter.getConversionCaveats(_pm.parsed,_pm.target,_pm.applied?{portModel:_pm.appliedModel}:null,tr),
       review:review.slice(0,500), reviewTotal:review.length, verify:_pm.verify||null, auditCmp:_pm.auditCmp||null });
@@ -3847,7 +3856,7 @@ function onParsed(){
     const hdr = document.getElementById('fw-print-header');
     if (hdr && PARSED) {
       const info = PARSED.deviceInfo || {};
-      hdr.innerHTML = `<strong>${esc(info.vendor||'')} — ${esc(info.hostname||'')}</strong> &nbsp;|&nbsp; ${esc(info.firmware||'')} &nbsp;|&nbsp; ${new Date().toLocaleString('zh-TW')}`;
+      hdr.innerHTML = `<strong>${esc(info.vendor||'')} — ${esc(info.hostname||'')}</strong> &nbsp;|&nbsp; ${esc(info.firmware||'')} &nbsp;|&nbsp; ${tkDateTime(new Date(), true)}`;
     }
     window.print();
   };

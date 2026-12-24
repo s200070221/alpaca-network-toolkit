@@ -3665,6 +3665,9 @@ function buildIntelExposureHtml(r, intel, parsed) {
       h += '<details class="wwan-fix" id="fwi-draft" style="margin-top:8px"><summary>' + esc(tr('fwi.draft_title').replace('{n}', d.count)) + '</summary><pre>' + esc(note + '\n' + d.text) + '</pre><button type="button" class="btn btn-ghost btn-sm" data-wwan-copy>' + esc(tr('wwan.fix_copy')) + '</button></details>';
     } else if (!d) h += '<div id="fwi-draft-none" style="font-size:11px;color:var(--text-dim);margin-top:6px">' + esc(tr('fwi.draft_none')) + '</div>';
   }
+  // 送到防火牆設定產生器（XN324）：不分廠牌，產生器可輸出各廠牌的封鎖規則
+  FW_INTEL_LAST = r.hits.length ? r.matched : null;
+  if (FW_INTEL_LAST) h += '<button type="button" class="btn btn-ghost btn-sm" data-fwi-fwgen style="margin-top:8px" title="' + esc(tr('fwi.to_fwgen_tip')) + '">' + esc(tr('fwi.to_fwgen')) + '</button>';
   return h + '</div>';
 }
 
@@ -3743,6 +3746,13 @@ function fwDisableDraft(parsed, policies) {
 // FortiGate：只取 IPv4（address＋addrgrp），IPv6 數量另回傳；Palo Alto：ip-netmask 兩種位址族都可
 // 物件與規則名稱避開設定裡已有的名稱（後面加 _2、_3…）。其他廠牌回 null
 const FW_INTEL_DRAFT_MAX = 1000;
+let FW_INTEL_LAST = null;   // 最近一次畫出的情資命中範圍（XN324 送到產生器用）
+// 命中範圍轉成 IPv4／CIDR 清單（產生器只收 IPv4，這裡先略過 IPv6）
+function fwIntelFwgenItems(ranges, cap) {
+  const out = [];
+  for (const r of (ranges || [])) { if (out.length >= cap) break; if (r.f === 4) out.push(..._fwRangeCidrs(4, r.lo, r.hi, cap - out.length)); }
+  return [...new Set(out)];
+}
 // 範圍 → 最少的 CIDR 清單（f：4／6，lo／hi 為 BigInt）
 function _fwRangeCidrs(f, lo, hi, cap) {
   const W = f === 4 ? 32 : 128, out = [];

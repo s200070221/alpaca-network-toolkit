@@ -335,7 +335,7 @@ function importTemplateFile(){
         name=`${name}_${Date.now()}`;
       }
     }
-    templates[name]={ savedAt:parsed.savedAt||new Date().toLocaleString(), model:parsed.model };
+    templates[name]={ savedAt:parsed.savedAt||tkDateTime(new Date()), model:parsed.model };
     if(saveTemplates(templates)){
       fileInput.value='';
       showTemplateMsg(tr('msg.templateImported').replace('{name}',name),false);
@@ -392,7 +392,7 @@ function saveTemplate(){
   if(name in templates){
     if(!confirm(tr('msg.templateOverwriteConfirm').replace('{name}',name)))return;
   }
-  templates[name]={ savedAt:new Date().toLocaleString(), model:collectModel() };
+  templates[name]={ savedAt:tkDateTime(new Date()), model:collectModel() };
   if(saveTemplates(templates)){
     nameInput.value='';
     showTemplateMsg(tr('msg.templateSaved'),false);
@@ -448,7 +448,7 @@ function saveSectionTemplate(kind){
   const templates=loadSectionTemplates();
   if(name in templates && !confirm(tr('msg.templateOverwriteConfirm').replace('{name}',name)))return;
   const model=collectModel();
-  templates[name]={savedAt:new Date().toLocaleString(),kind,data:model[kind]};
+  templates[name]={savedAt:tkDateTime(new Date()),kind,data:model[kind]};
   if(saveSectionTemplatesStore(templates)){
     nameInput.value='';
     renderSectionTemplateSelect(kind);

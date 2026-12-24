@@ -108,12 +108,10 @@ function buildTimelineSVG(buckets, startTime, endTime, bucketMs, selectedRange, 
     const title = `${tr('chain.title')}: ${c.actor}\n${c.stages.map(st => tr(CHAIN_STAGE_KEY_MAP[st.stage])).join(' → ')}\n${tlFmtTime(c.firstSeen)} ~ ${tlFmtTime(c.lastSeen)}`;
     return `<g class="tl-chain" style="cursor:pointer" onclick="selectTimelineRange(${c.firstSeen},${c.lastSeen + 1})"><title>${esc(title)}</title><rect x="${l.x.toFixed(1)}" y="${53 + l.lane * 7}" width="${l.w.toFixed(1)}" height="5" rx="1" fill="${TL_SEV_COLOR[c.severityNorm] || TL_SEV_COLOR.Info}"/></g>`;
   }).join('');
-  const axisY = 64 + extraH;
-  const axis = `<text class="tl-axis" x="0" y="${axisY}" text-anchor="start">${esc(tlFmtTime(startTime))}</text>
-    <text class="tl-axis" x="${chartW / 2}" y="${axisY}" text-anchor="middle">${esc(tlFmtTime((startTime + endTime) / 2))}</text>
-    <text class="tl-axis" x="${chartW}" y="${axisY}" text-anchor="end">${esc(tlFmtTime(endTime))}</text>`;
-  const h = 70 + extraH;
-  return `<svg viewBox="0 0 ${chartW} ${h}" preserveAspectRatio="none"${extraH ? ` style="height:${h}px"` : ''}>${bars}${chainBars}${axis}</svg>`;
+  // 刻度放在 SVG 外的一般文字列（UX103）：SVG 為 preserveAspectRatio="none"，窄螢幕會把 <text> 橫向壓扁
+  const axis = `<div class="tl-axis-row"><span>${esc(tlFmtTime(startTime))}</span><span>${esc(tlFmtTime((startTime + endTime) / 2))}</span><span>${esc(tlFmtTime(endTime))}</span></div>`;
+  const h = 56 + extraH;
+  return `<svg viewBox="0 0 ${chartW} ${h}" preserveAspectRatio="none"${extraH ? ` style="height:${h}px"` : ''}>${bars}${chainBars}</svg>${axis}`;
 }
 // 拖曳框選（brush-to-zoom，2026-09-15 新增）：畫面像素 X 座標 → bucket 索引，
 // buildTimelineSVG() 既有正向映射 x = i*(chartW/n) 的反向版本，純函式供測試沙箱涵蓋，

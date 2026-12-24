@@ -835,7 +835,8 @@
   // 匯出時每個欄位最長 MAX_LEN 字元，群組每 BLOCK_CHUNK 個成員拆一組、最多 BLOCK_MAX 筆，其餘列為略過（limit）
   const BLOCK_MAX = 200, BLOCK_CHUNK = 20;
   function blockListToForm(form, items, opts) {
-    const f = JSON.parse(JSON.stringify(form)), o = opts || {}, tag = o.from === 'intel' ? 'INTEL' : 'LOG';
+    // from：log＝只擋進來；intel（情資整理頁）／fw（防火牆分析情資命中，XN324）＝進出都擋
+    const f = JSON.parse(JSON.stringify(form)), o = opts || {}, tag = o.from === 'log' || !o.from ? 'LOG' : 'INTEL';
     const addrN = new Set(f.addresses.map(a => String(a.name || '').trim())), polN = new Set(f.policies.map(p => String(p.name || '').trim()));
     const added = { addr: 0, grp: 0, pol: 0, intf: 0 }, skippedRows = [], seen = new Set(), names = [];
     const P = o.ports;
@@ -868,6 +869,28 @@
     if (tag === 'INTEL') neu.push(rule('block-intel-out', 'all', ref));
     f.policies.unshift(...neu); added.pol = neu.length;
     return { form: f, added, skippedRows };
+  }
+
+  // 封鎖草稿交接內容檢查（XN322，已開著的產生器分頁收到 storage 事件時用）
+  const BLOCK_FROM = ['log', 'intel', 'fw'];
+  function blockDraftValid(d, now) {
+    if (!d || typeof d !== 'object' || !BLOCK_FROM.includes(d.from) || !Array.isArray(d.items) || !d.items.length) return false;
+    const age = (now || Date.now()) - Number(d.ts);
+    return age >= 0 && age <= 30000;
+  }
+  // 封鎖清單純文字（XN323）：BLOCK_ 開頭群組的成員展開成位址，一行一個（/32 寫成單一 IP），可用於外部動態清單（EDL）
+  function blockListText(form) {
+    const f = form || {}, addr = Object.create(null), out = [], seen = new Set();
+    (f.addresses || []).forEach(a => { const n = String(a.name || '').trim(); if (n) addr[n] = a; });
+    (f.addresses || []).filter(a => a.kind === 'group' && /^BLOCK_/.test(String(a.name || '').trim())).forEach(g => {
+      const ips = String(g.members || '').split(',').map(x => x.trim()).filter(Boolean)
+        .map(m => addr[m] && addr[m].kind === 'subnet' ? parseCidr(String(addr[m].value || '').trim()) : null).filter(Boolean)
+        .map(c => c.bits === 32 ? c.ip : c.ip + '/' + c.bits).filter(v => !seen.has(v));
+      if (!ips.length) return;
+      ips.forEach(v => seen.add(v));
+      out.push('# ' + String(g.name).trim(), ...ips);
+    });
+    return out.length ? out.join('\n') + '\n' : '';
   }
 
   // 外部連入規則建議埠轉發（XN295）：WAN → LAN／DMZ、目的為單一私有主機、單一 TCP／UDP 埠、還沒有對應的埠轉發
@@ -963,7 +986,7 @@
     return { parsed: { vendor: 'cisco', sys: { hostname: (host + '-SW').slice(0, 63) }, vlans, interfaces, lacp: [] }, n: vlans.length, p, a: interfaces.length - p };
   }
 
-  const api = { blockListToForm, BLOCK_MAX, vipSuggest, applyVipSuggest, logCoverage, switchHandoff, IF_MODES, ifMode, unreachableRoutes, formToCsv, csvToForm, parsePasteAddresses, parsePasteServices, shadowedPolicies, formChanges, healthMarks, logRowsToForm, lanSuggest, noIpInterfaces, addLanSubnet, LOG_MAX_POL, TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
+  const api = { blockListToForm, BLOCK_MAX, blockDraftValid, blockListText, vipSuggest, applyVipSuggest, logCoverage, switchHandoff, IF_MODES, ifMode, unreachableRoutes, formToCsv, csvToForm, parsePasteAddresses, parsePasteServices, shadowedPolicies, formChanges, healthMarks, logRowsToForm, lanSuggest, noIpInterfaces, addLanSubnet, LOG_MAX_POL, TARGETS, rowIfName, remapPorts, dataPorts, ROW_KEYS, sanitizeForm, exportForm, parsedToForm, matchModel, cidrOf, TEMPLATES, applyTemplate, targetInfo, modelsFor, portChoices, parseCidr, maskOf, formToParsed, validateForm, ERR_CODES, LIMITS, compareReadback, readbackOk, demoForm };
   if (typeof window !== 'undefined') window.FwGenModel = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

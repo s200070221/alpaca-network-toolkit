@@ -85,7 +85,7 @@ function renderRecentAnonHistory() {
     row.style.display = 'block';
     row.style.textDecoration = 'none';
     row.style.color = 'inherit';
-    var when = h.ts ? new Date(h.ts).toLocaleString(tkLocale()) : '';
+    var when = h.ts ? tkDateTime(h.ts, true) : '';
     row.textContent = '🔒 ' + when + (h.name ? (' — ' + h.name) : '');
     box.appendChild(row);
   });
