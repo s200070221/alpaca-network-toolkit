@@ -60,6 +60,7 @@
 .tb-menu-panel b{display:block;font-size:12px;font-weight:600}
 .tb-menu-panel small{display:block;font-size:11px;color:var(--text-dim);margin-top:2px}
 .tb-menu-panel button:disabled{opacity:.45;cursor:not-allowed}
+.tb-menu.tb-menu-off>summary{opacity:.55}
 
 /* 頂端「🧭 切換工具」選單（RV19；內容由 toolkit-common.js toggleToolsNav() 依 TK_TOOLS 產生） */
 #tools-nav-panel{position:fixed;top:44px;right:12px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.3);z-index:2000;min-width:170px}

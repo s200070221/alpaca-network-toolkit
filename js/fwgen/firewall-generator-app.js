@@ -61,7 +61,10 @@
     if (type === 'list') return `<input class="txt" list="fg-dl-${extra}" ${a} value="${esc(v)}" placeholder="${esc(tr('fg.ph_list'))}">`;
     if (type === 'value') {
       const grp = r.kind === 'group', kk = grp ? 'members' : 'value';
-      return `<input class="txt w-l" ${grp ? 'list="fg-dl-addr" ' : ''}data-sec="${sec}" data-row="${i}" data-k="${kk}" aria-label="${esc(tr(lbl))}" value="${esc(r[kk])}" placeholder="${esc(tr(grp ? 'fg.ph_members' : 'fg.ph_value'))}">`;
+      // 群組成員多時輸入框看不全（UX102）：滑過顯示完整清單、旁邊標成員數
+      const mem = grp ? String(r.members || '').split(',').map(x => x.trim()).filter(Boolean) : [];
+      const inp = `<input class="txt w-l" ${grp ? 'list="fg-dl-addr" ' : ''}data-sec="${sec}" data-row="${i}" data-k="${kk}" aria-label="${esc(tr(lbl))}" value="${esc(r[kk])}"${mem.length ? ` title="${esc(mem.join('\n'))}"` : ''} placeholder="${esc(tr(grp ? 'fg.ph_members' : 'fg.ph_value'))}">`;
+      return mem.length ? inp + `<small class="fg-mcount">${esc(tr('fg.members_n').replace('{n}', mem.length))}</small>` : inp;
     }
     return `<input class="txt ${cls || ''}" ${a} value="${esc(v)}" placeholder="${esc(extra && /^fg\./.test(extra) ? tr(extra) : extra || '')}">`;
   }

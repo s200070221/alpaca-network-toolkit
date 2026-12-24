@@ -70,7 +70,7 @@ let RESULTS_FILE_FILTER = '';
 // 匯出；貼上文字（非上傳檔案）情境下維持 null，不臆測雜湊
 let FILE_METADATA = null;
 
-function fmtTime(d) { return d ? new Date(d).toLocaleString(tkLocale()) : '-'; }
+function fmtTime(d) { return d ? tkDateTime(d, true) : '-'; }
 // 關聯鏈涵蓋時間跨度顯示，語言中立（純數字+單位），比照專案既有「數字語言中立、不特地建 i18n key」慣例
 function spanText(ms) {
   const s = Math.round(ms / 1000);
@@ -296,7 +296,7 @@ function renderStatic() {
   document.getElementById('app-sub').textContent = tr('app.subtitle');
   // 跨工具導覽面板（2026-08-24 新增）：本檔案沒有通用的 [data-i18n] 掃描機制（靠 renderAll()
   // 整段重繪），比照本函式既有逐一手動更新慣例，範圍限定在導覽面板內
-  document.querySelectorAll('#tools-nav-panel [data-i18n], #tour [data-i18n]').forEach(el => { el.textContent = tr(el.dataset.i18n); });
+  document.querySelectorAll('#tools-nav-panel [data-i18n], #tour [data-i18n], #fw-menu [data-i18n]').forEach(el => { el.textContent = tr(el.dataset.i18n); });
   document.getElementById('disclaimer').textContent = '⚠ ' + tr('notice.disclaimer');
   document.getElementById('t-import-title').textContent = tr('import.title');
   document.getElementById('t-import-hint').textContent = tr('import.hint');
@@ -1251,12 +1251,15 @@ function updateFwBtns(filtered) {
     const b = document.getElementById(id);
     if (!b) return;
     b.disabled = !n;
-    b.textContent = tr(label) + (n ? tkParen(n) : '');
-    b.title = tr(n ? tip : none);
+    // 收在「🧱 防火牆」選單（UX102）：名稱附可用組數，說明寫用途或不能用的原因
+    b.querySelector('b').textContent = tr(label) + (n ? tkParen(n) : '');
+    b.querySelector('small').textContent = tr(n ? tip : none);
   };
   set('btn-fw-batch', FW_BTN_AVAIL.batch, 'fwq.batch_btn', 'fwq.batch_tip', 'fwq.batch_none');
   set('btn-fw-draft', FW_BTN_AVAIL.draft, 'fwq.rule_draft', 'fwq.rule_draft_tip', 'fwq.rule_draft_none');
   set('btn-fw-block', FW_BTN_AVAIL.block, 'fwq.block_btn', 'fwq.block_tip', 'fwq.block_none');
+  const m = document.getElementById('fw-menu');
+  if (m) m.classList.toggle('tb-menu-off', !(FW_BTN_AVAIL.batch || FW_BTN_AVAIL.draft || FW_BTN_AVAIL.block));
 }
 // 面板內容對應的篩選條件（UX86）：搜尋、時間範圍、檔案篩選與事件陣列本身；任一改變時面板內容就過期
 const fwDraftKey = () => [document.getElementById('results-search').value.trim(), JSON.stringify(TIMELINE_RANGE_FILTER || null), RESULTS_FILE_FILTER || '', EVENTS];
@@ -1344,7 +1347,7 @@ function doExportCasePack() {
   const model = {
     title: R(document.getElementById('case-name').value.trim()) || tr('case.default_title'),
     summary: R(document.getElementById('case-summary').value.trim()),
-    generatedAt: new Date().toLocaleString(tkLocale()), deid, totalEvents: tl.total,
+    generatedAt: tkDateTime(new Date()), deid, totalEvents: tl.total,
     labels: { title: tr('case.default_title'), generated: tr('case.generated'), deidOn: tr('case.deid_on'), deidOff: tr('case.deid_off'), truncated: tr('case.truncated'),
       disclaimer: tr('case.disclaimer'), summary: tr('case.lbl_summary'), issues: tr('case.sec_issues'), actors: tr('case.sec_actors'), timeline: tr('case.sec_timeline'),
       colCategory: tr('issues.col_category'), colSeverity: tr('issues.col_severity'), colCount: tr('issues.col_count'), colFirst: tr('case.col_first'), colLast: tr('case.col_last'),
