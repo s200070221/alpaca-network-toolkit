@@ -3,8 +3,31 @@
 // 切換語言時呼叫 renderToolkitVersion(lang)。版本號＝GitHub Release tag，發版時只改這個檔案：
 // 把 TOOLKIT_VERSION 改成發版日期，CHANGELOG 最前面插入一筆（items 只寫 zhTW／en，其餘語言顯示 en）。
 (function () {
-  const TOOLKIT_VERSION = '2026.12.10';
+  const TOOLKIT_VERSION = '2026.12.24';
   const CHANGELOG = [
+    {
+      version: '2026.12.24',
+      items: {
+        zhTW: [
+          '封鎖規則草稿：log 分析可把中高風險問題的外部來源（全部或單一問題）、情資整理頁與防火牆分析的情資命中送到防火牆設定產生器，建立封鎖群組與排在最前面的拒絕規則；已開著的產生器可加到目前表單並標出新加入的列，規則自動附上來源與日期，也可下載一行一個 IP 的封鎖清單 .txt',
+          '防火牆分析情資比對：命中已被前面的拒絕規則擋下時標為「已擋下」，不再列入封鎖草稿與健檢摘要',
+          '防火牆設定產生器：介面位址模式（固定 IP／DHCP／PPPoE）、WAN 連入規則一鍵建立埠轉發、從 log 帶入後顯示每條規則涵蓋的流量、VLAN 送到交換器設定產生器、依 log 推斷 LAN 網段、型號出廠硬體交換器埠',
+          'log 轉成規則草稿：依防火牆設定對照標出已放行／會被擋的連線、可加上最後的全部拒絕並記錄、規則名稱依介面與服務命名；防火牆相關按鈕收成「🧱 防火牆」選單',
+          '拓樸設計頁：容量規劃（新增使用者埠時算出要加幾台存取層設備）、光模組規格與備品比例、上行超額比上限，健檢報告列出容量',
+          '外觀與易讀性：改用系統字型、背景切換、字級小／標準／大、減少動態、列印版面與頁首、手機寬度的表格改卡片；各工具時間一律 24 小時制',
+          '內建 MITRE ATT&CK 技術編號更新到 v20.1，另修正 Zyxel 轉換漏宣告未使用物件、手機上時間分布圖刻度擠在一起等問題',
+        ],
+        en: [
+          'Block rule drafts: the log analyzer (all issues or a single one), the threat intel builder and firewall analyzer intel hits can send sources to the firewall config generator, which builds a block group and deny rules at the top; an open generator can add them to the current form and highlights the new rows, rules carry source and date comments, and a one-IP-per-line block list .txt can be downloaded',
+          'Firewall analyzer intel matching marks hits already blocked by an earlier deny rule and leaves them out of block drafts and the health summary',
+          'Firewall config generator: interface address modes (static, DHCP, PPPoE), one-click port forwarding for inbound WAN rules, per-rule traffic coverage after a log import, sending VLANs to the switch config generator, LAN subnet suggestion from logs, factory hardware-switch ports',
+          'Log to rule draft: rows marked as already allowed or blocked by the firewall config, an optional final deny-and-log rule, rule names from interfaces and services; firewall actions grouped in a single menu',
+          'Topology designer: capacity planning (how many access switches to add for new user ports), transceiver specs and spares ratio, an uplink oversubscription limit, and capacity in the health report',
+          'Look and readability: system fonts, background options, small/standard/large text, reduced motion, print layout and header, card layout for tables on phones; 24-hour times across all tools',
+          'Built-in MITRE ATT&CK technique IDs updated to v20.1, plus fixes such as missing unused objects in Zyxel conversion and squashed timeline labels on phones',
+        ],
+      },
+    },
     {
       version: '2026.12.10',
       items: {
