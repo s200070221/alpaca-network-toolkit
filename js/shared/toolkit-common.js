@@ -768,7 +768,7 @@ function tkPrintHeadText(src, now) {
   var title = (typeof document !== 'undefined' && document.title) || '';
   var parts = [title.replace(/^\s*🦙\s*/, '')];
   if (src) parts.push(T.src + tkColon() + src);
-  parts.push(T.at + tkColon() + (now || new Date()).toLocaleString(tkLocale()));
+  parts.push(T.at + tkColon() + (now || new Date()).toLocaleString(tkLocale(), { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }));
   return parts.filter(Boolean).join(' · ');
 }
 function tkPrintHeadUpdate() {

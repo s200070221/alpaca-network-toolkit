@@ -1226,6 +1226,8 @@ function renderIssues() {
     const csv = issueFwBatch(ISSUES[+fb.getAttribute('data-issue-fw')]);
     if (csv) sendToFirewallQuery({ batch: csv.csv });
   };
+  // 抑制類別或改處理狀態後，封鎖草稿的組數跟著更新（UX101）
+  updateFwBtns();
   if (!rows.length) {
     tbody.innerHTML = `<tr><td colspan="${hasSource ? 9 : 8}" class="empty">${tr('issues.empty')}</td></tr>`;
     return;
@@ -1236,10 +1238,15 @@ function renderIssues() {
 // 規則草稿勾選面板（XN289）：依目前篩選列出彙整後的連線，預設全勾，只送出勾選的列
 let FW_DRAFT = { rows: [], checked: [], total: 0, key: null };
 // 目前篩選結果可轉成規則草稿／批次查詢的組數（UX99／UX100）：按鈕文字附組數，0 時停用並以提示說明原因
-// 封鎖草稿（XN317）看整份分析的問題，不隨篩選變動
+// 封鎖草稿（XN317）看整份分析的問題、不隨事件篩選變動；已抑制的類別與標為誤判的問題不列入（UX101），
+// 來源篩選與狀態下拉只是檢視條件，不影響
+function blockIssues() {
+  return filterIssuesByStatus(filterIssuesBySuppressed(ISSUES, SUPPRESSED_CATEGORIES), is => issueStatusOf(_baselineDiffKey(is)), 'hideFalsePositive');
+}
 let FW_BTN_AVAIL = { draft: 0, batch: 0, block: 0 };
 function updateFwBtns(filtered) {
-  if (filtered) FW_BTN_AVAIL = Object.assign(fwBtnAvail(filtered), { block: blockSources(typeof ISSUES !== 'undefined' ? ISSUES : []).length });
+  if (filtered) FW_BTN_AVAIL = fwBtnAvail(filtered);
+  FW_BTN_AVAIL.block = blockSources(blockIssues()).length;
   const set = (id, n, label, tip, none) => {
     const b = document.getElementById(id);
     if (!b) return;
