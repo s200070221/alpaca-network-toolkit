@@ -70,8 +70,11 @@ input[type=text],input[type=number],input[type=search],select{border:1px solid v
 .rk-table{width:100%;border-collapse:collapse;font-size:.9em}
 .rk-table th,.rk-table td{border-bottom:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}
 .rk-table tr.rk-hl td{background:rgba(245,158,11,.15)}
+.rk-bad-txt{color:var(--red);font-weight:600}
+.rk-warn-txt{color:var(--yellow)}
 .rk-tag{display:inline-block;font-size:.8em;padding:0 6px;border-radius:8px;background:rgba(245,158,11,.2)}
 #rk-cables{max-height:50vh;overflow:auto}
+#rk-power{overflow-x:auto}
 .rk-cat-img svg{display:block;width:100%;height:auto;margin:4px 0}
 #rk-q{width:100%;margin-top:6px}
 #tools-nav-panel{position:absolute;right:16px;top:100%;z-index:20;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px;box-shadow:0 4px 12px rgba(0,0,0,.15)}
@@ -138,8 +141,16 @@ a{color:var(--accent)}
           <label class="hint"><span data-rk-i18n="rk.r_depth"></span> <select id="rk-r-depth" data-rk-rf="depth"></select></label>
           <label class="hint"><span data-rk-i18n="rk.r_row"></span> <input type="number" id="rk-r-row" data-rk-rf="row" min="1" max="99" style="width:60px"></label>
           <label class="hint"><span data-rk-i18n="rk.r_pos"></span> <input type="number" id="rk-r-pos" data-rk-rf="pos" min="1" max="99" style="width:60px"></label>
+          <label class="hint"><span data-rk-i18n="rk.r_feedv"></span> <select id="rk-r-feedv" data-rk-rf="feedV"></select></label>
+          <label class="hint"><span data-rk-i18n="rk.r_feeda"></span> <select id="rk-r-feeda" data-rk-rf="feedA"></select></label>
+          <label class="hint"><span data-rk-i18n="rk.r_maxkg"></span> <input type="number" id="rk-r-maxkg" data-rk-rf="maxKg" min="100" max="3000" step="50" style="width:80px"></label>
           <button type="button" class="btn btn-sm bad" id="rk-r-delete" data-rk-i18n="rk.r_delete"></button>
         </div>
+      </div>
+      <div id="rk-power-wrap" hidden>
+        <h2 data-rk-i18n="rk.power_title"></h2>
+        <div class="row"><span class="hint" id="rk-power-note"></span><button type="button" class="btn btn-sm" id="rk-power-csv" data-rk-i18n="rk.power_csv"></button></div>
+        <div id="rk-power"></div>
       </div>
       <div id="rk-cables-wrap" hidden>
         <h2 data-rk-i18n="rk.cables_title"></h2>

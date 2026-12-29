@@ -259,6 +259,7 @@
       if (it.sel) s += R(-1, -1, FACE_W + 2, heightMm(it.h) + 2, 'none', { stroke: '#38bdf8', sw: 2 });
       // 與選取設備有接線的另一端（RK2）
       if (it.peer) s += R(0, 0, FACE_W, heightMm(it.h), 'none', { stroke: '#f59e0b', sw: 2 });
+      if (it.heavy) s += `<rect x="1" y="1" width="${n2(FACE_W - 2)}" height="${n2(heightMm(it.h) - 2)}" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="6 4" data-rk-heavy="1"/>`;
       s += '</g>';
     });
     return s + '</svg>';

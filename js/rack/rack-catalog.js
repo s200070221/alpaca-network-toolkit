@@ -295,7 +295,9 @@
     const pg = portGroups(data, tBase), groups = pg.groups.length ? pg.groups : [grp(24, 'rj45', 2, 12)];
     const fam = swFamilyOf(vendor, label || m.label), f = SW_FAMILY[fam], u = uForPorts(data.length);
     const big = data.length > 48 || pg.byKind.qsfp > 4;
-    return { id: 'sw:' + vendor + ':' + m.value, kind: 'switch', vendor: vendorName(vendor), vkey: vendor, name: label || m.label || m.value, u, depth: 'full', w: big ? [250, 650] : [80, 350], psu: big ? 2 : 1, kg: u * 7, theme: f.theme, family: fam,
+    // PoE 機型：最大功耗加上每個 RJ45 埠 15 W（上限 1500 W），推定值
+    const poe = m.poe === true, wMax = (big ? 650 : 350) + (poe ? Math.min(1500, pg.byKind.rj45 * 15) : 0);
+    return { id: 'sw:' + vendor + ':' + m.value, kind: 'switch', vendor: vendorName(vendor), vkey: vendor, name: label || m.label || m.value, u, depth: 'full', w: [big ? 250 : 80, wMax], poe, psu: big || poe ? 2 : 1, kg: u * 7, theme: f.theme, family: fam,
       front: famFront(u, groups, f), rear: famRear(u, f, big ? 2 : 1, big ? 5 : 2), est: true };
   }
 

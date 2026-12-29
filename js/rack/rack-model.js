@@ -8,6 +8,8 @@
   'use strict';
   const MAX_RACKS = 40, MAX_ITEMS = 1500;
   const RACK_U = [42, 45, 47, 48], RACK_W = [600, 800], RACK_D = [1000, 1100, 1200];
+  // 電力：A／B 兩路同規格（電壓 × 安培 × 0.8 持續負載降額）；承重上限 kg
+  const FEED_V = [120, 208, 230], FEED_A = [10, 16, 20, 30, 32, 63], DERATE = 0.8, KG_MIN = 100, KG_MAX = 3000, WATT_MAX = 20000, HEAVY_KG = 25;
   const NAME_RE = /^[^\x00-\x1f\x7f<>]{1,40}$/, ID_RE = /^(?!(?:__proto__|constructor|prototype)$)[A-Za-z0-9_-]{1,24}$/, MODEL_RE = /^[A-Za-z0-9:_./ ()+-]{1,220}$/;
   const HOST_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$/;
   const cat = () => (typeof window !== 'undefined' && window.RackCatalog) || null;
@@ -17,12 +19,15 @@
   const isSide = it => it.side === 'left' || it.side === 'right';
   const isHalf = it => { const s = specOf(it.model); return !!(s && s.depth === 'half'); };
 
+  const okKg = v => Number.isInteger(v) && v >= KG_MIN && v <= KG_MAX;
+  const okWatt = v => Number.isInteger(v) && v >= 1 && v <= WATT_MAX;
   function newRack(R, o) {
     const n = R.racks.length + 1, opt = o || {};
     let id = 'R' + n; while (R.racks.some(r => r.id === id)) id += 'x';
     const last = R.racks[R.racks.length - 1];
     return { id, name: opt.name || ('Rack ' + String.fromCharCode(64 + Math.min(n, 26)) + (n > 26 ? n : '')), u: RACK_U.includes(opt.u) ? opt.u : 42, width: RACK_W.includes(opt.width) ? opt.width : 600, depth: RACK_D.includes(opt.depth) ? opt.depth : 1200,
-      row: opt.row != null ? opt.row : (last ? last.row : 1), pos: opt.pos != null ? opt.pos : (last ? last.pos + 1 : 1) };
+      row: opt.row != null ? opt.row : (last ? last.row : 1), pos: opt.pos != null ? opt.pos : (last ? last.pos + 1 : 1),
+      feedV: FEED_V.includes(opt.feedV) ? opt.feedV : 230, feedA: FEED_A.includes(opt.feedA) ? opt.feedA : 16, maxKg: okKg(opt.maxKg) ? opt.maxKg : 1000 };
   }
   function nextItemId(R) { let i = R.items.length + 1, id; do { id = 'D' + i++; } while (R.items.some(x => x.id === id)); return id; }
 
@@ -100,15 +105,62 @@
     return { total: rk.u, used: nUsed, free: rk.u - nUsed, pct: Math.round(nUsed * 100 / rk.u), blocks: free.map(b => ({ from: b.from, to: b.to, n: b.to - b.from + 1 })), maxFree: free.reduce((m, b) => Math.max(m, b.to - b.from + 1), 0) };
   }
 
+  // ── 電力與承重（RK3）──
+  // 單台功耗：自訂值同時當典型與最大；UPS 只算自身耗電；目錄找不到時為 0
+  const ZERO_KINDS = ['patch', 'cablemgr', 'blank', 'pdu', 'tray'];
+  function itemPower(it) {
+    if (okWatt(it.watt)) return { typ: it.watt, max: it.watt, own: true, est: false };
+    const s = specOf(it.model);
+    if (!s || ZERO_KINDS.includes(s.kind) || !Array.isArray(s.w)) return { typ: 0, max: 0, own: false, est: false };
+    const typ = s.w[0] | 0, max = s.kind === 'ups' ? typ : Math.max(typ, s.w[1] | 0);
+    return { typ, max, own: false, est: !!s.est };
+  }
+  const psuOf = it => { const s = specOf(it.model); return s ? (s.psu | 0) : 0; };
+  const capOf = rk => Math.round((rk.feedV || 230) * (rk.feedA || 16) * DERATE);
+  // 單櫃電力：雙電源以上平均分到 A／B，單電源交替接 A、B；N+N＝最大功耗合計 ≤ 單路容量
+  function rackPower(R, rackId) {
+    const rk = R.racks.find(r => r.id === rackId); if (!rk) return null;
+    let typ = 0, max = 0, a = 0, b = 0, alt = 0, est = 0, own = 0;
+    const single = [];
+    R.items.filter(x => x.rack === rackId).forEach(it => {
+      const p = itemPower(it); if (!p.max) return;
+      typ += p.typ; max += p.max; if (p.est) est++; if (p.own) own++;
+      if (psuOf(it) >= 2) { a += p.max / 2; b += p.max / 2; }
+      else { single.push(it.id); if (alt++ % 2 === 0) a += p.max; else b += p.max; }
+    });
+    const capW = capOf(rk);
+    return { typ, max, capW, a: Math.round(a), b: Math.round(b), pct: capW ? Math.round(max * 100 / capW) : 0, nnOk: max <= capW, feedOver: Math.max(a, b) > capW, single, est, own };
+  }
+  // 單櫃承重：超過上限、≥25 kg 且底部在上半部的設備
+  function rackWeight(R, rackId) {
+    const rk = R.racks.find(r => r.id === rackId); if (!rk) return null;
+    let kg = 0; const heavyHigh = [];
+    R.items.filter(x => x.rack === rackId).forEach(it => {
+      const s = specOf(it.model), w = s && typeof s.kg === 'number' ? s.kg : 0;
+      kg += w;
+      if (w >= HEAVY_KG && !isSide(it) && it.u > rk.u / 2) heavyHigh.push(it.id);
+    });
+    const max = rk.maxKg || 1000;
+    return { kg: Math.round(kg * 10) / 10, max, pct: Math.round(kg * 100 / max), over: kg > max, heavyHigh };
+  }
+  // 每櫃一列（CSV 用）
+  function powerRows(R) {
+    return R.racks.map(rk => {
+      const p = rackPower(R, rk.id), w = rackWeight(R, rk.id);
+      return { rack: rk.name, feed: `${rk.feedV}V ${rk.feedA}A`, typ: p.typ, max: p.max, capW: p.capW, pct: p.pct, nn: p.nnOk, single: p.single.length, kg: w.kg, maxKg: w.max, kgPct: w.pct, heavy: w.heavyHigh.length };
+    });
+  }
+
   // ── 設計檔 rack 區段 ──
   function buildRack(R) {
     return {
-      racks: R.racks.map(r => ({ id: r.id, name: r.name, u: r.u, width: r.width, depth: r.depth, row: r.row, pos: r.pos })),
+      racks: R.racks.map(r => ({ id: r.id, name: r.name, u: r.u, width: r.width, depth: r.depth, row: r.row, pos: r.pos, feedV: r.feedV || 230, feedA: r.feedA || 16, maxKg: r.maxKg || 1000 })),
       items: R.items.map(it => {
         const o = { id: it.id, name: it.name, model: it.model, rack: it.rack, u: it.u, h: heightOf(it) };
         if (it.face === 'rear') o.face = 'rear';
         if (isSide(it)) o.side = it.side;
         if (it.host) o.host = it.host;
+        if (okWatt(it.watt)) o.watt = it.watt;
         return o;
       }),
     };
@@ -122,7 +174,8 @@
       if (!r || typeof r !== 'object' || !ID_RE.test(r.id) || seenR[r.id] || typeof r.name !== 'string' || !NAME_RE.test(r.name)) { skipped++; return; }
       seenR[r.id] = 1;
       const int = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
-      R.racks.push({ id: r.id, name: r.name, u: RACK_U.includes(r.u) ? r.u : 42, width: RACK_W.includes(r.width) ? r.width : 600, depth: RACK_D.includes(r.depth) ? r.depth : 1200, row: int(r.row, 1, 99, 1), pos: int(r.pos, 1, 99, R.racks.length + 1) });
+      R.racks.push({ id: r.id, name: r.name, u: RACK_U.includes(r.u) ? r.u : 42, width: RACK_W.includes(r.width) ? r.width : 600, depth: RACK_D.includes(r.depth) ? r.depth : 1200, row: int(r.row, 1, 99, 1), pos: int(r.pos, 1, 99, R.racks.length + 1),
+        feedV: FEED_V.includes(r.feedV) ? r.feedV : 230, feedA: FEED_A.includes(r.feedA) ? r.feedA : 16, maxKg: okKg(r.maxKg) ? r.maxKg : 1000 });
     });
     (Array.isArray(o.items) ? o.items : []).slice(0, MAX_ITEMS).forEach(it => {
       if (!it || typeof it !== 'object' || !ID_RE.test(it.id) || seenI[it.id] || !seenR[it.rack] || typeof it.model !== 'string' || !MODEL_RE.test(it.model) || typeof it.name !== 'string' || !NAME_RE.test(it.name)) { skipped++; return; }
@@ -133,6 +186,7 @@
       if (Number.isInteger(it.h) && it.h >= 1 && it.h <= 16) x.h = it.h;
       if (side) x.side = side;
       if (typeof it.host === 'string' && HOST_RE.test(it.host)) x.host = it.host;
+      if (okWatt(it.watt)) x.watt = it.watt;
       R.items.push(x);
     });
     return { R, skipped };
@@ -142,7 +196,7 @@
     const rk = Object.create(null); R.racks.forEach(r => { rk[r.id] = r; });
     return R.items.slice().sort((a, b) => (rk[a.rack] ? R.racks.indexOf(rk[a.rack]) : 99) - (rk[b.rack] ? R.racks.indexOf(rk[b.rack]) : 99) || b.u - a.u).map(it => {
       const s = specOf(it.model), h = heightOf(it);
-      return { rack: rk[it.rack] ? rk[it.rack].name : it.rack, u: isSide(it) ? '' : (h > 1 ? `${it.u}-${it.u + h - 1}` : String(it.u)), side: isSide(it) ? it.side : '', face: isSide(it) ? '' : (isHalf(it) ? it.face : 'full'), name: it.name, vendor: s ? s.vendor : '', model: s ? s.name : it.model, h: isSide(it) ? 0 : h, host: it.host || '' };
+      return { rack: rk[it.rack] ? rk[it.rack].name : it.rack, u: isSide(it) ? '' : (h > 1 ? `${it.u}-${it.u + h - 1}` : String(it.u)), side: isSide(it) ? it.side : '', face: isSide(it) ? '' : (isHalf(it) ? it.face : 'full'), name: it.name, vendor: s ? s.vendor : '', model: s ? s.name : it.model, h: isSide(it) ? 0 : h, host: it.host || '', ...(p => ({ wTyp: p.typ, wMax: p.max, wSrc: p.own ? 'own' : p.est ? 'est' : '' }))(itemPower(it)), kg: s && typeof s.kg === 'number' ? s.kg : '' };
     });
   }
   // ── 與拓樸設計檔連動（RK2）──
@@ -210,7 +264,7 @@
   // 範例：兩櫃，伺服器、儲存、FC 與乙太網路交換器、配線與 PDU（交換器型號資料未載入時略過）
   function demo() {
     const R = { racks: [], items: [] };
-    R.racks.push(newRack(R, { name: 'Rack A01' })); R.racks.push(newRack(R, { name: 'Rack A02' }));
+    R.racks.push(newRack(R, { name: 'Rack A01', feedA: 32 })); R.racks.push(newRack(R, { name: 'Rack A02', feedA: 32 }));
     const add = (rack, model, name, u, extra) => placeItem(R, Object.assign({ rack, model, name, u }, extra || {}));
     add('R1', 'patch-24', 'PP-A01-1', 42); add('R1', 'cablemgr-1u', 'CM-A01-1', 41);
     add('R1', 'sw:cisco:c9300-48', 'core-sw1', 40, { host: 'core-sw1' }) || add('R1', 'gen-1u', 'core-sw1', 40);
@@ -223,6 +277,6 @@
     return R;
   }
 
-  const api = { MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, pendingHosts, orphanItems, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
+  const api = { MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, FEED_V, FEED_A, DERATE, KG_MIN, KG_MAX, WATT_MAX, HEAVY_KG, itemPower, rackPower, rackWeight, powerRows, pendingHosts, orphanItems, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
   if (typeof window !== 'undefined') window.RackModel = api;
 })();
