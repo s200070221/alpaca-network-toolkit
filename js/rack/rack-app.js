@@ -247,7 +247,7 @@
   // 儲存：讀入過設計檔時保留其他區段，只換掉 rack；否則建立只含機櫃的設計檔（拓樸設計頁可讀入，設備清單為空）
   // ── 與拓樸設計頁連動（RK2）──
   // BASE 為設計檔的其他內容：devices（交換器）放進「待放入」，links 依兩端機櫃位置估線長
-  const RACK_KEY = '_netAnalyzer_rack', DESIGN_KEY = '_netAnalyzer_design';
+  const RACK_KEY = '_netAnalyzer_rack', DESIGN_KEY = '_netAnalyzer_design', SAN_KEY = '_netAnalyzer_san';
   const baseDevices = () => (BASE && Array.isArray(BASE.devices) ? BASE.devices : []);
   const baseLinks = () => (BASE && Array.isArray(BASE.links) ? BASE.links : []);
   const specName = id => { const s = M.specOf(id); return s ? (s.vendor ? s.vendor + ' ' : '') + s.name : id; };
@@ -280,7 +280,9 @@
     MSG = { t: T('rk.placed_n', { n, rack: rk.name }) + (fail ? tkSep() + T('rk.place_stop', { name: fail }) : ''), bad: !!fail };
     changed();
   }
-  const runs = () => M.cableRuns(R, baseLinks());
+  // FC SAN 工具寫回設計檔的 san.links（主機 HBA／儲存埠 → FC 交換器埠），以設備名稱對應
+  const sanLinks = () => (BASE && BASE.san && Array.isArray(BASE.san.links) ? BASE.san.links.slice(0, 2000) : []);
+  const runs = () => M.cableRuns(R, baseLinks()).concat(M.cableRuns(R, sanLinks(), { names: true }).map(r => Object.assign(r, { fc: true })));
   const lenTxt = m => (m == null ? tr('rk.len_measure') : m + ' m');
   // ── 電力與承重（RK3）──
   function powerLine(rk) {
@@ -305,16 +307,17 @@
   }
   function renderCables() {
     const rs = runs(), wrap = $('rk-cables-wrap');
-    wrap.hidden = !baseLinks().length;
-    if (!baseLinks().length) return;
+    const total = baseLinks().length + sanLinks().length;
+    wrap.hidden = !total;
+    if (!total) return;
     const sum = M.lengthSummary(rs);
-    $('rk-cables-sum').textContent = T('rk.cables_sum', { n: rs.length, total: baseLinks().length, cross: rs.filter(r => r.cross).length })
+    $('rk-cables-sum').textContent = T('rk.cables_sum', { n: rs.length, total, cross: rs.filter(r => r.cross).length })
       + (sum.length ? tkSep() + tkJoin(sum.map(x => lenTxt(x.m) + ' ×' + x.n)) : '');
     $('rk-cables-csv').disabled = !rs.length;
     const sel = SEL && R.items.find(x => x.id === SEL);
     const end = e => `<b>${esc(e.host)}</b> ${esc(e.port)}<br><span class="hint">${esc(e.pos)}</span>`;
     $('rk-cables').innerHTML = rs.length ? `<table class="rk-table"><thead><tr><th>${esc(tr('rk.cab_a'))}</th><th>${esc(tr('rk.cab_b'))}</th><th>${esc(tr('rk.cab_len'))}</th></tr></thead><tbody>`
-      + rs.map(r => `<tr${sel && (r.a.item === sel.id || r.b.item === sel.id) ? ' class="rk-hl"' : ''}><td>${end(r.a)}</td><td>${end(r.b)}</td><td>${esc(lenTxt(r.m))}${r.cross ? ' <span class="rk-tag">' + esc(tr('rk.cab_cross')) + '</span>' : ''}</td></tr>`).join('') + '</tbody></table>'
+      + rs.map(r => `<tr${sel && (r.a.item === sel.id || r.b.item === sel.id) ? ' class="rk-hl"' : ''}><td>${end(r.a)}</td><td>${end(r.b)}</td><td>${esc(lenTxt(r.m))}${r.fc ? ' <span class="rk-tag">FC</span>' : ''}${r.cross ? ' <span class="rk-tag">' + esc(tr('rk.cab_cross')) + '</span>' : ''}</td></tr>`).join('') + '</tbody></table>'
       : `<p class="hint">${esc(tr('rk.cables_none'))}</p>`;
   }
   // 選取設備時，接線另一端的設備（peer）在機櫃圖上以琥珀色框標出
@@ -324,11 +327,18 @@
     out.delete(SEL); return out;
   }
   function exportCablesCsv() {
-    const head = ['cab_a', 'col_rack', 'col_u', 'cab_port', 'cab_b', 'col_rack', 'col_u', 'cab_port', 'cab_len', 'cab_cross'].map(k => tr('rk.' + k));
-    const lines = [head.map(tkCsvCell).join(',')].concat(runs().map(r => [r.a.host, r.rackA, r.a.pos.replace(r.rackA, '').trim(), r.a.port, r.b.host, r.rackB, r.b.pos.replace(r.rackB, '').trim(), r.b.port, lenTxt(r.m), r.cross ? tr('rk.yes') : ''].map(tkCsvCell).join(',')));
+    const head = ['cab_a', 'col_rack', 'col_u', 'cab_port', 'cab_b', 'col_rack', 'col_u', 'cab_port', 'cab_len', 'cab_cross', 'cab_type'].map(k => tr('rk.' + k));
+    const lines = [head.map(tkCsvCell).join(',')].concat(runs().map(r => [r.a.host, r.rackA, r.a.pos.replace(r.rackA, '').trim(), r.a.port, r.b.host, r.rackB, r.b.pos.replace(r.rackB, '').trim(), r.b.port, lenTxt(r.m), r.cross ? tr('rk.yes') : '', r.fc ? 'FC' : 'Ethernet'].map(tkCsvCell).join(',')));
     dl(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `rack-cables_${stamp()}.csv`);
   }
   // 回到拓樸設計頁：同一份設計檔（含機櫃區段與線長）以一次性 key 交給設計頁；新分頁被擋就清掉
+  // FC SAN zoning 工具（SN1）：設計檔全文交給 fc-san-tool.html，伺服器、儲存與 FC 交換器在那邊帶入
+  function toSan() {
+    try { localStorage.setItem(SAN_KEY, JSON.stringify({ ts: Date.now(), text: designText() })); } catch (e) { say('rk.handoff_fail', null, true); return; }
+    const w = window.open('fc-san-tool.html', '_blank');
+    if (!w) { try { localStorage.removeItem(SAN_KEY); } catch (e) {} say('rk.open_blocked', null, true); return; }
+    try { w.opener = null; } catch (e) {}
+  }
   function toTopology() {
     try { localStorage.setItem(DESIGN_KEY, JSON.stringify({ ts: Date.now(), text: designText() })); } catch (e) { say('rk.handoff_fail', null, true); return; }
     const w = window.open('topology-designer.html', '_blank');
@@ -435,7 +445,7 @@
     $('rk-r-delete').addEventListener('click', delRack);
     $('rk-link').addEventListener('click', e => { const b = e.target.closest('[data-rk-place-host]'); if (b) placeHosts([b.getAttribute('data-rk-place-host')]); else if (e.target.closest('[data-rk-place-all]')) placeHosts(M.pendingHosts(R, baseDevices()).map(p => p.host)); });
     $('rk-power-csv').addEventListener('click', exportPowerCsv);
-    $('rk-cables-csv').addEventListener('click', exportCablesCsv); $('rk-to-topo').addEventListener('click', toTopology);
+    $('rk-cables-csv').addEventListener('click', exportCablesCsv); $('rk-to-topo').addEventListener('click', toTopology); $('rk-to-san').addEventListener('click', toSan);
     $('rk-racks').addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
     document.addEventListener('keydown', onKey);

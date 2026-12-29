@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src data:; img-src 'self' data: blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<!-- preload:begin（scripts/sync_preload.py 產生，勿手改） -->
+<link rel="preload" as="script" href="js/shared/toolkit-version.js">
+<link rel="preload" as="script" href="js/shared/tk-bg.js">
+<link rel="preload" as="script" href="js/shared/toolkit-common.js">
+<link rel="preload" as="script" href="js/rack/rack-catalog.js">
+<link rel="preload" as="script" href="js/san/san-fos.js">
+<link rel="preload" as="script" href="js/san/san-audit.js">
+<link rel="preload" as="script" href="js/san/san-gen.js">
+<link rel="preload" as="script" href="js/san/san-model.js">
+<link rel="preload" as="script" href="js/san/san-i18n.js">
+<link rel="preload" as="script" href="js/san/san-app.js">
+<!-- preload:end -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FC SAN zoning 工具</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧵</text></svg>">
+<style>
+:root{--bg:#f0f4f8;--card:#fff;--text:#1e293b;--dim:#475569;--border:#cbd5e1;--accent:#007396;--accent-solid:#007396;--green:#047857;--red:#b91c1c;--yellow:#92400e;--chip:#e8f0f8;--on-accent:#fff;--border2:#94a3b8}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#080c17;--card:#0f1629;--text:#dde8f5;--dim:#94a3b8;--border:#1e3a5f;--accent:#00c8f0;--accent-solid:#00c8f0;--green:#10b981;--red:#f87171;--yellow:#f59e0b;--chip:#162035;--on-accent:#04121a;--border2:#243d63}}
+:root[data-theme="dark"]{--bg:#080c17;--card:#0f1629;--text:#dde8f5;--dim:#94a3b8;--border:#1e3a5f;--accent:#00c8f0;--accent-solid:#00c8f0;--green:#10b981;--red:#f87171;--yellow:#f59e0b;--chip:#162035;--on-accent:#04121a;--border2:#243d63}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 var(--tk-font)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--card);position:relative}
+header h1{font-size:18px;margin:0}
+.sn-hdr{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#sn-lang-sel{font-size:12px;padding:2px 4px;max-width:120px;field-sizing:content}
+main{max-width:1500px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:14px;min-width:0}
+.card h2{font-size:15px;margin:0 0 8px}
+.hint{color:var(--dim);font-size:13px;margin:4px 0 8px;font-weight:400}
+.notice{border-left:4px solid var(--yellow);padding:8px 12px;background:var(--chip);border-radius:4px;font-size:13px;margin:8px 0}
+.notice.bad{border-left-color:var(--red)}
+.btn{border:1px solid var(--border);background:var(--chip);color:var(--text);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer;white-space:nowrap}
+.btn.primary{background:var(--accent-solid);border-color:var(--accent-solid);color:var(--on-accent)}
+.btn.active{border-color:var(--accent);color:var(--accent);font-weight:600}
+.btn.bad{color:var(--red)}
+.btn-sm{padding:2px 8px;font-size:12px}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:6px 0}
+input[type=text],input[type=number],input[type=search],select{border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:6px;padding:4px 6px;font:inherit;font-size:13px;max-width:100%;min-width:0}
+[hidden]{display:none!important}
+.msg{min-height:1.4em;font-size:13px;color:var(--green)}
+.msg.bad{color:var(--red)}
+.sn-tabs{display:flex;gap:0;margin-bottom:10px;flex-wrap:wrap}
+.sn-tabs .btn{border-radius:0}.sn-tabs .btn:first-child{border-radius:6px 0 0 6px}.sn-tabs .btn:last-child{border-radius:0 6px 6px 0}
+textarea{width:100%;border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:6px;padding:6px 8px;font:12px/1.5 var(--tk-mono);min-width:0}
+#sn-in{min-height:180px}
+.sn-cards{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.sn-card{border:1px solid var(--border);border-radius:6px;padding:6px 12px;background:var(--chip);min-width:90px}
+.sn-card b{display:block;font-size:18px}
+.sn-table-wrap{overflow-x:auto;max-height:60vh;overflow-y:auto;margin-bottom:10px}
+.sn-table{width:100%;border-collapse:collapse;font-size:13px}
+.sn-table th,.sn-table td{border-bottom:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}
+.sn-table td.mono,.sn-mono{font-family:var(--tk-mono);font-size:12px;word-break:break-all}
+.sn-table tr.sn-hl td{background:rgba(245,158,11,.18)}
+.sn-table input[type=text]{width:100%;min-width:90px}
+.sn-table textarea{min-height:54px;min-width:200px}
+.sn-audit{list-style:none;padding:0;margin:6px 0;display:flex;flex-direction:column;gap:4px}
+.sn-audit li{border-left:4px solid var(--border2);padding:4px 8px;background:var(--chip);border-radius:4px;font-size:13px}
+.sn-audit li.high{border-left-color:var(--red)}.sn-audit li.warn{border-left-color:var(--yellow)}
+.sn-audit button{all:unset;cursor:pointer;color:var(--accent);text-decoration:underline}
+.sn-lv{font-size:11px;font-weight:600;margin-right:6px}
+.sn-out-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.sn-out-grid{grid-template-columns:minmax(0,1fr)}}
+#sn-fabrics h2{margin-top:8px}
+.sn-out{white-space:pre;overflow:auto;max-height:50vh;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px;font:12px/1.5 var(--tk-mono);margin:4px 0}
+.sn-err{color:var(--red);font-size:13px;margin:4px 0}
+.sn-ok{color:var(--green);font-size:13px;margin:4px 0}
+.sn-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px 10px}
+.sn-form label{display:flex;flex-direction:column;font-size:12px;color:var(--dim);gap:2px;min-width:0}
+#tools-nav-panel{position:absolute;right:16px;top:100%;z-index:20;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+#tools-nav-panel a,#tools-nav-panel span{display:block;padding:4px 8px;color:var(--text);text-decoration:none}
+.tb-menu-note{display:block;padding:6px 10px 4px;font-size:11px;color:var(--dim);border-top:1px solid var(--border);margin-top:4px}
+footer{color:var(--dim);font-size:12px;text-align:center;padding:16px}
+a{color:var(--accent)}
+@media print{
+  :root,:root:not([data-theme="light"]),:root[data-theme="dark"]{--bg:#f0f4f8;--card:#fff;--text:#1e293b;--dim:#475569;--border:#cbd5e1;--accent:#007396;--accent-solid:#007396;--green:#047857;--red:#b91c1c;--yellow:#92400e;--chip:#e8f0f8;--on-accent:#fff;--border2:#94a3b8}
+  header,footer,.sn-tabs,.sn-noprint{display:none!important}
+}
+</style>
+<link rel="stylesheet" href="css/toolkit-common.css">
+<script src="js/shared/toolkit-version.js"></script>
+<script src="js/shared/tk-bg.js"></script>
+<script src="js/shared/toolkit-common.js"></script>
+</head>
+<body>
+<header>
+  <div class="tk-hdr-brand"><span class="tk-hdr-icon" aria-hidden="true">🧵</span><div class="tk-hdr-text"><h1 data-sn-i18n="sn.title"></h1><p class="tk-hdr-sub" data-sn-i18n="sn.subtitle"></p></div></div>
+  <div class="sn-hdr">
+    <span id="sn-lang-btns"></span>
+    <select id="sn-lang-sel" aria-label="Language"></select>
+    <button class="btn btn-sm" id="theme-btn" type="button">🌙</button>
+    <button class="btn btn-sm" id="tools-nav-btn" type="button">🧭</button>
+  </div>
+</header>
+<main>
+  <section class="card">
+    <div class="row sn-noprint">
+      <span class="sn-tabs" role="tablist"><button type="button" class="btn" data-sn-tab="parse" role="tab" data-sn-i18n="sn.tab_parse"></button><button type="button" class="btn" data-sn-tab="gen" role="tab" data-sn-i18n="sn.tab_gen"></button></span>
+      <button type="button" class="btn" id="sn-to-rack" data-sn-i18n="sn.to_rack"></button>
+      <details class="tb-menu" id="sn-exp-menu"><summary class="btn" data-sn-i18n="sn.menu_export"></summary><div class="tb-menu-panel">
+        <button type="button" id="sn-save"><b data-sn-i18n="sn.save"></b><small data-sn-i18n="sn.d_save"></small></button>
+        <button type="button" id="sn-exp-csv"><b data-sn-i18n="sn.exp_csv"></b><small data-sn-i18n="sn.d_csv"></small></button>
+      </div></details>
+      <details class="tb-menu" id="sn-more-menu"><summary class="btn" data-sn-i18n="sn.menu_more"></summary><div class="tb-menu-panel">
+        <label><b data-sn-i18n="sn.load"></b><input type="file" id="sn-load" accept=".json,application/json" hidden></label>
+        <button type="button" id="sn-demo"><b data-sn-i18n="sn.demo"></b></button>
+        <button type="button" id="sn-clear"><b data-sn-i18n="sn.clear"></b></button>
+      </div></details>
+    </div>
+    <div class="msg" id="sn-msg" role="status"></div>
+  </section>
+
+  <div id="sn-pane-parse">
+    <section class="card">
+      <h2 data-sn-i18n="sn.in_title"></h2>
+      <p class="hint" data-sn-i18n="sn.in_hint"></p>
+      <textarea id="sn-in" spellcheck="false" data-sn-i18n-ph="sn.in_ph"></textarea>
+      <div class="row">
+        <button type="button" class="btn primary" id="sn-parse" data-sn-i18n="sn.parse"></button>
+        <label class="btn"><span data-sn-i18n="sn.upload"></span><input type="file" id="sn-file" accept=".txt,.log,.cfg,text/plain" hidden></label>
+      </div>
+    </section>
+    <section class="card" id="sn-result" hidden>
+      <div class="sn-cards" id="sn-cards"></div>
+      <div class="row sn-noprint">
+        <label class="hint"><span data-sn-i18n="sn.to_gen_fab"></span> <select id="sn-to-gen-fab"><option value="A">Fabric A</option><option value="B">Fabric B</option></select></label>
+        <button type="button" class="btn primary" id="sn-to-gen" data-sn-i18n="sn.to_gen"></button>
+      </div>
+      <h2 data-sn-i18n="sn.audit_title"></h2>
+      <ul class="sn-audit" id="sn-audit"></ul>
+      <div id="sn-tables"></div>
+    </section>
+  </div>
+
+  <div id="sn-pane-gen" hidden>
+    <section class="card">
+      <h2 data-sn-i18n="sn.fab_title"></h2>
+      <div id="sn-fabrics"></div>
+      <div class="sn-form">
+        <label><span data-sn-i18n="sn.style"></span><select id="sn-style"></select></label>
+        <label><span data-sn-i18n="sn.pattern"></span><input type="text" id="sn-pattern" maxlength="64" spellcheck="false"></label>
+      </div>
+      <p class="hint" data-sn-i18n="sn.pattern_hint"></p>
+    </section>
+    <section class="card" id="sn-unknown-card" hidden>
+      <h2 data-sn-i18n="sn.unknown_title"></h2>
+      <div id="sn-unknown"></div>
+    </section>
+    <section class="card">
+      <h2 data-sn-i18n="sn.hosts"></h2>
+      <div class="sn-table-wrap" id="sn-hosts"></div>
+      <div class="row">
+        <button type="button" class="btn btn-sm" id="sn-add-host" data-sn-i18n="sn.add_host"></button>
+      </div>
+      <details class="sn-noprint"><summary class="hint" data-sn-i18n="sn.csv_title"></summary>
+        <p class="hint" data-sn-i18n="sn.csv_hint"></p>
+        <textarea id="sn-csv" spellcheck="false" rows="4"></textarea>
+        <button type="button" class="btn btn-sm" id="sn-csv-import" data-sn-i18n="sn.csv_import"></button>
+      </details>
+    </section>
+    <section class="card">
+      <h2 data-sn-i18n="sn.targets"></h2>
+      <p class="hint" data-sn-i18n="sn.t_hint"></p>
+      <div class="sn-table-wrap" id="sn-targets"></div>
+      <button type="button" class="btn btn-sm" id="sn-add-target" data-sn-i18n="sn.add_target"></button>
+    </section>
+    <section class="card">
+      <h2 data-sn-i18n="sn.out_title"></h2>
+      <p class="hint" data-sn-i18n="sn.out_note"></p>
+      <div class="sn-out-grid" id="sn-out"></div>
+    </section>
+  </div>
+</main>
+<footer data-toolkit-version></footer>
+<script src="js/rack/rack-catalog.js"></script>
+<script src="js/san/san-fos.js"></script>
+<script src="js/san/san-audit.js"></script>
+<script src="js/san/san-gen.js"></script>
+<script src="js/san/san-model.js"></script>
+<script src="js/san/san-i18n.js"></script>
+<script src="js/san/san-app.js"></script>
+</body>
+</html>

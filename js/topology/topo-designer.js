@@ -503,6 +503,7 @@
       }),
       links: d.links.map(l => Object.assign({ a: end(l.a), b: end(l.b) }, l.lag && lagIdx.has(l.lag) ? { lag: lagIdx.get(l.lag) } : {}, l.peer ? { peer: true } : {})),
       ...(d.rack ? { rack: d.rack } : {}),
+      ...(d.san ? { san: d.san } : {}),
     };
   }
   // ── 機櫃設計器連動（RK2）── 設計檔的 rack 區段由機櫃設計器維護，設計頁只原樣保留，並讀出設備位置與線長
@@ -637,11 +638,13 @@
       if (!r.ok) return { ok: false, code: 'lag' };
     }
     // 機櫃區段（RK2，選填）：物件且不超過 512 KB 才保留（內容由機櫃設計器檢查），否則略過並計入 dropped
-    if (o.rack != null) {
+    // FC SAN 區段（SN1，選填）：同樣只保留不解讀，內容由 FC SAN zoning 工具檢查
+    ['rack', 'san'].forEach(k => {
+      if (o[k] == null) return;
       let txt = '';
-      try { txt = o.rack && typeof o.rack === 'object' && !Array.isArray(o.rack) ? JSON.stringify(o.rack) : ''; } catch (e) { txt = ''; }
-      if (txt && txt.length <= RACK_MAX) d.rack = JSON.parse(txt); else dropped++;
-    }
+      try { txt = o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) ? JSON.stringify(o[k]) : ''; } catch (e) { txt = ''; }
+      if (txt && txt.length <= RACK_MAX) d[k] = JSON.parse(txt); else dropped++;
+    });
     return { ok: true, design: d, missing, dropped };
   }
 

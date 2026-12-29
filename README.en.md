@@ -30,6 +30,7 @@ Grouped the same way as the entry page cards:
 | Build and convert | 🛠️ [Switch Config Generator](#️-switch-config-generator) | Generate switch configs from a form, or import an existing config to edit |
 | | ✏️ [Topology Designer](#️-topology-designer-experimental) 🧪 | Choose models across vendors, drag switches around, set the linking ports, then send each switch to the generator |
 | | 🗄️ [Rack Layout Designer](#️-rack-layout-designer-experimental) 🧪 | Plan where servers, storage and switches go in your racks, with front and rear device views and space usage |
+| | 🧵 [FC SAN Zoning Tool](#-fc-san-zoning-tool-experimental) 🧪 | Parse and audit Brocade FOS zoning, or generate Brocade FOS / Cisco MDS zoning commands from host and storage WWPNs |
 | | 🧱 [Firewall Config Generator](#-firewall-config-generator-experimental) 🧪 | Build configs for 13 firewall vendors from a form and read them back with the Firewall Analyzer |
 | Data handling | 🔒 [Config Anonymizer](#-config-anonymizer) | Mask IPs, user names, passwords and other sensitive data before sharing a config |
 | | 🛰️ Threat intel list builder (`threat-intel-builder.html`) | Build IP, domain, hash and ASN lists from public intel sources and send them to the log analyzer |
@@ -142,6 +143,15 @@ Every feature view has a "Back to start" button and can be opened directly by UR
 - Drag a device to move it (also to another rack); with a device selected, the arrow keys move it 1U. Half-depth items such as patch panels and blanking panels can share a U front and rear; overlaps and devices outside the rack are outlined in red.
 - Each rack shows U used, utilization and the largest free block; undo and redo are available.
 - The design file uses the same JSON format as the topology designer (rack data in a `rack` section); you can also export SVG, PNG, a device list CSV, or print.
+
+## 🧵 FC SAN Zoning Tool (experimental)
+
+`fc-san-tool.html`
+
+- Parse / audit: paste or upload Brocade FOS `cfgshow`, `zoneshow` or `alishow` output, or an alicreate / zonecreate / cfgcreate script, to list cfgs, zones and aliases. The audit flags undefined members, malformed WWNs, a defined configuration that differs from the effective one (cfgenable not run), empty or single-member zones, zones with identical members, unused zones and aliases, a WWN in several aliases, and names that break FOS rules; click a finding to jump to its table row. Peer zones are recognized and listed.
+- Generate: enter each host's Fabric A / B WWPNs and the storage target ports (a host CSV can be pasted), choose single initiator / single target or single initiator / multiple targets, and get Brocade FOS (alicreate, zonecreate, cfgcreate, cfgsave, cfgenable) or Cisco MDS (device-alias, zone, zoneset, activate, commit) commands for each fabric separately. Names are cleaned up to FOS rules and kept unique, and the generated commands are parsed and audited again.
+- Parse results can be sent straight to the Generate tab for editing; aliases whose names do not tell host from storage are listed so you can assign each one.
+- Opened from the Rack Designer, it brings in servers, storage and FC switches; once switch ports are filled in, going back to the Rack Designer adds the FC links to its cabling table with estimated lengths. The design file is shared with the Topology Designer and Rack Designer (data in a `san` section), and the zone list can be exported as CSV.
 
 ## 🧱 Firewall Config Generator (experimental)
 

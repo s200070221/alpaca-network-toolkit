@@ -91,7 +91,7 @@ function htmlLangFor(code) {
 // 保留 data-i18n 讓各頁既有的語言重繪照常運作。新增或改名工具只改 TK_TOOLS。
 var TK_TOOLS = [
   ['network-analyzer.html', 'nav.tool_network'], ['switch-config-parser.html', 'nav.tool_switch'],
-  ['switch-config-generator.html', 'nav.tool_gen'], ['topology-designer.html', 'nav.tool_td'], ['rack-designer.html', 'nav.tool_rk'], ['firewall-analyzer-fixed.html', 'nav.tool_fw'], ['firewall-config-generator.html', 'nav.tool_fwgen'],
+  ['switch-config-generator.html', 'nav.tool_gen'], ['topology-designer.html', 'nav.tool_td'], ['rack-designer.html', 'nav.tool_rk'], ['fc-san-tool.html', 'nav.tool_san'], ['firewall-analyzer-fixed.html', 'nav.tool_fw'], ['firewall-config-generator.html', 'nav.tool_fwgen'],
   ['config-anonymizer.html', 'nav.tool_ca'], ['log-analyzer.html', 'nav.tool_log']
 ];
 function tkFillToolsNav(p) {
@@ -378,7 +378,7 @@ function tkShortcuts(opt) {
 // ── 一次性交接 key（RV20）：6 頁原本各有一份相同的清單與掃描迴圈，新增交接 key 只改這裡 ──
 // 開頁時 tkHandoffScan() 掃描全部 key：JSON 壞掉或過期的一律刪除（不論是不是本工具負責），回傳仍有效的 {key: data}；
 // 各工具只取自己負責的再 removeItem。封鎖儲存區時 localStorage 存取會拋錯，回傳空物件
-var TK_HANDOFF_TTL = { _netAnalyzer_pending: 10000, _netAnalyzer_rack: 30000, _netAnalyzer_anonThenOpen: 30000, _netAnalyzer_anonResult: 30000, _netAnalyzer_swParsedModel: 30000, _netAnalyzer_fwParsedModel: 30000, _netAnalyzer_fwBlockDraft: 30000, _netAnalyzer_swParsedBatch: 30000, _netAnalyzer_design: 30000, _netAnalyzer_fwQuery: 30000, _netAnalyzer_swPortQuery: 30000, _netAnalyzer_swPortEvents: 30000, _netAnalyzer_fwWwanEvents: 30000, _netAnalyzer_intelFw: 30000, _netAnalyzer_fwRuleDraft: 30000, _netAnalyzer_route: 30000 };
+var TK_HANDOFF_TTL = { _netAnalyzer_pending: 10000, _netAnalyzer_rack: 30000, _netAnalyzer_san: 30000, _netAnalyzer_anonThenOpen: 30000, _netAnalyzer_anonResult: 30000, _netAnalyzer_swParsedModel: 30000, _netAnalyzer_fwParsedModel: 30000, _netAnalyzer_fwBlockDraft: 30000, _netAnalyzer_swParsedBatch: 30000, _netAnalyzer_design: 30000, _netAnalyzer_fwQuery: 30000, _netAnalyzer_swPortQuery: 30000, _netAnalyzer_swPortEvents: 30000, _netAnalyzer_fwWwanEvents: 30000, _netAnalyzer_intelFw: 30000, _netAnalyzer_fwRuleDraft: 30000, _netAnalyzer_route: 30000 };
 function tkHandoffScan() {
   var out = Object.create(null);
   try {

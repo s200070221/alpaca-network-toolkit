@@ -243,15 +243,24 @@
   }
   const stdLen = m => STD_LEN.find(s => s >= m - 1e-9) || null;
   // links：[{a:{host,port},b:{host,port}}]（設計檔格式）；兩端都已放入機櫃的才計算
-  function cableRuns(R, links) {
+  // 機櫃位置文字（設備物件版本，FC 接線以設備名稱對應時用）
+  function posOf(R, it) {
+    const rk = R.racks.find(r => r.id === it.rack); if (!rk) return '';
+    if (isSide(it)) return rk.name;
+    const h = heightOf(it);
+    return rk.name + ' U' + (h > 1 ? it.u + '-' + (it.u + h - 1) : it.u);
+  }
+  // opt.names：除了對應主機，也以設備名稱對應（FC SAN 的主機、儲存與 FC 交換器沒有拓樸主機名稱）
+  function cableRuns(R, links, opt) {
     const byHost = new Map(R.items.filter(x => x.host).map(x => [lcs(x.host), x])), xy = rackXY(R), rkName = id => (R.racks.find(r => r.id === id) || {}).name || '';
+    if (opt && opt.names) R.items.forEach(x => { const k = lcs(x.name); if (k && !byHost.has(k)) byHost.set(k, x); });
     const out = [];
     (Array.isArray(links) ? links : []).forEach(l => {
       if (!l || !l.a || !l.b) return;
       const ia = byHost.get(lcs(l.a.host)), ib = byHost.get(lcs(l.b.host));
       if (!ia || !ib) return;
       const raw = runLength(R, ia, ib, xy); if (raw == null) return;
-      out.push({ a: { host: String(l.a.host), port: String(l.a.port || ''), item: ia.id, pos: posText(R, l.a.host) }, b: { host: String(l.b.host), port: String(l.b.port || ''), item: ib.id, pos: posText(R, l.b.host) },
+      out.push({ a: { host: String(l.a.host), port: String(l.a.port || ''), item: ia.id, pos: posOf(R, ia) }, b: { host: String(l.b.host), port: String(l.b.port || ''), item: ib.id, pos: posOf(R, ib) },
         cross: ia.rack !== ib.rack, raw: Math.round(raw * 100) / 100, m: stdLen(raw), rackA: rkName(ia.rack), rackB: rkName(ib.rack) });
     });
     return out;
