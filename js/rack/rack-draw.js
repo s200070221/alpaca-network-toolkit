@@ -197,6 +197,10 @@
     hpelight: lt('#cfd3d7', '#bfc4c9', '#a9afb5'),
     ubnt: lt('#d9dcdf', '#c9cdd1', '#b9bec3'),
     checkpoint: lt('#e3e6e9', '#d2d6da', '#bcc1c6'),
+    apc: dk('#1b1c1e', '#26282b', '#121315'),
+    eaton: dk('#222529', '#2d3136', '#17191c'),
+    vertiv: dk('#1f2124', '#2a2d31', '#141518'),
+    cyberpower: dk('#202326', '#2b2f33', '#15171a'),
   });
   const themeOf = spec => Object.assign({}, THEMES.generic, THEMES[spec && spec.theme] || {}, (spec && spec.colors) || {});
 

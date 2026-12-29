@@ -108,6 +108,51 @@
     return { id, kind, vendor, name, u, depth: 'full', w, psu: nPsu || 2, kg, theme, front: switchFront(u, groups, {}), rear: switchRear(u, nPsu || 2, nFan || 4) };
   }
 
+  // ── UPS（機架型）：前面為格柵＋控制面板（LCD、按鍵），背面為輸出插座、輸入、電池接頭與通訊卡槽 ──
+  // lay：panel 位置 'left'｜'center'｜'right'，lcd 螢幕色，pat 格柵樣式，accent 面板飾條色，btns 按鍵數
+  function upsFront(u, lay) {
+    const h = H(u), out = [], pw = u === 1 ? 96 : 118, ph = h - 8, px = lay.panel === 'left' ? 4 : lay.panel === 'center' ? (W - pw) / 2 : W - pw - 4;
+    // 面板兩側為格柵
+    if (px > 12) out.push({ t: 'grille', x: 4, y: 4, w: px - 8, h: h - 8, pat: lay.pat || 'slot' });
+    if (W - px - pw > 12) out.push({ t: 'grille', x: px + pw + 4, y: 4, w: W - px - pw - 8, h: h - 8, pat: lay.pat || 'slot' });
+    out.push({ t: 'rect', x: px, y: 4, w: pw, h: ph, color: '#111315', rx: 2 });
+    if (lay.accent) out.push({ t: 'rect', x: px, y: 4, w: 3, h: ph, color: lay.accent });
+    const lw = u === 1 ? 40 : 52, lh = u === 1 ? 16 : Math.min(30, ph - 16), ly = 4 + (ph - lh) / 2 - (u === 1 ? 0 : 3);
+    out.push({ t: 'rect', x: px + 10, y: ly, w: lw, h: lh, color: lay.lcd || '#0e7490', rx: 1 });
+    // 螢幕上的顯示文字（示意線條）
+    [0.3, 0.55, 0.8].slice(0, u === 1 ? 2 : 3).forEach((f, i) => out.push({ t: 'rect', x: px + 14, y: ly + lh * f - 1, w: lw * (i === 1 ? 0.5 : 0.7), h: 1.6, color: '#0b1220', op: 0.55 }));
+    // 按鍵：螢幕右側直排（1U 橫排）
+    const n = lay.btns || 4;
+    for (let i = 0; i < n; i++) {
+      if (u === 1) out.push({ t: 'btn', x: px + lw + 18 + i * 7, y: h / 2, r: 2 });
+      else out.push({ t: 'btn', x: px + lw + 20 + (i % 2) * 8, y: ly + 5 + Math.floor(i / 2) * 9, r: 2.2 });
+    }
+    // 電源鍵與狀態燈
+    out.push({ t: 'btn', x: px + pw - 12, y: u === 1 ? h / 2 : ly + lh / 2, r: u === 1 ? 3 : 4, ring: '#d1d5db' });
+    ['#22c55e', '#f59e0b', '#ef4444'].forEach((c, i) => out.push({ t: 'led', x: px + 12 + i * 5, y: h - 7.5, color: c }));
+    out.push({ t: 'label', x: px + pw - 4, y: h - 6, text: lay.model, size: u === 1 ? 2.6 : 3, anchor: 'end', color: '#cbd5e1' });
+    return out;
+  }
+  function upsRear(u, outlets) {
+    const h = H(u), out = [];
+    // 輸出插座（IEC C13 為主）分兩組，3 kVA 另有 C19
+    const n1 = Math.ceil(outlets / 2), oh = u === 1 ? 12 : 14;
+    out.push({ t: 'ports', x: 14, y: 6, w: n1 * 14, h: oh, n: n1, kind: 'rj45', frame: '#111827' });
+    out.push({ t: 'ports', x: 14, y: u === 1 ? 24 : 26, w: (outlets - n1) * 14, h: oh, n: outlets - n1, kind: 'rj45', frame: '#111827' });
+    const x2 = 24 + n1 * 14;
+    if (u > 1) out.push({ t: 'rect', x: x2, y: 10, w: 22, h: 18, color: '#111827', rx: 2 }, { t: 'rect', x: x2, y: 34, w: 22, h: 18, color: '#111827', rx: 2 });
+    // 通訊卡槽、USB、RJ45（序列埠）
+    out.push({ t: 'rect', x: W / 2 + 10, y: 6, w: 64, h: u === 1 ? 30 : 34, color: '#2a2e33', rx: 1, stroke: true }, { t: 'usb', x: W / 2 + 84, y: 8 }, { t: 'ports', x: W / 2 + 84, y: 16, w: 12, h: 9, n: 1, kind: 'rj45' });
+    // 外接電池接頭與輸入（C14／C20）
+    out.push({ t: 'rect', x: W - 92, y: u === 1 ? 8 : 18, w: 38, h: u === 1 ? 26 : 34, color: '#111827', rx: 2 }, { t: 'rect', x: W - 42, y: u === 1 ? 10 : 22, w: 26, h: 20, color: '#111827', rx: 2 });
+    if (u > 1) out.push({ t: 'fan', x: W / 2 - 60, y: 8, w: 56, h: 56, n: 1 });
+    return out;
+  }
+  // w：[自身耗電（典型）, 額定輸出 W]；itemPower 只算典型（RK3）
+  function ups(id, vendor, name, u, theme, lay, outlets, w, kg) {
+    return { id, kind: 'ups', vendor, name, u, depth: 'full', w, psu: 0, kg, theme, front: upsFront(u, lay), rear: upsRear(u, outlets) };
+  }
+
   const CAT = [
     // ── 伺服器 ──
     server('dell-r660', 'Dell', 'PowerEdge R660 (10×2.5")', 1, 'dell', { kind: 'sff', cols: 5, rows: 2, x: 4, w: 352 }, 'sides', [350, 1100], 21),
@@ -161,6 +206,15 @@
       rear: [{ t: 'ports', x: 20, y: 14, w: 160, h: 14, n: 8, kind: 'rj45', frame: '#111827' }, { t: 'fan', x: 210, y: 8, w: 60, h: 60, n: 1 }, { t: 'rect', x: 300, y: 18, w: 60, h: 40, color: '#111827', rx: 3 }, { t: 'ports', x: 380, y: 30, w: 13, h: 10, n: 1, kind: 'rj45' }] },
     { id: 'ups-3u', kind: 'ups', vendor: '', name: 'UPS 3U (6 kVA)', u: 3, depth: 'full', w: [300, 5400], psu: 0, kg: 60, theme: 'generic', front: [{ t: 'grille', x: 4, y: 4, w: W - 140, h: H(3) - 8, pat: 'dot' }, { t: 'rect', x: W - 130, y: 14, w: 120, h: 50, color: '#111827', rx: 3 }, { t: 'rect', x: W - 122, y: 22, w: 74, h: 34, color: '#0e7490', rx: 1 }, { t: 'btn', x: W - 30, y: 40, r: 4 }],
       rear: [{ t: 'ports', x: 20, y: 20, w: 220, h: 16, n: 10, kind: 'rj45', frame: '#111827' }, { t: 'fan', x: 260, y: 20, w: 80, h: 80, n: 1 }, { t: 'rect', x: 360, y: 30, w: 70, h: 60, color: '#111827', rx: 3 }] },
+    // 常見機架型 UPS（外觀為依產品照片整理的示意，只標型號文字）
+    ups('apc-smt1500rmi1u', 'APC', 'Smart-UPS SMT1500RMI1U (1.5 kVA)', 1, 'apc', { panel: 'left', lcd: '#7dd3fc', pat: 'slot', btns: 3, model: 'SMT1500' }, 4, [50, 1000], 23),
+    ups('apc-smt3000rmi2u', 'APC', 'Smart-UPS SMT3000RMI2U (3 kVA)', 2, 'apc', { panel: 'left', lcd: '#7dd3fc', pat: 'slot', btns: 4, model: 'SMT3000' }, 8, [110, 2700], 39),
+    ups('apc-srt3000rmxli', 'APC', 'Smart-UPS SRT3000RMXLI (3 kVA, online)', 2, 'apc', { panel: 'center', lcd: '#67c6e8', pat: 'dot', btns: 4, model: 'SRT 3000' }, 9, [180, 2700], 29),
+    ups('eaton-5p1550ir', 'Eaton', '5P 1550 1U (5P1550IR)', 1, 'eaton', { panel: 'right', lcd: '#93c5fd', pat: 'hex', btns: 4, accent: '#6b7280', model: '5P 1550' }, 6, [45, 1100], 19),
+    ups('eaton-5px3000g2', 'Eaton', '5PX 3000 G2 (5PX3000IRT2UG2)', 2, 'eaton', { panel: 'right', lcd: '#93c5fd', pat: 'hex', btns: 4, accent: '#6b7280', model: '5PX 3000' }, 9, [100, 3000], 29),
+    ups('eaton-9px3000', 'Eaton', '9PX 3000 (9PX3000IRT2U, online)', 2, 'eaton', { panel: 'left', lcd: '#bfdbfe', pat: 'slot', btns: 4, accent: '#9ca3af', model: '9PX 3000' }, 9, [160, 3000], 31),
+    ups('vertiv-gxt5-3000', 'Vertiv', 'Liebert GXT5-3000IRT2UXL (online)', 2, 'vertiv', { panel: 'center', lcd: '#5eead4', pat: 'mesh', btns: 4, model: 'GXT5 3000' }, 8, [170, 3000], 31),
+    ups('cyberpower-ol3000', 'CyberPower', 'OL3000ERTXL2U (online)', 2, 'cyberpower', { panel: 'right', lcd: '#60a5fa', pat: 'dot', btns: 4, model: 'OL3000' }, 8, [180, 2700], 28),
     { id: 'tray-1u', kind: 'tray', vendor: '', name: 'Shelf 1U', u: 1, depth: 'full', w: [0, 0], psu: 0, kg: 3, theme: 'generic', front: [{ t: 'rect', x: 0, y: 34, w: W, h: 9, color: '#1f2328' }], rear: [{ t: 'rect', x: 0, y: 34, w: W, h: 9, color: '#1f2328' }] },
     { id: 'pdu-v', kind: 'pdu', vendor: '', name: 'Vertical PDU (0U)', u: 0, side: true, depth: 'full', w: [10, 20], psu: 0, kg: 6, theme: 'generic', front: [], rear: [] },
   ];
