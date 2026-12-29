@@ -36,10 +36,10 @@
       if (seenW.has(n)) { errors.push({ code: 'dup_wwn', name: who + ' / ' + seenW.get(n) }); return null; }
       seenW.set(n, who); return n;
     };
-    const hosts = [];
+    const hosts = []; let skipped = 0;
     (Array.isArray(o.hosts) ? o.hosts : []).forEach(h => {
       if (!h || !String(h.name || '').trim()) return;
-      const w = String((fab === 'A' ? h.wwpnA : h.wwpnB) || '').trim(); if (!w) return;
+      const w = String((fab === 'A' ? h.wwpnA : h.wwpnB) || '').trim(); if (!w) { skipped++; return; }
       const wwn = wwnOk(w, h.name); if (!wwn) return;
       const name = uniq(cleanName(h.name + '_' + fl, 'h'), used);
       aliases.push({ name, wwn, role: 'host' }); hosts.push({ host: cleanName(h.name, 'h'), alias: name });
@@ -70,7 +70,7 @@
       });
     }));
     if (hosts.length * targets.reduce((n, t) => n + (style === 'sist' ? t.ports.length : 1), 0) > MAX_ZONES) errors.push({ code: 'too_many', name: String(MAX_ZONES) });
-    return { fabric: fab, cfgName: cfgName ? cleanName(cfgName, 'cfg') : '', aliases, zones, errors };
+    return { fabric: fab, cfgName: cfgName ? cleanName(cfgName, 'cfg') : '', aliases, zones, errors, skipped };
   }
 
   const q = s => '"' + s + '"';
@@ -131,6 +131,77 @@
     return { hosts, targets, unknown, cfgName, skipped };
   }
 
-  const api = { plan, generate, fosText, mdsText, cleanName, roleOf, fromParsed, ERR, MAX_ZONES };
+  // ── SN2 ──
+  const okW = w => { const n = F().normMember(String(w || '').trim()); return F().WWN_RE.test(n) ? n : ''; };
+  const portList = l => (Array.isArray(l) ? l : []).map(x => (x && typeof x === 'object' ? x.wwpn : x));
+  // 全部主機 A／B 與目標各埠的 WWPN 跨 fabric 重複（同一 fabric 內的重複由 plan 的 dup_wwn 處理，這裡也一併列出）
+  function crossCheck(S) {
+    const seen = new Map();
+    const add = (w, label) => { const n = okW(w); if (!n) return; if (!seen.has(n)) seen.set(n, []); seen.get(n).push(label); };
+    (S.hosts || []).forEach(h => { add(h.wwpnA, h.name + ' A'); add(h.wwpnB, h.name + ' B'); });
+    (S.targets || []).forEach(t => { portList(t.portsA).forEach((w, i) => add(w, t.name + ' A' + i)); portList(t.portsB).forEach((w, i) => add(w, t.name + ' B' + i)); });
+    const out = [];
+    seen.forEach((labels, w) => { if (labels.length > 1) out.push({ code: 'dup_cross', name: labels.join(' / '), wwn: w }); });
+    return out;
+  }
+  // 路徑冗餘：主機在某個 fabric 有合格 WWPN、且至少一個目標在該 fabric 有合格埠，才算那條路徑存在
+  function redundancy(S) {
+    const tA = (S.targets || []).some(t => portList(t.portsA).some(okW)), tB = (S.targets || []).some(t => portList(t.portsB).some(okW));
+    return {
+      hosts: (S.hosts || []).map(h => ({ name: h.name, a: !!okW(h.wwpnA) && tA, b: !!okW(h.wwpnB) && tB })),
+      targets: (S.targets || []).map(t => ({ name: t.name, a: portList(t.portsA).some(okW), b: portList(t.portsB).some(okW) })),
+    };
+  }
+  // 增量指令：以解析到的現有設定 r 為基礎，只新增缺的 alias／zone。
+  // 同 WWPN 的既有 alias（只含這一個 WWN）沿用；展開成 WWN 後與既有 zone 相同的 zone 略過；
+  // cfg 優先加入生效中的 cfg，其次同名的已定義 cfg（cfgadd），都沒有才 cfgcreate。
+  function incremental(p, r, vendor, vsan) {
+    const D = r.defined, used = new Set();
+    [D.aliases, D.zones, D.cfgs].forEach(m => Object.keys(m).forEach(n => used.add(n.toLowerCase())));
+    const byWwn = new Map();
+    Object.keys(D.aliases).forEach(a => { const m = D.aliases[a]; if (m.length === 1 && F().memberKind(m[0]) === 'wwn' && !byWwn.has(m[0])) byWwn.set(m[0], a); });
+    const map = new Map(), wwnOf = new Map(), aliases = [];
+    let reused = 0;
+    p.aliases.forEach(a => {
+      const old = byWwn.get(a.wwn);
+      if (old) { map.set(a.name, old); reused++; }
+      else { const n = uniq(a.name, used); map.set(a.name, n); aliases.push({ name: n, wwn: a.wwn, role: a.role }); }
+      wwnOf.set(a.name, a.wwn);
+    });
+    const keyOf = list => list.slice().sort().join('|'), have = new Set();
+    Object.keys(D.zones).forEach(zn => { const set = []; D.zones[zn].members.forEach(m => F().resolve(r, m).forEach(x => { if (!set.includes(x)) set.push(x); })); if (set.length) have.add(keyOf(set)); });
+    const zones = []; let skippedZones = 0;
+    p.zones.forEach(z => {
+      const k = keyOf(z.members.map(m => wwnOf.get(m)));
+      if (have.has(k)) { skippedZones++; return; }
+      have.add(k);
+      zones.push({ name: uniq(z.name, used), members: z.members.map(m => map.get(m)) });
+    });
+    const eff = r.effective && r.effective.cfg && r.effective.cfg in D.cfgs ? r.effective.cfg : '';
+    const cfgName = eff || p.cfgName, mode = !zones.length ? 'none' : (eff || p.cfgName in D.cfgs ? 'add' : 'create');
+    const q = s => '"' + s + '"';
+    const fosL = [];
+    aliases.forEach(a => fosL.push(`alicreate ${q(a.name)}, ${q(a.wwn)}`));
+    zones.forEach(z => fosL.push(`zonecreate ${q(z.name)}, ${q(z.members.join('; '))}`));
+    if (zones.length) fosL.push(`${mode === 'add' ? 'cfgadd' : 'cfgcreate'} ${q(cfgName)}, ${q(zones.map(z => z.name).join('; '))}`, 'cfgsave', `cfgenable ${q(cfgName)}`);
+    const fos = fosL.length ? fosL.join('\n') + '\n' : '';
+    let mds = '';
+    if (zones.length || aliases.length) {
+      const L = ['configure terminal'];
+      if (aliases.length) { L.push('device-alias database'); aliases.forEach(a => L.push(`  device-alias name ${a.name} pwwn ${a.wwn}`)); L.push('device-alias commit'); }
+      zones.forEach(z => { L.push(`zone name ${z.name} vsan ${vsan}`); z.members.forEach(m => L.push(`  member device-alias ${m}`)); });
+      if (zones.length) { L.push(`zoneset name ${cfgName} vsan ${vsan}`); zones.forEach(z => L.push(`  member ${z.name}`)); L.push(`zoneset activate name ${cfgName} vsan ${vsan}`, `zone commit vsan ${vsan}`); }
+      L.push('end', 'copy running-config startup-config');
+      mds = L.join('\n') + '\n';
+    }
+    return { cfgName, mode, aliases, zones, reused, skippedZones, fos, text: vendor === 'mds' ? mds : fos };
+  }
+  // 增量讀回：既有設定轉成指令稿後接上增量 FOS 指令一起解析，只回傳比既有設定多出來的稽核項目
+  function incrementalReadback(r, inc) {
+    const A = window.SanAudit, key = x => x.code + '\u0000' + x.name;
+    const base = new Set(A.audit(F().parse(F().toScript(r))).map(key));
+    return A.audit(F().parse(F().toScript(r) + inc.fos)).filter(x => !base.has(key(x)));
+  }
+  const api = { plan, generate, fosText, mdsText, cleanName, roleOf, fromParsed, crossCheck, redundancy, incremental, incrementalReadback, ERR, MAX_ZONES };
   if (typeof window !== 'undefined') window.SanGen = api;
 })();

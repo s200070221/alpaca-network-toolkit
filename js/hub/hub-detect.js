@@ -355,6 +355,14 @@ function _detectFirst(text) {
   for (const rule of DETECT_RULES) { const res = rule.hit(c); if (res) return { rule, res }; }
   return null;
 }
+// Brocade FOS zoning 輸出（cfgshow／zoneshow／alishow）或 zoning 指令稿（SN2）：交給 FC SAN zoning 工具，不走 TOOLS 規則
+function isFosZoning(text) {
+  const t = String(text || '').slice(0, 8000);
+  if (/^\s*(?:Defined|Effective) configuration:\s*$/m.test(t) && /^\s*(?:cfg|zone|alias):\s/m.test(t)) return true;
+  // zoneshow／alishow 只有 alias:／zone: 區塊：兩個以上區塊標頭，且有 WWN
+  if ((t.match(/^ ?(?:cfg|zone|alias):\s+[A-Za-z][\w$^-]*\s*$/gm) || []).length >= 2 && /\b[0-9a-f]{2}(?::[0-9a-f]{2}){7}\b|\b[0-9a-f]{16}\b/i.test(t)) return true;
+  return (t.match(/^\s*(?:alicreate|zonecreate|cfgcreate|cfgadd|zoneadd)\s+"?[A-Za-z]/gm) || []).length >= 2;
+}
 function detectTool(text) { const m = _detectFirst(text); return m ? m.res : null; }
 // 拖放結果除錯面板：命中的規則說明（與 detectTool() 同一條規則）
 function explainDetectedTool(text) { const m = _detectFirst(text); return m ? m.rule.why : null; }

@@ -154,6 +154,39 @@
     return { cfgs: Object.keys(D.cfgs).length, zones: Object.keys(D.zones).length, aliases: Object.keys(D.aliases).length, effZones: r.effective ? Object.keys(r.effective.zones).length : 0, peer: Object.keys(D.zones).filter(k => D.zones[k].peer).length };
   }
 
-  const api = { parse, normMember, memberKind, resolve, expandCfg, counts, WWN_RE, DP_RE, NAME_RE, MAX_TEXT, okKey };
+  // 已定義的設定轉成 FOS 指令稿（增量指令讀回時與新指令合併解析用）；有生效 cfg 時最後附 cfgenable
+  function toScript(r) {
+    const q = s => '"' + s + '"', D = r.defined, L = [];
+    Object.keys(D.aliases).forEach(a => { if (D.aliases[a].length) L.push(`alicreate ${q(a)}, ${q(D.aliases[a].join('; '))}`); });
+    Object.keys(D.zones).forEach(zn => {
+      const z = D.zones[zn];
+      if (z.peer) L.push(`zonecreate --peerzone ${zn} -principal ${q(z.principal.join('; '))} -members ${q(z.members.join('; '))}`);
+      else if (z.members.length) L.push(`zonecreate ${q(zn)}, ${q(z.members.join('; '))}`);
+    });
+    Object.keys(D.cfgs).forEach(c => { if (D.cfgs[c].length) L.push(`cfgcreate ${q(c)}, ${q(D.cfgs[c].join('; '))}`); });
+    if (r.effective && r.effective.cfg && r.effective.cfg in D.cfgs) L.push(`cfgenable ${q(r.effective.cfg)}`);
+    return L.join('\n') + '\n';
+  }
+  // 兩份解析結果的差異：alias／zone／cfg 的新增、刪除與成員變更，以及生效 cfg 名稱
+  function diff(a, b) {
+    const one = (A, B, get) => {
+      const out = { added: [], removed: [], changed: [] };
+      Object.keys(B).forEach(n => { if (!(n in A)) out.added.push({ name: n, members: get(B[n]) }); });
+      Object.keys(A).forEach(n => {
+        if (!(n in B)) { out.removed.push({ name: n, members: get(A[n]) }); return; }
+        const x = get(A[n]), y = get(B[n]), add = y.filter(m => !x.includes(m)), del = x.filter(m => !y.includes(m));
+        if (add.length || del.length) out.changed.push({ name: n, add, del });
+      });
+      return out;
+    };
+    const zm = z => (z.principal || []).concat(z.members);
+    return {
+      aliases: one(a.defined.aliases, b.defined.aliases, x => x),
+      zones: one(a.defined.zones, b.defined.zones, zm),
+      cfgs: one(a.defined.cfgs, b.defined.cfgs, x => x),
+      eff: { from: a.effective && a.effective.cfg || '', to: b.effective && b.effective.cfg || '' },
+    };
+  }
+  const api = { parse, normMember, memberKind, resolve, expandCfg, counts, toScript, diff, WWN_RE, DP_RE, NAME_RE, MAX_TEXT, okKey };
   if (typeof window !== 'undefined') window.SanFos = api;
 })();

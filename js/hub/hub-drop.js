@@ -127,6 +127,14 @@ function _openDropCert() {
   document.getElementById('drop-overlay').classList.remove('active');
   if (window.certCheckLoad && texts.length) certCheckLoad(texts.length === 1 ? texts[0] : texts);
 }
+// FOS zoning 文字交給 FC SAN zoning 工具（_netAnalyzer_san 的 zoning 欄位，工具開頁後填入解析分頁）
+function _openSanZoning(text) {
+  let wrote = false;
+  try { localStorage.setItem('_netAnalyzer_san', JSON.stringify({ ts: Date.now(), zoning: String(text) })); wrote = true; } catch (e) { /* 空間不足 */ }
+  const w = window.open('fc-san-tool.html', '_blank');
+  if (wrote && !w) { localStorage.removeItem('_netAnalyzer_san'); alert(tr('drop.popup_blocked')); return; }
+  document.getElementById('drop-overlay').classList.remove('active');
+}
 function _showDropResult(name, detected, text, entry) {
   const ml = document.getElementById('drop-multi-list');
   if (ml) { ml.style.display = 'none'; ml.innerHTML = ''; }
@@ -163,6 +171,13 @@ function _showDropResult(name, detected, text, entry) {
       document.getElementById('drop-overlay').classList.remove('active');
       if (window.devCheckLoad) devCheckLoad(text);
     });
+    manualBtn.textContent = tr('drop.manual');
+    manualBtn.style.display = '';
+  } else if (isFosZoning(text)) {
+    chip.textContent = tr('drop.san_found');
+    chip.removeAttribute('data-drop-kind');
+    actions.innerHTML = `<button class="da-primary" type="button" id="drop-san-open">🧵 ${_glEsc(tr('drop.san_open'))}</button>`;
+    document.getElementById('drop-san-open').addEventListener('click', () => _openSanZoning(text));
     manualBtn.textContent = tr('drop.manual');
     manualBtn.style.display = '';
   } else if (detected) {

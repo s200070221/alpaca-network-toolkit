@@ -69,6 +69,12 @@ textarea{width:100%;border:1px solid var(--border);background:var(--bg);color:va
 #sn-fabrics h2{margin-top:8px}
 .sn-out{white-space:pre;overflow:auto;max-height:50vh;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px;font:12px/1.5 var(--tk-mono);margin:4px 0}
 .sn-err{color:var(--red);font-size:13px;margin:4px 0}
+.sn-warn{color:var(--yellow);font-size:13px;margin:4px 0}
+input.sn-bad,textarea.sn-bad{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+#sn-fabrics + .sn-form{margin-top:14px;padding-top:10px;border-top:1px dashed var(--border)}
+.sn-q{width:100%;max-width:360px;margin:12px 0 0}
+#sn-cmp{margin-top:10px}
+.sn-cmp-add{color:var(--green)}.sn-cmp-del{color:var(--red)}
 .sn-ok{color:var(--green);font-size:13px;margin:4px 0}
 .sn-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px 10px}
 .sn-form label{display:flex;flex-direction:column;font-size:12px;color:var(--dim);gap:2px;min-width:0}
@@ -124,6 +130,15 @@ a{color:var(--accent)}
         <button type="button" class="btn primary" id="sn-parse" data-sn-i18n="sn.parse"></button>
         <label class="btn"><span data-sn-i18n="sn.upload"></span><input type="file" id="sn-file" accept=".txt,.log,.cfg,text/plain" hidden></label>
       </div>
+      <details class="sn-noprint" id="sn-cmp"><summary class="hint" data-sn-i18n="sn.cmp_title"></summary>
+        <p class="hint" data-sn-i18n="sn.cmp_hint"></p>
+        <textarea id="sn-old" spellcheck="false" rows="6"></textarea>
+        <div class="row">
+          <button type="button" class="btn btn-sm" id="sn-cmp-run" data-sn-i18n="sn.cmp_run"></button>
+          <button type="button" class="btn btn-sm" id="sn-cmp-csv" data-sn-i18n="sn.cmp_csv" hidden></button>
+        </div>
+        <div id="sn-cmp-out"></div>
+      </details>
     </section>
     <section class="card" id="sn-result" hidden>
       <div class="sn-cards" id="sn-cards"></div>
@@ -133,6 +148,7 @@ a{color:var(--accent)}
       </div>
       <h2 data-sn-i18n="sn.audit_title"></h2>
       <ul class="sn-audit" id="sn-audit"></ul>
+      <input type="search" id="sn-q" class="sn-q sn-noprint" data-sn-i18n-ph="sn.q_ph" maxlength="64">
       <div id="sn-tables"></div>
     </section>
   </div>
@@ -169,9 +185,14 @@ a{color:var(--accent)}
       <div class="sn-table-wrap" id="sn-targets"></div>
       <button type="button" class="btn btn-sm" id="sn-add-target" data-sn-i18n="sn.add_target"></button>
     </section>
+    <section class="card" id="sn-redund-card" hidden>
+      <h2 data-sn-i18n="sn.rd_title"></h2>
+      <ul class="sn-audit" id="sn-redund"></ul>
+    </section>
     <section class="card">
       <h2 data-sn-i18n="sn.out_title"></h2>
       <p class="hint" data-sn-i18n="sn.out_note"></p>
+      <div id="sn-out-warn"></div>
       <div class="sn-out-grid" id="sn-out"></div>
     </section>
   </div>

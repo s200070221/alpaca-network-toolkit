@@ -3,8 +3,8 @@
 (function () {
   'use strict';
   const F = () => window.SanFos;
-  const CODES = ['undef_member', 'bad_wwn', 'eff_mismatch', 'no_effective', 'empty_zone', 'empty_cfg', 'single_member', 'mixed_member', 'dup_zone', 'unused_zone', 'bad_name', 'multi_member', 'unused_alias', 'wwn_multi_alias'];
-  const LEVEL = { undef_member: 'high', bad_wwn: 'high', eff_mismatch: 'warn', no_effective: 'warn', empty_zone: 'warn', empty_cfg: 'warn', single_member: 'warn', mixed_member: 'warn', dup_zone: 'warn', unused_zone: 'warn', bad_name: 'warn', multi_member: 'info', unused_alias: 'info', wwn_multi_alias: 'info' };
+  const CODES = ['undef_member', 'bad_wwn', 'eff_mismatch', 'no_effective', 'empty_zone', 'empty_cfg', 'single_member', 'mixed_member', 'dup_zone', 'unused_zone', 'bad_name', 'multi_member', 'unused_alias', 'wwn_multi_alias', 'eff_cfg_missing'];
+  const LEVEL = { undef_member: 'high', bad_wwn: 'high', eff_mismatch: 'warn', no_effective: 'warn', eff_cfg_missing: 'warn', empty_zone: 'warn', empty_cfg: 'warn', single_member: 'warn', mixed_member: 'warn', dup_zone: 'warn', unused_zone: 'warn', bad_name: 'warn', multi_member: 'info', unused_alias: 'info', wwn_multi_alias: 'info' };
   const keys = o => Object.keys(o || {});
   const PROP_RE = /^00:02:00:00:00:/;
 
@@ -59,7 +59,7 @@
         if (!(zn in eff) || !(zn in exp) || a !== b) diff.push(zn);
       });
       if (diff.length) push('eff_mismatch', r.effective.cfg, diff.slice(0, 20).join(', '), 'cfg');
-    }
+    } else if (cfgN || r.hasDefinedHeader) push('eff_cfg_missing', r.effective.cfg, '', 'eff');
     const order = { high: 0, warn: 1, info: 2 };
     return out.sort((x, y) => order[x.level] - order[y.level] || CODES.indexOf(x.code) - CODES.indexOf(y.code));
   }

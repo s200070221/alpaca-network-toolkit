@@ -152,7 +152,8 @@
 
 - 解析／稽核：貼上或上傳 Brocade FOS 的 `cfgshow`、`zoneshow`、`alishow` 輸出或 alicreate／zonecreate／cfgcreate 指令稿，列出 cfg、zone 與 alias，並檢查引用了未定義的成員、WWN 格式錯誤、已定義與生效中的設定不一致（尚未 cfgenable）、空的或只有 1 個成員的 zone、成員完全相同的 zone、沒用到的 zone 與 alias、同一個 WWN 出現在多個 alias、名稱不符 FOS 規則等；點稽核項目會跳到對應的表格列。peer zone 會辨識並列出。
 - 產生設定：輸入主機的 Fabric A／B WWPN 與儲存的目標埠（可貼主機 CSV），選單一啟動端／單一目標埠或單一啟動端／多個目標埠，產生 Brocade FOS（alicreate、zonecreate、cfgcreate、cfgsave、cfgenable）或 Cisco MDS（device-alias、zone、zoneset、activate、commit）指令，兩個 fabric 分開輸出；名稱依 FOS 規則清理並避免重名，產生的指令會再解析、稽核一次。
-- 解析結果可直接帶到產生分頁修改；從名稱判斷不出是主機還是儲存的 alias 會列出來逐一指定。
+- 解析結果可直接帶到產生分頁修改；從名稱判斷不出是主機還是儲存的 alias 會列出來逐一指定。已有生效設定時，帶過來的解析結果會當成現有設定，改產生只含新增項目的增量指令（沿用同一個 WWPN 的既有 alias、略過已存在的 zone、以 cfgadd 加入生效中的 cfg）。
+- 路徑冗餘檢查列出只有單一 fabric 路徑的主機與儲存，並警告重複使用的 WWPN；可貼上變更前的設定與目前的設定比較 alias、zone、cfg 的增減（可匯出 CSV）。入口頁貼上或拖放 FOS zoning 輸出時會直接開啟本工具並解析。
 - 從機櫃設計器開啟時帶入伺服器、儲存與 FC 交換器；填好交換器埠後回到機櫃設計器，FC 接線會出現在配線表並估算線長。設計檔與拓樸設計頁、機櫃設計器共用（資料放在 `san` 區段），可匯出 zone 清單 CSV。
 
 ## 🧱 防火牆設定產生器（實驗中）

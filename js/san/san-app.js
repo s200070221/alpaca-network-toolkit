@@ -14,6 +14,8 @@
   const MAX_TEXT = F.MAX_TEXT, MAX_FILE = 4 * 1024 * 1024;
 
   let S = M.fresh(), BASE = null, PARSED = null, AUDIT = [], UNKNOWN = [], TAB = 'parse', MSG = null, HL = '';
+  // 帶到產生分頁時記住該 fabric 的現有設定（只存記憶體），INC 為是否以它為基礎產生增量指令；DIFF 為最近一次比較結果
+  let EXIST = { A: null, B: null }, INC = { A: true, B: true }, DIFF = null;
   // 訊息存 key 與參數（parts＝[[key, 參數], …]），切換語言時依新語言重組
   const say = (k, p, bad) => { MSG = { parts: [[k, p]], bad: !!bad }; renderMsg(); };
   const sayParts = (parts, bad) => { MSG = { parts: parts.filter(Boolean), bad: !!bad }; };
@@ -31,7 +33,7 @@
     $('sn-style').innerHTML = ['sist', 'simt'].map(v => `<option value="${v}">${esc(tr('sn.style_' + v))}</option>`).join('');
     if (window.renderToolkitVersion) window.renderToolkitVersion(lang);
   }
-  function setLang(l) { lang = l; saveLangPref(l); fillStatic(); render(); renderMsg(); }
+  function setLang(l) { lang = l; saveLangPref(l); fillStatic(); render(); renderCompare(); renderMsg(); }
   function renderMsg() { const el = $('sn-msg'); el.textContent = MSG ? MSG.parts.map(x => T(x[0], x[1])).join(tkSep()) : ''; el.classList.toggle('bad', !!(MSG && MSG.bad)); }
 
   // ── 解析分頁 ──
@@ -55,20 +57,64 @@
     $('sn-audit').innerHTML = AUDIT.length ? AUDIT.slice(0, 500).map(x => {
       const jump = x.obj === 'wwn' ? '' : ` <button type="button" data-sn-jump="${esc(x.obj + ':' + x.name)}">${esc(tr('sn.jump'))}</button>`;
       return `<li class="${x.level}"><span class="sn-lv">${esc(tr('sn.lv_' + x.level))}</span>${esc(T('sn.a_' + x.code, { name: x.name, detail: x.detail }))}${x.name && x.obj !== 'wwn' ? jump : ''}</li>`;
-    }).join('') : `<li>${esc(tr('sn.audit_ok'))}</li>`;
+    }).join('') + (AUDIT.length > 500 ? `<li class="hint">${esc(T('sn.audit_more', { n: AUDIT.length - 500 }))}</li>` : '') : `<li>${esc(tr('sn.audit_ok'))}</li>`;
     const keys = o => Object.keys(o);
     const effZ = PARSED.effective ? PARSED.effective.zones : Object.create(null);
     const inCfg = Object.create(null); keys(D.cfgs).forEach(cn => D.cfgs[cn].forEach(z => { (inCfg[z] = inCfg[z] || []).push(cn); }));
     const row = (kind, name, cells) => `<tr data-sn-row="${esc(kind + ':' + name)}"${HL === kind + ':' + name ? ' class="sn-hl"' : ''}>${cells}</tr>`;
-    const table = (title, head, rows) => rows.length ? `<h2>${esc(tr(title))}</h2><div class="sn-table-wrap"><table class="sn-table"><thead><tr>${head.map(h => `<th>${esc(tr(h))}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '';
+    const table = (title, head, rows, total) => rows.length ? `<h2>${esc(tr(title))}</h2><div class="sn-table-wrap"><table class="sn-table"><thead><tr>${head.map(h => `<th>${esc(tr(h))}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`
+      + (total > rows.length ? `<p class="hint">${esc(T('sn.table_more', { n: total - rows.length }))}</p>` : '') : '';
     const yes = b => esc(b ? '✓' : '—');
     $('sn-tables').innerHTML =
       table('sn.t_cfgs', ['sn.col_name', 'sn.col_zones', 'sn.col_eff'], keys(D.cfgs).map(n => row('cfg', n, `<td class="mono">${esc(n)}</td><td>${D.cfgs[n].length}</td><td>${yes(PARSED.effective && PARSED.effective.cfg === n)}</td>`)))
       + table('sn.t_zones', ['sn.col_name', 'sn.col_members', 'sn.col_cfg', 'sn.col_eff'], keys(D.zones).slice(0, 4000).map(n => {
         const z = D.zones[n], mem = (z.peer ? z.principal.map(m => m + ' (' + tr('sn.principal') + ')') : []).concat(z.members);
-        return row('zone', n, `<td class="mono">${esc(n)}${z.peer ? ' <span class="hint">' + esc(tkParen(tr('sn.peer'))) + '</span>' : ''}</td><td class="mono">${esc(tkJoin(mem))}</td><td class="mono">${esc(tkJoin(inCfg[n] || []))}</td><td>${yes(n in effZ)}</td>`);
-      }))
-      + table('sn.t_aliases', ['sn.col_name', 'sn.col_wwn', 'sn.col_role'], keys(D.aliases).slice(0, 4000).map(n => row('alias', n, `<td class="mono">${esc(n)}</td><td class="mono">${esc(tkJoin(D.aliases[n]))}</td><td>${esc(tr('sn.role_' + G.roleOf(n)))}</td>`)));
+        return row('zone', n, `<td class="mono">${esc(n)}${z.peer ? '<span class="hint">' + esc(tkParen(tr('sn.peer'))) + '</span>' : ''}</td><td class="mono">${esc(tkJoin(mem))}</td><td class="mono">${esc(tkJoin(inCfg[n] || []))}</td><td>${yes(n in effZ)}</td>`);
+      }), keys(D.zones).length)
+      + table('sn.t_aliases', ['sn.col_name', 'sn.col_wwn', 'sn.col_role'], keys(D.aliases).slice(0, 4000).map(n => row('alias', n, `<td class="mono">${esc(n)}</td><td class="mono">${esc(tkJoin(D.aliases[n]))}</td><td>${esc(tr('sn.role_' + G.roleOf(n)))}</td>`)), keys(D.aliases).length);
+    applyQuery();
+  }
+  // 表格搜尋：依列的文字（名稱、成員、cfg）篩選
+  function applyQuery() {
+    const q = $('sn-q').value.trim().toLowerCase();
+    document.querySelectorAll('#sn-tables tr[data-sn-row]').forEach(r => { r.hidden = !!q && !r.textContent.toLowerCase().includes(q); });
+  }
+  // 與變更前的設定比較（SanFos.diff）：列成 [類型, 變更, 名稱, 內容]
+  function diffRows(d) {
+    const rows = [];
+    [['cfgs', 'sn.c_cfg'], ['zones', 'sn.c_zone'], ['aliases', 'sn.c_alias']].forEach(([k, label]) => {
+      const x = d[k];
+      x.added.forEach(o => rows.push({ kind: label, ch: 'added', name: o.name, detail: tkJoin(o.members) }));
+      x.removed.forEach(o => rows.push({ kind: label, ch: 'removed', name: o.name, detail: tkJoin(o.members) }));
+      x.changed.forEach(o => rows.push({ kind: label, ch: 'changed', name: o.name, detail: o.add.map(m => '+' + m).concat(o.del.map(m => '−' + m)).join(' ') }));
+    });
+    return rows;
+  }
+  function runCompare() {
+    const old = $('sn-old').value;
+    if (!old.trim()) { say('sn.cmp_empty', null, true); return; }
+    if (!PARSED) runParse();
+    if (!PARSED) return;
+    DIFF = F.diff(F.parse(old.slice(0, MAX_TEXT)), PARSED);
+    renderCompare();
+    say('sn.cmp_done', { n: diffRows(DIFF).length + (DIFF.eff.from !== DIFF.eff.to ? 1 : 0) });
+  }
+  function renderCompare() {
+    const box = $('sn-cmp-out');
+    if (!DIFF) { box.innerHTML = ''; $('sn-cmp-csv').hidden = true; return; }
+    const rows = diffRows(DIFF), eff = DIFF.eff.from !== DIFF.eff.to;
+    $('sn-cmp-csv').hidden = !rows.length && !eff;
+    const cls = { added: 'sn-cmp-add', removed: 'sn-cmp-del', changed: '' };
+    box.innerHTML = (eff ? `<p class="sn-warn">${esc(T('sn.cmp_eff', { from: DIFF.eff.from || tr('sn.none'), to: DIFF.eff.to || tr('sn.none') }))}</p>` : '')
+      + (rows.length ? `<div class="sn-table-wrap"><table class="sn-table"><thead><tr>${['sn.cmp_kind', 'sn.cmp_change', 'sn.col_name', 'sn.cmp_detail'].map(h => `<th>${esc(tr(h))}</th>`).join('')}</tr></thead><tbody>`
+        + rows.slice(0, 4000).map(r => `<tr><td>${esc(tr(r.kind))}</td><td class="${cls[r.ch]}">${esc(tr('sn.cmp_' + r.ch))}</td><td class="mono">${esc(r.name)}</td><td class="mono">${esc(r.detail)}</td></tr>`).join('') + '</tbody></table></div>'
+        : (eff ? '' : `<p class="sn-ok">${esc(tr('sn.cmp_same'))}</p>`));
+  }
+  function exportDiffCsv() {
+    if (!DIFF) return;
+    const rows = [[tr('sn.cmp_kind'), tr('sn.cmp_change'), tr('sn.col_name'), tr('sn.cmp_detail')]].concat(diffRows(DIFF).map(r => [tr(r.kind), tr('sn.cmp_' + r.ch), r.name, r.detail]));
+    if (DIFF.eff.from !== DIFF.eff.to) rows.push(['cfg', T('sn.cmp_eff', { from: DIFF.eff.from, to: DIFF.eff.to }), '', '']);
+    dl(new Blob(['\ufeff' + rows.map(r => r.map(tkCsvCell).join(',')).join('\r\n')], { type: 'text/csv' }), `san-diff_${stamp()}.csv`);
   }
   function jumpTo(key) {
     HL = key; renderParse();
@@ -86,6 +132,7 @@
     f.targets.forEach(t => { const o = find(S.targets, t.name); if (o) o[pk] = keepPort(o[pk], t[pk]); else if (S.targets.length < M.MAX_TARGETS && M.NAME_RE.test(t.name)) { S.targets.push({ name: t.name, portsA: t.portsA.slice(0, M.MAX_PORTS), portsB: t.portsB.slice(0, M.MAX_PORTS) }); nt++; } });
     const fd = S.fabrics.find(x => x.id === fab); if (f.cfgName && M.CFG_RE.test(f.cfgName)) fd.cfgName = f.cfgName;
     UNKNOWN = f.unknown.slice(0, 200).map(u => Object.assign({ fab }, u));
+    EXIST[fab] = PARSED; INC[fab] = true;
     say('sn.to_gen_done', { h: nh, t: nt, u: UNKNOWN.length });
     saveDraft(); setTab('gen');
   }
@@ -129,28 +176,66 @@
     $('sn-fabrics').innerHTML = S.fabrics.map(fabInput).join('');
     $('sn-style').value = S.style; $('sn-pattern').value = S.pattern; $('sn-pattern').placeholder = S.style === 'simt' ? 'z_{host}_{target}' : 'z_{host}_{target}_{port}';
     const ti = (attr, v, ml) => `<input type="text" ${attr} value="${esc(v)}" maxlength="${ml}" spellcheck="false">`;
+    // 不合格的 WWPN 立即標紅（空白不算）
+    const badW = v => !!v && !F.WWN_RE.test(F.normMember(String(v)));
+    const badAttr = b => b ? ` sn-bad" title="${esc(tr('sn.bad_cell'))}` : '';
+    const badPorts = list => list.some(x => badW(x.wwpn));
     $('sn-hosts').innerHTML = `<table class="sn-table"><thead><tr>${['sn.col_name', 'sn.col_wwpnA', 'sn.col_portA', 'sn.col_wwpnB', 'sn.col_portB', ''].map(h => `<th>${h ? esc(tr(h)) : ''}</th>`).join('')}</tr></thead><tbody>`
-      + (S.hosts.length ? S.hosts.map((h, i) => `<tr><td>${ti(`data-sn-h="${i}:name" aria-label="${esc(tr('sn.col_name'))}"`, h.name, 64)}</td><td>${ti(`data-sn-h="${i}:wwpnA" class="sn-mono" aria-label="${esc(tr('sn.col_wwpnA'))}"`, h.wwpnA, 32)}</td><td>${ti(`data-sn-h="${i}:portA" aria-label="${esc(tr('sn.col_portA'))}"`, h.portA, 16)}</td><td>${ti(`data-sn-h="${i}:wwpnB" class="sn-mono" aria-label="${esc(tr('sn.col_wwpnB'))}"`, h.wwpnB, 32)}</td><td>${ti(`data-sn-h="${i}:portB" aria-label="${esc(tr('sn.col_portB'))}"`, h.portB, 16)}</td><td><button type="button" class="btn btn-sm bad" data-sn-del-h="${i}" aria-label="${esc(tr('sn.del'))}">✕</button></td></tr>`).join('')
+      + (S.hosts.length ? S.hosts.map((h, i) => `<tr><td>${ti(`data-sn-h="${i}:name" aria-label="${esc(tr('sn.col_name'))}"`, h.name, 64)}</td><td>${ti(`data-sn-h="${i}:wwpnA" class="sn-mono${badAttr(badW(h.wwpnA))}" aria-label="${esc(tr('sn.col_wwpnA'))}"`, h.wwpnA, 32)}</td><td>${ti(`data-sn-h="${i}:portA" aria-label="${esc(tr('sn.col_portA'))}"`, h.portA, 16)}</td><td>${ti(`data-sn-h="${i}:wwpnB" class="sn-mono${badAttr(badW(h.wwpnB))}" aria-label="${esc(tr('sn.col_wwpnB'))}"`, h.wwpnB, 32)}</td><td>${ti(`data-sn-h="${i}:portB" aria-label="${esc(tr('sn.col_portB'))}"`, h.portB, 16)}</td><td><button type="button" class="btn btn-sm bad" data-sn-del-h="${i}" aria-label="${esc(tr('sn.del'))}">✕</button></td></tr>`).join('')
         : `<tr><td colspan="6" class="hint">${esc(tr('sn.no_hosts'))}</td></tr>`) + '</tbody></table>';
     $('sn-targets').innerHTML = `<table class="sn-table"><thead><tr>${['sn.col_name', 'sn.col_portsA', 'sn.col_portsB', ''].map(h => `<th>${h ? esc(tr(h)) : ''}</th>`).join('')}</tr></thead><tbody>`
-      + (S.targets.length ? S.targets.map((t, i) => `<tr><td>${ti(`data-sn-t="${i}:name" aria-label="${esc(tr('sn.col_name'))}"`, t.name, 64)}</td><td><textarea data-sn-t="${i}:portsA" spellcheck="false" aria-label="${esc(tr('sn.col_portsA'))}">${esc(portsText(t.portsA))}</textarea></td><td><textarea data-sn-t="${i}:portsB" spellcheck="false" aria-label="${esc(tr('sn.col_portsB'))}">${esc(portsText(t.portsB))}</textarea></td><td><button type="button" class="btn btn-sm bad" data-sn-del-t="${i}" aria-label="${esc(tr('sn.del'))}">✕</button></td></tr>`).join('')
+      + (S.targets.length ? S.targets.map((t, i) => `<tr><td>${ti(`data-sn-t="${i}:name" aria-label="${esc(tr('sn.col_name'))}"`, t.name, 64)}</td><td><textarea data-sn-t="${i}:portsA" class="${badAttr(badPorts(t.portsA))}" spellcheck="false" aria-label="${esc(tr('sn.col_portsA'))}">${esc(portsText(t.portsA))}</textarea></td><td><textarea data-sn-t="${i}:portsB" class="${badAttr(badPorts(t.portsB))}" spellcheck="false" aria-label="${esc(tr('sn.col_portsB'))}">${esc(portsText(t.portsB))}</textarea></td><td><button type="button" class="btn btn-sm bad" data-sn-del-t="${i}" aria-label="${esc(tr('sn.del'))}">✕</button></td></tr>`).join('')
         : `<tr><td colspan="4" class="hint">${esc(tr('sn.no_targets'))}</td></tr>`) + '</tbody></table>';
     $('sn-unknown-card').hidden = !UNKNOWN.length;
     $('sn-unknown').innerHTML = UNKNOWN.length ? `<p class="hint">${esc(tr('sn.unknown_hint'))}</p><table class="sn-table"><tbody>` + UNKNOWN.map((u, i) => `<tr><td class="mono">${esc(u.name)}</td><td class="mono">${esc(u.wwpn)}</td><td>Fabric ${esc(u.fab)}</td><td><button type="button" class="btn btn-sm" data-sn-unk="${i}:host">${esc(tr('sn.as_host'))}</button> <button type="button" class="btn btn-sm" data-sn-unk="${i}:target">${esc(tr('sn.as_target'))}</button></td></tr>`).join('') + '</tbody></table>' : '';
+    renderRedund();
     renderOut();
   }
+  // 路徑冗餘（SanGen.redundancy）：只列單路徑或沒有路徑的主機與儲存
+  function renderRedund() {
+    const card = $('sn-redund-card');
+    card.hidden = !S.hosts.length || !S.targets.length;
+    if (card.hidden) return;
+    const r = G.redundancy(S), items = [];
+    r.hosts.forEach(h => { if (!h.a && !h.b) items.push(['high', T('sn.rd_host_none', { name: h.name })]); else if (!h.a || !h.b) items.push(['warn', T('sn.rd_host', { name: h.name, fab: h.a ? 'A' : 'B' })]); });
+    r.targets.forEach(t => { if (!t.a && !t.b) items.push(['high', T('sn.rd_tgt_none', { name: t.name })]); else if (!t.a || !t.b) items.push(['warn', T('sn.rd_tgt', { name: t.name, fab: t.a ? 'A' : 'B' })]); });
+    $('sn-redund').innerHTML = items.length ? items.slice(0, 500).map(x => `<li class="${x[0]}"><span class="sn-lv">${esc(tr('sn.lv_' + x[0]))}</span>${esc(x[1])}</li>`).join('') : `<li class="sn-ok">${esc(tr('sn.rd_ok'))}</li>`;
+  }
   const genInput = f => ({ fabric: f.id, vendor: f.vendor, cfgName: f.cfgName, vsan: f.vsan, style: S.style, pattern: S.pattern, hosts: S.hosts, targets: S.targets });
+  // 單一 fabric 的輸出：有帶入的現有設定且勾選時改為增量指令（SanGen.incremental）
+  function outFor(f) {
+    const g = G.generate(genInput(f)), ex = EXIST[f.id];
+    if (g.errors.length || !ex || !INC[f.id]) return { g, inc: null, text: g.text };
+    const inc = G.incremental(g.plan, ex, f.vendor, f.vsan);
+    return { g, inc, text: inc.text };
+  }
   function renderOut() {
+    const cross = G.crossCheck(S);
+    $('sn-out-warn').innerHTML = cross.slice(0, 20).map(x => `<p class="sn-warn">${esc(T('sn.w_dup_cross', { wwn: x.wwn, name: x.name }))}</p>`).join('');
+    if (!S.hosts.length && !S.targets.length) { $('sn-out').innerHTML = `<p class="hint">${esc(tr('sn.out_empty'))}</p>`; return; }
     $('sn-out').innerHTML = S.fabrics.map((f, i) => {
-      const g = G.generate(genInput(f));
-      const head = `<h2>Fabric ${esc(f.id)}${f.switch ? ' — ' + esc(f.switch) : ''} ${esc(tkParen(f.vendor === 'mds' ? 'Cisco MDS' : 'Brocade FOS'))}</h2>`;
-      if (g.errors.length) return `<div>${head}${g.errors.slice(0, 20).map(e => `<p class="sn-err">${esc(T('sn.e_' + e.code, { name: e.name }))}</p>`).join('')}</div>`;
-      // 讀回驗證：產生計畫的 FOS 版本解析後再稽核（MDS 輸出用同一份計畫）
-      const rb = F.parse(G.fosText(g.plan)), au = A.audit(rb), ok = au.every(x => x.level === 'info');
-      return `<div>${head}<p class="hint">${esc(T('sn.out_sum', { a: g.plan.aliases.length, z: g.plan.zones.length, c: g.plan.cfgName }))}</p>
-        <pre class="sn-out" data-sn-out="${i}">${esc(g.text)}</pre>
+      const o = outFor(f), g = o.g;
+      const head = `<h2>Fabric ${esc(f.id)}${f.switch ? ' — ' + esc(f.switch) : ''}${esc(tkParen(f.vendor === 'mds' ? 'Cisco MDS' : 'Brocade FOS'))}</h2>`;
+      const skip = g.plan.skipped ? `<p class="hint">${esc(T('sn.out_skip', { n: g.plan.skipped }))}</p>` : '';
+      if (g.errors.length) return `<div>${head}${skip}${g.errors.slice(0, 20).map(e => `<p class="sn-err">${esc(T('sn.e_' + e.code, { name: e.name }))}</p>`).join('')}</div>`;
+      const incBox = EXIST[f.id] ? `<label class="hint sn-noprint"><input type="checkbox" data-sn-inc="${esc(f.id)}"${INC[f.id] ? ' checked' : ''}> ${esc(tr('sn.inc_use'))}</label>` : '';
+      const mds = f.vendor === 'mds' ? `<p class="hint">${esc(tr('sn.mds_note'))}</p>` : '';
+      let sum, au;
+      if (o.inc) {
+        sum = T('sn.inc_sum', { a: o.inc.aliases.length, r: o.inc.reused, z: o.inc.zones.length, s: o.inc.skippedZones, c: o.inc.cfgName, m: tr(o.inc.mode === 'create' ? 'sn.inc_create' : 'sn.inc_add') });
+        // 讀回：現有設定＋增量指令一起解析，只看新增的稽核項目
+        au = G.incrementalReadback(EXIST[f.id], o.inc);
+      } else {
+        sum = T('sn.out_sum', { a: g.plan.aliases.length, z: g.plan.zones.length, c: g.plan.cfgName });
+        // 讀回驗證：產生計畫的 FOS 版本解析後再稽核（MDS 輸出用同一份計畫）
+        au = A.audit(F.parse(G.fosText(g.plan)));
+      }
+      if (o.inc && !o.text) return `<div>${head}${incBox}<p class="hint">${esc(sum)}</p><p class="sn-ok">${esc(tr('sn.inc_none'))}</p></div>`;
+      const ok = au.every(x => x.level === 'info');
+      return `<div>${head}${incBox}<p class="hint">${esc(sum)}</p>${skip}
+        <pre class="sn-out" data-sn-out="${i}">${esc(o.text)}</pre>
         <div class="row"><button type="button" class="btn btn-sm" data-sn-copy="${i}">${esc(tr('sn.copy'))}</button><button type="button" class="btn btn-sm" data-sn-dl="${i}">${esc(tr('sn.dl_txt'))}</button></div>
-        <p class="${ok ? 'sn-ok' : 'sn-err'}" data-sn-rb="${i}">${esc(ok ? tr('sn.rb_ok') : T('sn.rb_bad', { n: au.filter(x => x.level !== 'info').length }))}</p></div>`;
+        <p class="${ok ? 'sn-ok' : 'sn-err'}" data-sn-rb="${i}">${esc(ok ? tr('sn.rb_ok') : T('sn.rb_bad', { n: au.filter(x => x.level !== 'info').length }))}</p>${mds}</div>`;
     }).join('');
   }
   function editFab(key, v) {
@@ -218,7 +303,7 @@
     if (rows.length === 1) { say('sn.csv_none', null, true); return; }
     dl(new Blob(['\ufeff' + rows.map(r => r.map(tkCsvCell).join(',')).join('\r\n')], { type: 'text/csv' }), `san-zones_${stamp()}.csv`);
   }
-  function outText(i) { const f = S.fabrics[i]; return f ? G.generate(genInput(f)).text : ''; }
+  function outText(i) { const f = S.fabrics[i]; return f ? outFor(f).text : ''; }
   function copyOut(i) {
     const t = outText(i); if (!t) return;
     const done = () => say('sn.copied');
@@ -230,7 +315,7 @@
     try { o = JSON.parse(txt); } catch (e) { say('sn.load_fail', { e: 'JSON' }, true); return false; }
     if (!o || typeof o !== 'object' || o.format !== 'alpaca-design') { say('sn.load_fail', { e: 'format' }, true); return false; }
     BASE = Object.assign({}, o); delete BASE.san;
-    UNKNOWN = [];
+    UNKNOWN = []; EXIST = { A: null, B: null };
     if (o.san && typeof o.san === 'object') {
       const p = M.parseSan(o.san); S = p.S;
       // 機櫃後來新增的伺服器、儲存也帶進來
@@ -259,10 +344,10 @@
     if (!w) { try { localStorage.removeItem(RACK_KEY); } catch (e) {} say('sn.open_blocked', null, true); return; }
     try { w.opener = null; } catch (e) {}
   }
-  function loadDemo() { S = M.demo(); BASE = null; UNKNOWN = []; $('sn-in').value = M.demoText(); runParse(); saveDraft(); render(); }
+  function loadDemo() { S = M.demo(); BASE = null; UNKNOWN = []; EXIST = { A: null, B: null }; $('sn-in').value = M.demoText(); runParse(); saveDraft(); render(); }
   function clearAll() {
     if ((S.hosts.length || S.targets.length || PARSED) && !confirm(tr('sn.clear_confirm'))) return;
-    S = M.fresh(); BASE = null; PARSED = null; AUDIT = []; UNKNOWN = []; $('sn-in').value = ''; MSG = null; saveDraft(); render(); renderMsg();
+    S = M.fresh(); BASE = null; PARSED = null; AUDIT = []; UNKNOWN = []; EXIST = { A: null, B: null }; DIFF = null; $('sn-in').value = ''; $('sn-old').value = ''; renderCompare(); MSG = null; saveDraft(); render(); renderMsg();
   }
 
   function setTab(t) {
@@ -282,7 +367,7 @@
     $('tools-nav-btn').addEventListener('click', e => toggleToolsNav(e));
     $('sn-lang-btns').addEventListener('click', e => { const b = e.target.closest('[data-sn-lang]'); if (b) setLang(b.getAttribute('data-sn-lang')); });
     $('sn-lang-sel').addEventListener('change', e => { if (e.target.value) setLang(e.target.value); });
-    document.querySelectorAll('[data-sn-tab]').forEach(b => b.addEventListener('click', () => setTab(b.getAttribute('data-sn-tab'))));
+    document.querySelectorAll('[data-sn-tab]').forEach(b => b.addEventListener('click', () => { MSG = null; renderMsg(); setTab(b.getAttribute('data-sn-tab')); }));
     $('sn-parse').addEventListener('click', runParse);
     $('sn-file').addEventListener('change', e => { loadConfigFile(e.target.files[0]); e.target.value = ''; });
     $('sn-audit').addEventListener('click', e => { const b = e.target.closest('[data-sn-jump]'); if (b) jumpTo(b.getAttribute('data-sn-jump')); });
@@ -295,6 +380,9 @@
     $('sn-targets').addEventListener('change', e => { const k = e.target.getAttribute('data-sn-t'); if (k) editTarget(k, e.target.value); });
     $('sn-targets').addEventListener('click', e => { const b = e.target.closest('[data-sn-del-t]'); if (b) { S.targets.splice(+b.getAttribute('data-sn-del-t'), 1); saveDraft(); renderGen(); } });
     $('sn-unknown').addEventListener('click', e => { const b = e.target.closest('[data-sn-unk]'); if (b) { const [i, r] = b.getAttribute('data-sn-unk').split(':'); assignUnknown(+i, r); } });
+    $('sn-out').addEventListener('change', e => { const k = e.target.getAttribute('data-sn-inc'); if (k === 'A' || k === 'B') { INC[k] = e.target.checked; renderOut(); } });
+    $('sn-q').addEventListener('input', applyQuery);
+    $('sn-cmp-run').addEventListener('click', runCompare); $('sn-cmp-csv').addEventListener('click', exportDiffCsv);
     $('sn-out').addEventListener('click', e => { const c = e.target.closest('[data-sn-copy]'), d = e.target.closest('[data-sn-dl]'); if (c) copyOut(+c.getAttribute('data-sn-copy')); if (d) dlOut(+d.getAttribute('data-sn-dl')); });
     $('sn-add-host').addEventListener('click', addHost); $('sn-add-target').addEventListener('click', addTarget);
     $('sn-csv-import').addEventListener('click', importCsv);
@@ -307,7 +395,12 @@
     if (/[?&]demo=1(?:&|$)/.test(location.search)) { loadDemo(); setTab('parse'); return; }
     // 機櫃設計器交來的設計檔（一次性 key）優先於草稿
     const ho = typeof tkHandoffScan === 'function' ? tkHandoffScan()[SAN_KEY] : null;
-    if (ho) { try { localStorage.removeItem(SAN_KEY); } catch (e) {} if (typeof ho.text === 'string' && ho.text.length <= MAX_FILE && loadText(ho.text, true)) return; }
+    if (ho) {
+      try { localStorage.removeItem(SAN_KEY); } catch (e) {}
+      // 入口頁偵測到 FOS zoning 輸出時帶 zoning 原文：填入解析分頁並解析
+      if (typeof ho.zoning === 'string' && ho.zoning.length <= MAX_TEXT) { $('sn-in').value = ho.zoning; setTab('parse'); runParse(); return; }
+      if (typeof ho.text === 'string' && ho.text.length <= MAX_FILE && loadText(ho.text, true)) return;
+    }
     let d = null; try { d = localStorage.getItem(DRAFT_KEY); } catch (e) {}
     if (d) {
       try {
@@ -318,7 +411,7 @@
     }
     setTab('parse');
   }
-  window.SanApp = { redraw: () => { fillStatic(); render(); }, state: () => S, parsed: () => PARSED, audit: () => AUDIT, loadText, designText, runParse, toGen, setTab, outText, exportCsv, importCsv, assignUnknown, jumpTo };
+  window.SanApp = { redraw: () => { fillStatic(); render(); renderCompare(); }, runCompare, diff: () => DIFF, exist: () => EXIST, state: () => S, parsed: () => PARSED, audit: () => AUDIT, loadText, designText, runParse, toGen, setTab, outText, exportCsv, importCsv, assignUnknown, jumpTo };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 // 列印頁首的來源名稱（XN320，toolkit-common tkPrintHead）

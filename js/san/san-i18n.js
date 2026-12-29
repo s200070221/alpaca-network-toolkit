@@ -1,7 +1,7 @@
 // san-i18n.js — FC SAN zoning 工具（fc-san-tool.html）的介面文字：zhTW／en／ja
 // 9 種彩蛋語言在 san-i18n-eggs.js（延後載入），缺的 key 由 toolkit-common.js tkTr() 退回
 const LANG_SAN = {
-  zhTW: {
+  zhTW: {'sn.a_eff_cfg_missing':"生效中的 cfg {name} 不在已定義設定中（已被刪除或改名），下次 cfgenable 前請確認",'sn.w_dup_cross':"WWPN {wwn} 同時出現在：{name}",'sn.bad_cell':"WWPN 格式不正確（需 8 組兩位十六進位，例如 10:00:00:00:c9:00:00:01）",'sn.out_empty':"先在上方輸入主機與儲存，或從解析分頁帶入現有設定，這裡就會產生指令。",'sn.out_skip':"略過 {n} 台沒有這個 fabric WWPN 的主機",'sn.audit_more':"另有 {n} 項未列出（只顯示前 500 項）",'sn.table_more':"只顯示前 4000 列，另有 {n} 列",'sn.q_ph':"搜尋名稱或成員…",'sn.mds_note':"MDS 指令以 enhanced 模式撰寫：需先 zone mode enhanced vsan N 與 device-alias mode enhanced；basic 模式下請刪掉 device-alias commit 與 zone commit 兩行。",'sn.inc_use':"以解析分頁的現有設定為基礎，只產生新增的部分",'sn.inc_sum':"增量：新增 {a} 個 alias（沿用既有 {r} 個）、{z} 個 zone（略過已存在 {s} 個），{m} cfg {c}",'sn.inc_add':"加入",'sn.inc_create':"建立",'sn.inc_none':"現有設定已包含全部 zone，不需要任何指令。",'sn.rd_title':"路徑冗餘",'sn.rd_ok':"每台主機都有 Fabric A 與 B 兩條路徑，每台儲存兩邊都有埠。",'sn.rd_host':"主機 {name} 只有 Fabric {fab} 一條路徑",'sn.rd_host_none':"主機 {name} 沒有任何可用路徑（WWPN 不合格或該 fabric 沒有儲存埠）",'sn.rd_tgt':"儲存 {name} 只在 Fabric {fab} 有埠",'sn.rd_tgt_none':"儲存 {name} 沒有合格的埠",'sn.cmp_title':"與變更前的設定比較",'sn.cmp_hint':"貼上變更前的 cfgshow 輸出或指令稿，與上方目前的設定比較 alias、zone、cfg 的增減與成員變更。",'sn.cmp_run':"比較",'sn.cmp_csv':"匯出差異 CSV",'sn.cmp_empty':"請先貼上變更前的設定",'sn.cmp_same':"兩份設定的 alias、zone、cfg 完全相同。",'sn.cmp_done':"差異 {n} 項",'sn.cmp_kind':"類型",'sn.cmp_change':"變更",'sn.cmp_detail':"內容",'sn.cmp_added':"新增",'sn.cmp_removed':"刪除",'sn.cmp_changed':"成員變更",'sn.cmp_eff':"生效 cfg：{from} → {to}",
     'sn.title': "FC SAN zoning 工具",
     'sn.subtitle': "解析並稽核 Brocade FOS 的 zoning 設定，或依主機與儲存產生 Brocade FOS／Cisco MDS 的 zoning 指令",
     'sn.tab_parse': "解析／稽核",
@@ -108,7 +108,7 @@ const LANG_SAN = {
     'sn.col_portsA': "Fabric A 目標埠",
     'sn.col_portsB': "Fabric B 目標埠",
     'sn.out_title': "zoning 指令",
-    'sn.out_note': "Fabric A／B 分開套用。FOS 指令稿以 cfgcreate 建立新的 cfg；已有生效設定時，請改用 cfgadd 加入既有 cfg 再 cfgsave、cfgenable。套用前先備份（configupload），並在維護時段執行。",
+    'sn.out_note': "Fabric A／B 分開套用。FOS 指令稿以 cfgcreate 建立新的 cfg；已有生效設定時，先在解析分頁解析現有設定再帶到這裡，會改產生只含新增項目的增量指令（cfgadd）。套用前先備份（configupload），並在維護時段執行。",
     'sn.out_sum': "{a} 個 alias、{z} 個 zone，cfg {c}",
     'sn.copy': "複製",
     'sn.copied': "已複製",
@@ -150,7 +150,7 @@ const LANG_SAN = {
     'nav.tool_log': "日誌分析",
     'nav.tool_san': "FC SAN zoning"
   },
-  en: {
+  en: {'sn.a_eff_cfg_missing':"The effective cfg {name} is not in the defined configuration (deleted or renamed); check before the next cfgenable",'sn.w_dup_cross':"WWPN {wwn} appears in: {name}",'sn.bad_cell':"Invalid WWPN (8 pairs of hex digits, e.g. 10:00:00:00:c9:00:00:01)",'sn.out_empty':"Enter hosts and storage above, or bring an existing configuration from the Parse tab, to generate commands here.",'sn.out_skip':"Skipped {n} host(s) with no WWPN on this fabric",'sn.audit_more':"{n} more item(s) not shown (first 500 only)",'sn.table_more':"Showing the first 4000 rows; {n} more",'sn.q_ph':"Search names or members…",'sn.mds_note':"MDS commands assume enhanced mode: run zone mode enhanced vsan N and device-alias mode enhanced first; in basic mode remove the device-alias commit and zone commit lines.",'sn.inc_use':"Use the configuration from the Parse tab as the base and generate only what is missing",'sn.inc_sum':"Incremental: {a} new alias(es) ({r} existing reused), {z} new zone(s) ({s} existing skipped), {m} cfg {c}",'sn.inc_add':"add to",'sn.inc_create':"create",'sn.inc_none':"The existing configuration already has every zone; no commands needed.",'sn.rd_title':"Path redundancy",'sn.rd_ok':"Every host has paths on both Fabric A and B, and every storage system has ports on both.",'sn.rd_host':"Host {name} has a path on Fabric {fab} only",'sn.rd_host_none':"Host {name} has no usable path (invalid WWPN or no storage port on that fabric)",'sn.rd_tgt':"Storage {name} has ports on Fabric {fab} only",'sn.rd_tgt_none':"Storage {name} has no valid ports",'sn.cmp_title':"Compare with the previous configuration",'sn.cmp_hint':"Paste the cfgshow output or script from before the change to compare aliases, zones and cfgs (added, removed, member changes) with the current configuration above.",'sn.cmp_run':"Compare",'sn.cmp_csv':"Export diff CSV",'sn.cmp_empty':"Paste the previous configuration first",'sn.cmp_same':"Aliases, zones and cfgs are identical in both configurations.",'sn.cmp_done':"{n} difference(s)",'sn.cmp_kind':"Type",'sn.cmp_change':"Change",'sn.cmp_detail':"Details",'sn.cmp_added':"Added",'sn.cmp_removed':"Removed",'sn.cmp_changed':"Members changed",'sn.cmp_eff':"Effective cfg: {from} → {to}",
     'sn.title': "FC SAN Zoning Tool",
     'sn.subtitle': "Parse and audit Brocade FOS zoning, or generate Brocade FOS / Cisco MDS zoning commands from your hosts and storage",
     'sn.tab_parse': "Parse / audit",
@@ -257,7 +257,7 @@ const LANG_SAN = {
     'sn.col_portsA': "Fabric A target ports",
     'sn.col_portsB': "Fabric B target ports",
     'sn.out_title': "Zoning commands",
-    'sn.out_note': "Apply Fabric A and B separately. The FOS script creates a new cfg with cfgcreate; if a configuration is already in effect, add the zones to the existing cfg with cfgadd, then cfgsave and cfgenable. Back up first (configupload) and apply during a maintenance window.",
+    'sn.out_note': "Apply Fabric A and B separately. The FOS script creates a new cfg with cfgcreate; if a configuration is already in effect, parse it on the Parse tab and bring it here to get incremental commands (cfgadd) with only the new items. Back up first (configupload) and apply during a maintenance window.",
     'sn.out_sum': "{a} alias(es), {z} zone(s), cfg {c}",
     'sn.copy': "Copy",
     'sn.copied': "Copied",
@@ -299,7 +299,7 @@ const LANG_SAN = {
     'nav.tool_log': "Log Analyzer",
     'nav.tool_san': "FC SAN Zoning"
   },
-  ja: {
+  ja: {'sn.a_eff_cfg_missing':"有効な cfg {name} が定義済み設定にありません（削除または名前変更）。次の cfgenable の前に確認してください",'sn.w_dup_cross':"WWPN {wwn} が複数箇所にあります：{name}",'sn.bad_cell':"WWPN の形式が正しくありません（2 桁の 16 進数 8 組、例：10:00:00:00:c9:00:00:01）",'sn.out_empty':"上でホストとストレージを入力するか、解析タブから既存の設定を取り込むと、ここにコマンドが生成されます。",'sn.out_skip':"この fabric の WWPN がないホスト {n} 台をスキップしました",'sn.audit_more':"ほかに {n} 件あります（最初の 500 件のみ表示）",'sn.table_more':"最初の 4000 行のみ表示しています。ほかに {n} 行あります",'sn.q_ph':"名前またはメンバーを検索…",'sn.mds_note':"MDS のコマンドは enhanced モードを前提としています。先に zone mode enhanced vsan N と device-alias mode enhanced を実行してください。basic モードでは device-alias commit と zone commit の 2 行を削除してください。",'sn.inc_use':"解析タブの既存設定をベースに、不足分だけを生成する",'sn.inc_sum':"差分：エイリアス {a} 個を追加（既存 {r} 個を流用）、ゾーン {z} 個を追加（既存 {s} 個はスキップ）、cfg {c} に{m}",'sn.inc_add':"追加",'sn.inc_create':"作成",'sn.inc_none':"既存の設定にすべてのゾーンが含まれています。コマンドは不要です。",'sn.rd_title':"パスの冗長性",'sn.rd_ok':"すべてのホストに Fabric A と B の両方のパスがあり、すべてのストレージに両方のポートがあります。",'sn.rd_host':"ホスト {name} は Fabric {fab} のパスしかありません",'sn.rd_host_none':"ホスト {name} に使えるパスがありません（WWPN が不正、またはその fabric にストレージのポートがない）",'sn.rd_tgt':"ストレージ {name} は Fabric {fab} にしかポートがありません",'sn.rd_tgt_none':"ストレージ {name} に有効なポートがありません",'sn.cmp_title':"変更前の設定と比較",'sn.cmp_hint':"変更前の cfgshow 出力またはスクリプトを貼り付けると、上の現在の設定とエイリアス・ゾーン・cfg の追加、削除、メンバー変更を比較します。",'sn.cmp_run':"比較",'sn.cmp_csv':"差分 CSV を書き出す",'sn.cmp_empty':"先に変更前の設定を貼り付けてください",'sn.cmp_same':"両方の設定のエイリアス、ゾーン、cfg は同じです。",'sn.cmp_done':"差分 {n} 件",'sn.cmp_kind':"種類",'sn.cmp_change':"変更",'sn.cmp_detail':"内容",'sn.cmp_added':"追加",'sn.cmp_removed':"削除",'sn.cmp_changed':"メンバー変更",'sn.cmp_eff':"有効な cfg：{from} → {to}",
     'sn.title': "FC SAN ゾーニングツール",
     'sn.subtitle': "Brocade FOS のゾーニング設定を解析・監査し、ホストとストレージから Brocade FOS／Cisco MDS のゾーニングコマンドを生成します",
     'sn.tab_parse': "解析／監査",
@@ -406,7 +406,7 @@ const LANG_SAN = {
     'sn.col_portsA': "Fabric A ターゲットポート",
     'sn.col_portsB': "Fabric B ターゲットポート",
     'sn.out_title': "ゾーニングコマンド",
-    'sn.out_note': "Fabric A／B は別々に適用します。FOS スクリプトは cfgcreate で新しい cfg を作成します。すでに有効な設定がある場合は cfgadd で既存の cfg に追加してから cfgsave、cfgenable を実行してください。適用前にバックアップ（configupload）を取り、メンテナンス時間内に実施してください。",
+    'sn.out_note': "Fabric A／B は別々に適用します。FOS スクリプトは cfgcreate で新しい cfg を作成します。すでに有効な設定がある場合は、解析タブで既存の設定を解析してから取り込むと、追加分だけの差分コマンド（cfgadd）を生成します。適用前にバックアップ（configupload）を取り、メンテナンス時間内に実施してください。",
     'sn.out_sum': "エイリアス {a} 個、ゾーン {z} 個、cfg {c}",
     'sn.copy': "コピー",
     'sn.copied': "コピーしました",
