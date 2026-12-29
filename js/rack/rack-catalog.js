@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const W = 450.6, H = u => u * 44.45 - 0.8;
-  const KINDS = ['server', 'storage', 'shelf', 'switch', 'fcswitch', 'patch', 'cablemgr', 'blank', 'kvm', 'ups', 'pdu', 'tray'];
+  const KINDS = ['server', 'storage', 'shelf', 'switch', 'firewall', 'fcswitch', 'patch', 'cablemgr', 'blank', 'kvm', 'ups', 'pdu', 'tray'];
 
   // ── 掛耳：各家前面板控制區 ──
   const EARS = {
@@ -165,43 +165,228 @@
     { id: 'pdu-v', kind: 'pdu', vendor: '', name: 'Vertical PDU (0U)', u: 0, side: true, depth: 'full', w: [10, 20], psu: 0, kg: 6, theme: 'generic', front: [], rear: [] },
   ];
 
-  // ── 乙太網路交換器：由交換器型號資料（SwPanel）產生 ──
-  // 埠分組：≤2.5G 與 10GBASE-T 為 RJ45（上下兩排、每 12 一組），10G／25G 為 SFP，40G 以上為 QSFP；資料埠超過 56 用 2U
-  const SW_THEME = { cisco: 'cisco', cisco_nxos: 'cisco', arista: 'arista', juniper: 'juniper' };
-  function ethSwitch(vendor, m, ports, label) {
-    const data = (ports || []).filter(p => !p.mgmt), byKind = { rj45: 0, sfp: 0, qsfp: 0 };
-    const tBase = /XGT|10GBASE-T|mGig|BASE-T|2\.5G|5G/i.test(label || '');
-    data.forEach(p => {
-      const sp = String(p.speed || '').toUpperCase(), g = parseFloat(sp) * (/M$/.test(sp) ? 0.001 : 1);
-      if (g >= 40) byKind.qsfp++; else if (g >= 10 && !(tBase && g === 10 && byKind.rj45 && !byKind.sfp)) byKind.sfp++; else byKind.rj45++;
-    });
-    const u = data.length > 56 ? 2 : 1, groups = [];
-    if (byKind.rj45) groups.push(grp(byKind.rj45, 'rj45', 2, 12));
-    if (byKind.sfp) groups.push(grp(byKind.sfp, 'sfp', byKind.sfp > 4 ? 2 : Math.min(2, byKind.sfp), byKind.sfp > 8 ? 8 : 0));
-    if (byKind.qsfp) groups.push(grp(byKind.qsfp, 'qsfp', byKind.qsfp > 2 ? 2 : 1));
-    if (!groups.length) groups.push(grp(24, 'rj45', 2, 12));
-    const big = data.length > 48 || byKind.qsfp > 4;
-    return { id: 'sw:' + vendor + ':' + m.value, kind: 'switch', vendor, name: label || m.label || m.value, u, depth: 'full', w: big ? [250, 650] : [80, 350], psu: big ? 2 : 1, kg: u * 7, theme: SW_THEME[vendor] || 'generic', front: switchFront(u, groups, {}), rear: switchRear(u, big ? 2 : 1, big ? 5 : 2), est: true };
+  // ── 乙太網路交換器與防火牆：由型號資料產生（RK2）──
+  // 依廠牌系列套用版型（控制區位置、上行埠是否為獨立模組、埠號標籤條、背面電源與風扇配置），埠數與速率取自型號資料。
+  // 埠分組：≤2.5G 與 10GBASE-T 為 RJ45，10G／25G 為 SFP，40G 以上為 QSFP。外觀為依規格推算的示意，不代表實機細節。
+  // ctl：leds（狀態燈＋模式鍵，管理埠在背面）｜mgmtL／mgmtR（管理埠、console、USB 在左／右）｜lcd（小螢幕）
+  // up：right（上行埠接在右側）｜module（上行埠在獨立模組框）；rear：psuR（電源在右）｜psuL｜sides（兩側電源、中間風扇）
+  const SW_FAMILY = {
+    catalyst: { theme: 'cisco', ctl: 'leds', up: 'module', rear: 'psuR', stack: true },
+    nexus: { theme: 'nexus', ctl: 'mgmtR', up: 'right', rear: 'sides' },
+    arista: { theme: 'arista', ctl: 'mgmtL', up: 'right', rear: 'psuL' },
+    ex: { theme: 'juniper', ctl: 'leds', up: 'module', rear: 'psuR', stack: true },
+    qfx: { theme: 'juniper', ctl: 'mgmtL', up: 'right', rear: 'sides' },
+    hpe: { theme: 'hpelight', ctl: 'leds', up: 'right', rear: 'psuR', strip: true },
+    forti: { theme: 'forti', ctl: 'mgmtL', up: 'right', rear: 'psuR' },
+    mikrotik: { theme: 'light', ctl: 'lcd', up: 'right', rear: 'psuR' },
+    ubnt: { theme: 'ubnt', ctl: 'lcd', up: 'right', rear: 'psuR' },
+    smb: { theme: 'smb', ctl: 'leds', up: 'right', rear: 'psuR', strip: true },
+    ent: { theme: 'generic', ctl: 'leds', up: 'module', rear: 'psuR', stack: true },
+    generic: { theme: 'generic', ctl: 'mgmtL', up: 'right', rear: 'psuR' },
+  };
+  function swFamilyOf(vendor, label) {
+    const l = String(label || '');
+    if (vendor === 'cisco_nxos' || (vendor === 'cisco' && /nexus|\bN[3579]K|\bN9K|^9[23]\d{3}/i.test(l))) return 'nexus';
+    if (vendor === 'cisco') return 'catalyst';
+    if (vendor === 'arista') return 'arista';
+    if (vendor === 'juniper') return /qfx|ptx|acx|mx\d/i.test(l) ? 'qfx' : 'ex';
+    if (vendor === 'comware' || vendor === 'aruba' || vendor === 'procurve') return 'hpe';
+    if (vendor === 'fortiswitch') return 'forti';
+    if (vendor === 'routeros') return 'mikrotik';
+    if (vendor === 'edgeswitch') return 'ubnt';
+    if (vendor === 'netgear' || vendor === 'planet' || vendor === 'ruijie') return 'smb';
+    if (vendor === 'extreme' || vendor === 'alcatel' || vendor === 'brocade') return 'ent';
+    return 'generic';
   }
+  // 控制區元件；回傳 {els, w}
+  function ctlArea(kind, h, x, o) {
+    const els = [], extra = (o && o.extra) || 0, cw = (kind === 'lcd' ? 62 : 36) + extra * 13;
+    els.push({ t: 'rect', x, y: 2, w: cw, h: h - 4, color: o && o.color, rx: 1 });
+    if (kind === 'leds') {
+      const n = Math.min(6, Math.max(3, Math.floor((h - 8) / 5)));
+      for (let i = 0; i < n; i++) els.push({ t: 'led', x: x + 6, y: 5 + i * ((h - 10) / Math.max(1, n - 1)), color: i ? '#9ca3af' : '#22c55e' });
+      els.push({ t: 'btn', x: x + 16, y: h - 8, r: 2.2 }, { t: 'usb', x: x + 22, y: 4 });
+    } else if (kind === 'lcd') {
+      els.push({ t: 'rect', x: x + 4, y: 4, w: 30, h: Math.min(15, h - 12), color: '#0e7490', rx: 1 }, { t: 'btn', x: x + 42, y: 8, r: 2 }, { t: 'btn', x: x + 50, y: 8, r: 2 }, { t: 'usb', x: x + 40, y: h - 8 });
+      for (let i = 0; i < 3; i++) els.push({ t: 'led', x: x + 6 + i * 5, y: h - 5, color: i ? '#9ca3af' : '#22c55e' });
+    } else {
+      els.push({ t: 'ports', x: x + 3, y: 4, w: 11, h: 9, n: 1, kind: 'rj45' }, { t: 'ports', x: x + 17, y: 4, w: 11, h: 9, n: 1, kind: 'rj45', frame: '#6b7280' }, { t: 'usb', x: x + 4, y: h - 8 });
+      for (let i = 0; i < 3; i++) els.push({ t: 'led', x: x + 20 + i * 4, y: h - 6, color: i ? '#9ca3af' : '#22c55e' });
+    }
+    // 防火牆的 HA／專用管理埠：接在控制區右側
+    if (extra) els.push({ t: 'ports', x: x + cw - extra * 13 - 2, y: h / 2 - 5, w: extra * 13 - 1, h: 10, n: extra, kind: 'rj45', frame: '#9ca3af' });
+    return { els, w: cw };
+  }
+  // 系列版型前面板：groups 為 grp() 埠群；o.extra＝控制區附加埠數
+  function famFront(u, groups, f, o) {
+    // 多 U 防火牆（o.bays）：控制區與埠排只佔最上面 1U，下方畫網路模組槽
+    const h = H(u), out = [], ctlRight = f.ctl === 'mgmtR', top = o && o.bays && u > 1 ? H(1) : h;
+    const c = ctlArea(f.ctl, top, ctlRight ? 0 : 2, o);
+    const cx = ctlRight ? W - c.w - 2 : 2;
+    c.els.forEach(e => out.push(Object.assign({}, e, { x: e.x + (ctlRight ? cx : 0) })));
+    let x = ctlRight ? 6 : c.w + 6;
+    const end = ctlRight ? cx - 4 : W - 4, gap = 5;
+    // 上行埠模組：所有非 RJ45 埠群共用一個模組框（只有在同時有 RJ45 埠時）
+    const useMod = f.up === 'module' && groups.some(q => q.kind === 'rj45') && groups.some(q => q.kind !== 'rj45');
+    const total = groups.reduce((s, g) => s + g.w, 0), scale = Math.min(1, (end - x - gap * (groups.length - 1) - (useMod ? 12 : 0)) / total);
+    const maxRows = u * 2;
+    let modAt = -1, modX = 0;
+    groups.forEach(g => {
+      const gw = g.w * scale, rows = Math.min(g.rows || 2, top === h ? maxRows : 2), gh = Math.min(top - 8, rows * 11.5), y = (top - gh) / 2;
+      if (useMod && g.kind !== 'rj45' && modAt < 0) { modAt = out.length; modX = x; x += 4; }
+      if (f.strip) out.push({ t: 'rect', x, y: Math.max(1, y - 3.2), w: gw, h: 2.2, color: '#e5e7eb', rx: 0.4 });
+      out.push({ t: 'ports', x, y, w: gw, h: gh, n: g.n, kind: g.kind, rows, group: g.group || 0, frame: f.theme === 'hpelight' || f.theme === 'light' || f.theme === 'ubnt' ? '#9ca3af' : undefined });
+      x += gw + gap;
+    });
+    // 模組化上行的系列但型號資料沒有上行埠：右側畫一個空的上行模組槽（擋板）
+    if (f.up === 'module' && !groups.some(q => q.kind !== 'rj45') && end - x > 70) out.push({ t: 'module', x: end - 66, y: 2, w: 64, h: top - 4, handle: false, children: [{ t: 'grille', x: 6, y: 4, w: 52, h: top - 12, pat: 'slot' }] });
+    if (modAt >= 0) out.splice(modAt, 0, { t: 'module', x: modX, y: 2, w: x - gap + 4 - modX, h: top - 4, handle: false });
+    if (top < h) {
+      // 網路模組槽：每 U 一排、每排兩槽（空槽為擋板）
+      const rowsN = u - 1, bw = (W - 12) / 2, bh = (h - top - 4 - (rowsN - 1) * 2) / rowsN;
+      for (let r = 0; r < rowsN; r++) for (let i = 0; i < 2; i++) out.push({ t: 'module', x: 4 + i * (bw + 4), y: top + 1 + r * (bh + 2), w: bw, h: bh, children: r === 0 && i === 0 ? [{ t: 'ports', x: 10, y: bh / 2 - 5, w: 8 * 12, h: 10, n: 8, kind: 'sfp' }] : [] });
+    }
+    return out;
+  }
+  function famRear(u, f, nPsu, nFan) {
+    const h = H(u), out = [], ph = Math.min(h - 4, 40), pw = 66, fw = nFan * 30;
+    if (f.rear === 'sides') {
+      out.push({ t: 'psu', x: 3, y: 2, w: pw, h: ph });
+      if (nPsu > 1) out.push({ t: 'psu', x: W - pw - 3, y: 2, w: pw, h: ph });
+      out.push({ t: 'fan', x: W / 2 - fw / 2, y: 2, w: fw, h: ph, n: nFan });
+    } else {
+      const psuLeft = f.rear === 'psuL';
+      for (let i = 0; i < nPsu; i++) out.push({ t: 'psu', x: psuLeft ? 3 + i * (pw + 3) : W - 3 - (i + 1) * (pw + 3) + 3, y: 2, w: pw, h: ph });
+      out.push({ t: 'fan', x: psuLeft ? W - 3 - fw : 3 + (f.ctl === 'leds' ? 64 : 0), y: 2, w: fw, h: ph, n: nFan });
+    }
+    // 狀態燈版型：管理埠與 console 在背面；可堆疊系列有兩個堆疊埠
+    if (f.ctl === 'leds' && f.rear !== 'sides') {
+      out.push({ t: 'ports', x: 4, y: 4, w: 11, h: 9, n: 1, kind: 'rj45' }, { t: 'ports', x: 18, y: 4, w: 11, h: 9, n: 1, kind: 'rj45', frame: '#6b7280' });
+      if (f.stack) out.push({ t: 'ports', x: 4, y: Math.min(h - 14, 20), w: 54, h: 10, n: 2, kind: 'qsfp', metal: '#6b7280' });
+    }
+    if (u > 1) out.push({ t: 'grille', x: 3, y: 44, w: W - 6, h: h - 46, pat: 'slot' });
+    return out;
+  }
+  // 埠清單 → 埠群（RJ45 每 12 一組上下兩排；SFP 每 8 一組；QSFP 一或兩排）
+  function portGroups(data, tBase) {
+    const byKind = { rj45: 0, sfp: 0, qsfp: 0 };
+    data.forEach(p => {
+      const sp = String(p.speed || '').toUpperCase(), g = parseFloat(sp) * (/M$/.test(sp) ? 0.001 : 1) || 1;
+      const fiber = p.media ? p.media !== 'copper' : null;
+      if (g >= 40) byKind.qsfp++;
+      else if (fiber === true || (fiber == null && g >= 10 && !(tBase && g === 10 && byKind.rj45 && !byKind.sfp))) byKind.sfp++;
+      else byKind.rj45++;
+    });
+    const groups = [];
+    if (byKind.rj45) groups.push(grp(byKind.rj45, 'rj45', byKind.rj45 > 8 ? 2 : 1, byKind.rj45 > 8 ? 12 : 0));
+    if (byKind.sfp) groups.push(grp(byKind.sfp, 'sfp', byKind.sfp > 4 ? 2 : 1, byKind.sfp > 8 ? 8 : 0));
+    if (byKind.qsfp) groups.push(grp(byKind.qsfp, 'qsfp', byKind.qsfp > 2 ? 2 : 1));
+    return { groups, byKind };
+  }
+  // 顯示用廠牌名稱（只有文字，id 仍用型號資料的廠牌鍵）
+  const VENDOR_NAME = { cisco: 'Cisco', cisco_nxos: 'Cisco', arista: 'Arista', juniper: 'Juniper', comware: 'HPE', h3c: 'H3C', aruba: 'HPE Aruba', procurve: 'HPE Aruba', fortiswitch: 'Fortinet',
+    routeros: 'MikroTik', edgeswitch: 'Ubiquiti', netgear: 'Netgear', planet: 'Planet', ruijie: 'Ruijie', extreme: 'Extreme', alcatel: 'Alcatel-Lucent', brocade: 'Ruckus', 'dell-os10': 'Dell',
+    fortigate: 'Fortinet', paloalto: 'Palo Alto Networks', ciscoasa: 'Cisco', ciscoftd: 'Cisco', checkpoint: 'Check Point', sonicwall: 'SonicWall', sophos: 'Sophos', zyxel: 'Zyxel', edgerouter: 'Ubiquiti', mikrotik: 'MikroTik' };
+  const vendorName = k => (Object.prototype.hasOwnProperty.call(VENDOR_NAME, k) ? VENDOR_NAME[k] : k);
+  const uForPorts = n => (n > 168 ? 4 : n > 112 ? 3 : n > 56 ? 2 : 1);
+  function ethSwitch(vendor, m, ports, label) {
+    const data = (ports || []).filter(p => !p.mgmt);
+    const tBase = /XGT|10GBASE-T|mGig|BASE-T|2\.5G|5G/i.test(label || '');
+    const pg = portGroups(data, tBase), groups = pg.groups.length ? pg.groups : [grp(24, 'rj45', 2, 12)];
+    const fam = swFamilyOf(vendor, label || m.label), f = SW_FAMILY[fam], u = uForPorts(data.length);
+    const big = data.length > 48 || pg.byKind.qsfp > 4;
+    return { id: 'sw:' + vendor + ':' + m.value, kind: 'switch', vendor: vendorName(vendor), vkey: vendor, name: label || m.label || m.value, u, depth: 'full', w: big ? [250, 650] : [80, 350], psu: big ? 2 : 1, kg: u * 7, theme: f.theme, family: fam,
+      front: famFront(u, groups, f), rear: famRear(u, f, big ? 2 : 1, big ? 5 : 2), est: true };
+  }
+
+  // ── 防火牆（FW_MODELS）：外型依各廠牌型號規則推定，桌上型畫在 1U 層板上 ──
+  const FW_FAMILY = {
+    fortigate: { theme: 'forti', ctl: 'mgmtL', rear: 'psuR' },
+    paloalto: { theme: 'paloalto', ctl: 'mgmtL', rear: 'psuR' },
+    ciscoasa: { theme: 'cisco', ctl: 'mgmtL', rear: 'psuR' },
+    ciscoftd: { theme: 'cisco', ctl: 'mgmtL', rear: 'psuR' },
+    juniper: { theme: 'juniper', ctl: 'mgmtL', rear: 'psuR' },
+    checkpoint: { theme: 'checkpoint', ctl: 'lcd', rear: 'psuR' },
+    sonicwall: { theme: 'sonicwall', ctl: 'mgmtL', rear: 'psuR' },
+    sophos: { theme: 'sophos', ctl: 'lcd', rear: 'psuR' },
+    zyxel: { theme: 'zyxel', ctl: 'mgmtL', rear: 'psuR' },
+    edgerouter: { theme: 'ubnt', ctl: 'mgmtL', rear: 'psuR' },
+    mikrotik: { theme: 'light', ctl: 'mgmtL', rear: 'psuR' },
+  };
+  const numIn = s => { const m = /(\d{2,4})/.exec(s); return m ? +m[1] : 0; };
+  // 回傳 0（桌上型）或 U 數；判斷不出時 ≤10 埠視為桌上型
+  function fwForm(vendor, id, nPorts) {
+    const s = String(id || ''), n = numIn(s);
+    switch (vendor) {
+      case 'fortigate': return n < 100 ? 0 : n < 1000 ? 1 : n < 3600 ? 2 : 3;
+      case 'paloalto': return n < 600 ? 0 : n < 3000 ? 1 : n >= 5200 && n < 5300 ? 3 : 2;
+      case 'ciscoasa': case 'ciscoftd': return /5506|FPR1010/i.test(s) ? 0 : /5585/.test(s) ? 2 : 1;
+      case 'juniper': return /SRX3[02]0/i.test(s) ? 0 : /SRX550/i.test(s) ? 2 : 1;
+      case 'checkpoint': return n < 3000 ? 0 : n >= 9700 ? 2 : 1;
+      case 'sonicwall': return /^TZ/i.test(s) || /NSa220\b/i.test(s) ? 0 : 1;
+      case 'sophos': return 0;
+      case 'zyxel': return /FLEX-200/i.test(s) ? 0 : 1;
+      case 'edgerouter': return /^ER-X|ERLite|ERPoe|ER-6P|ER-10X/i.test(s) ? 0 : 1;
+      case 'mikrotik': return /-RM\b|^CCR|^RB1100|^L009/i.test(s) ? 1 : 0;
+      default: return nPorts <= 10 ? 0 : 1;
+    }
+  }
+  const FW_SPECIAL = /^(mgmt|management|ha|ha\d.*|dedicated-ha\d*|hsci|sync|fxp0|mge-.*|aux-.*|ctl\d*|em\d*)$/i;
+  function firewall(vendor, m) {
+    const f = FW_FAMILY[vendor] || SW_FAMILY.generic, ports = m.ports || [];
+    const special = ports.filter(p => FW_SPECIAL.test(p.name)), data = ports.filter(p => !FW_SPECIAL.test(p.name));
+    const pg = portGroups(data, false), form = fwForm(vendor, m.id, ports.length);
+    const base = { id: 'fw:' + vendor + ':' + m.id, kind: 'firewall', vendor: vendorName(vendor), vkey: vendor, name: m.label || m.id, depth: 'full', theme: f.theme, family: vendor, est: true };
+    if (form === 0) {
+      // 桌上型：1U 層板＋置中的設備外殼（前為埠面、後為電源孔與散熱孔）
+      const n = ports.length, bw = Math.max(170, Math.min(360, 110 + n * 16)), bx = (W - bw) / 2, by = 9, bh = 25;
+      const box = { t: 'rect', x: bx, y: by, w: bw, h: bh, color: (THEME_BODY[f.theme] || '#3a3f46'), rx: 2.5 };
+      const tray = [{ t: 'rect', x: 0, y: 34.5, w: W, h: 8.5, color: '#4a5058' }, { t: 'line', x: 0, y: 34.5, x2: W, y2: 34.5, color: '#6b7280', sw: 0.6 }];
+      let x = bx + 8;
+      const front = tray.concat([box, { t: 'led', x: x, y: by + 6 }, { t: 'led', x: x, y: by + 11, color: '#9ca3af' }, { t: 'led', x: x, y: by + 16, color: '#9ca3af' }]);
+      x += 6;
+      pg.groups.concat(special.length ? [grp(special.length, 'rj45', 1)] : []).forEach(g => {
+        const cols = Math.ceil(g.n / (g.rows || 1));
+        const w = Math.min(cols * (g.kind === 'rj45' ? 12 : 11), bx + bw - 6 - x);
+        if (w <= 4) return;
+        front.push({ t: 'ports', x, y: by + 5, w, h: g.rows > 1 ? 17 : 10, n: g.n, kind: g.kind, rows: g.rows > 1 ? 2 : 1 });
+        x += w + 4;
+      });
+      const rear = tray.concat([box, { t: 'grille', x: bx + 10, y: by + 5, w: bw * 0.45, h: bh - 10, pat: 'slot' }, { t: 'btn', x: bx + bw - 18, y: by + bh / 2, r: 3.2, color: '#0b0c0e' }, { t: 'rect', x: bx + bw - 40, y: by + bh / 2 - 3, w: 10, h: 6, color: '#0b0c0e', rx: 1 }]);
+      return Object.assign(base, { u: 1, desk: true, w: [15, 60], psu: 1, kg: 4, colors: { body: '#14171b', ear: '#3a3f46' }, front, rear });
+    }
+    const u = form, big = u > 1 || data.length > 16;
+    return Object.assign(base, { u, w: big ? [300, 800] : [100, 300], psu: big ? 2 : 1, kg: u * 9,
+      front: famFront(u, pg.groups.length ? pg.groups : [grp(8, 'rj45', 1)], f, { extra: Math.min(4, special.length), bays: true }), rear: famRear(u, f, big ? 2 : 1, big ? 4 : 2) });
+  }
+  // 桌上型外殼顏色＝各主題機身色（rack-draw.js THEMES 的 body）
+  const THEME_BODY = { forti: '#2b2d30', paloalto: '#3d4146', cisco: '#3b4652', juniper: '#2c3034', checkpoint: '#e3e6e9', sonicwall: '#18191b', sophos: '#1f2a37', zyxel: '#26282b', ubnt: '#d9dcdf', light: '#d6dade' };
+
   const byId = Object.create(null);
   CAT.forEach(c => { byId[c.id] = c; });
-  // 交換器機型以 'sw:<廠牌>:<型號 value>' 查詢，需要頁面載入 SwPanel（未載入時回傳 null）
-  const swCache = Object.create(null);
+  // 型號資料機型：'sw:<廠牌>:<型號 value>' 需要頁面載入 SwPanel；'fw:<廠牌>:<型號 id>' 需要 FW_MODELS（未載入時回傳 null）
+  const genCache = Object.create(null);
+  const own = (o, k) => !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k);
   function get(id) {
     if (typeof id !== 'string') return null;
     if (byId[id]) return byId[id];
-    const m = /^sw:([a-z0-9_-]{1,32}):(.{1,200})$/.exec(id);
+    const m = /^(sw|fw):([a-z0-9_-]{1,32}):(.{1,200})$/.exec(id);
     if (!m) return null;
-    if (swCache[id]) return swCache[id];
-    const sp = typeof window !== 'undefined' && window.SwPanel;
+    if (genCache[id]) return genCache[id];
+    const w = typeof window !== 'undefined' ? window : {};
     // 廠牌鍵來自設計檔：只接受型號資料自己的鍵（擋 __proto__ 等）
-    const own = o => !!o && Object.prototype.hasOwnProperty.call(o, m[1]);
-    if (!sp || !(own(typeof DEVICE_MODELS === 'object' ? DEVICE_MODELS : null) || own(window.NETBOX_SW_MODELS))) return null;
-    const mod = (sp.choicesFor(m[1]) || []).find(x => x.value === m[2]);
+    if (m[1] === 'fw') {
+      if (!own(w.FW_MODELS, m[2]) || !Array.isArray(w.FW_MODELS[m[2]])) return null;
+      const mod = w.FW_MODELS[m[2]].find(x => x && x.id === m[3]);
+      return mod ? (genCache[id] = firewall(m[2], mod)) : null;
+    }
+    const sp = w.SwPanel;
+    if (!sp || !(own(typeof DEVICE_MODELS === 'object' ? DEVICE_MODELS : null, m[2]) || own(w.NETBOX_SW_MODELS, m[2]))) return null;
+    const mod = (sp.choicesFor(m[2]) || []).find(x => x.value === m[3]);
     if (!mod) return null;
     const label = typeof tkModelLabel === 'function' ? tkModelLabel(mod.label) : mod.label;
-    return (swCache[id] = ethSwitch(m[1], mod, sp.expandPorts(mod), label));
+    return (genCache[id] = ethSwitch(m[2], mod, sp.expandPorts(mod), label));
   }
-  const api = { CAT, KINDS, get, ethSwitch, list: kind => CAT.filter(c => !kind || c.kind === kind) };
+  const api = { CAT, KINDS, get, vendorName, ethSwitch, firewall, fwForm, swFamilyOf, SW_FAMILY, FW_FAMILY, list: kind => CAT.filter(c => !kind || c.kind === kind) };
   if (typeof window !== 'undefined') window.RackCatalog = api;
 })();

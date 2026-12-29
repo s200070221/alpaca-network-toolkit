@@ -368,6 +368,7 @@ function assembleCiscoConfig(model){
   const ciscoUsersBlock=renderCiscoUsers(model.users);
   if(ciscoUsersBlock)blocks.push(ciscoUsersBlock);
   if(model.snmpCommunity)blocks.push(`snmp-server community ${model.snmpCommunity} ro`);
+  if(model.snmpLocation)blocks.push(`snmp-server location ${model.snmpLocation}`);
   if(model.snmpTrapHost)blocks.push(`snmp-server host ${model.snmpTrapHost}`);
   if(model.syslogServer)blocks.push(`logging host ${model.syslogServer}`);
   // NTP 與集中認證（第十三輪 ND）：語法與 switch_analyzer 稽核修正指令（SW_FIX_CMDS.cisco）相同，

@@ -470,6 +470,9 @@
       if (dev.vendor === 'comware' || dev.vendor === 'h3c') out.irf = { domain: '1', members: ids.map(id => ({ id, priority: '' })), links: [] };
       else out.stack = { type: STACK_TYPE[dev.vendor], members: ids.map(id => ({ id, model: '', priority: '' })) };
     }
+    // 機櫃位置（RK2）：產生器填進「設備位置」（SNMP location）
+    const pos = rackPosOf(d, dev.hostname);
+    if (pos) out.snmp = { communities: [], v3Users: [], hosts: [], location: pos };
     return out;
   }
   const STACK_TYPE = { cisco: 'StackWise', brocade: 'ICX-Stack', alcatel: 'Stack', aruba: 'VSF' };
@@ -499,8 +502,38 @@
         return base;
       }),
       links: d.links.map(l => Object.assign({ a: end(l.a), b: end(l.b) }, l.lag && lagIdx.has(l.lag) ? { lag: lagIdx.get(l.lag) } : {}, l.peer ? { peer: true } : {})),
+      ...(d.rack ? { rack: d.rack } : {}),
     };
   }
+  // ── 機櫃設計器連動（RK2）── 設計檔的 rack 區段由機櫃設計器維護，設計頁只原樣保留，並讀出設備位置與線長
+  const RACK_MAX = 512 * 1024;
+  const okStr = (v, n) => typeof v === 'string' && v.length <= n;
+  const okInt = v => Number.isInteger(v) && v >= 0 && v <= 99;
+  // 設備位置：「Rack A01 U40」或「Rack A01 U18-19」；沒有對應或欄位不合格回空字串
+  function rackPosOf(d, host) {
+    const r = d && d.rack;
+    if (!r || !Array.isArray(r.items) || !Array.isArray(r.racks)) return '';
+    const it = r.items.find(x => x && okStr(x.host, 32) && lc(x.host) === lc(host));
+    if (!it || !okStr(it.rack, 24) || !okInt(it.u)) return '';
+    const rk = r.racks.find(x => x && x.id === it.rack && okStr(x.name, 40));
+    if (!rk) return '';
+    if (!it.u) return rk.name;
+    const h = okInt(it.h) && it.h > 1 ? it.h : 1;
+    return rk.name + ' U' + (h > 1 ? it.u + '-' + (it.u + h - 1) : it.u);
+  }
+  // 機櫃設計器估的線長：key 為兩端「主機|埠」（兩個方向都存），值為公尺數或 null（需現場量測）
+  function rackLens(d) {
+    const out = new Map(), r = d && d.rack;
+    if (!r || !Array.isArray(r.cables)) return out;
+    const k = (e) => lc(e.host) + '|' + lc(e.port);
+    r.cables.forEach(c => {
+      if (!c || !c.a || !c.b || !okStr(c.a.host, 32) || !okStr(c.a.port, 64) || !okStr(c.b.host, 32) || !okStr(c.b.port, 64)) return;
+      if (c.m !== null && !(typeof c.m === 'number' && c.m > 0 && c.m <= 100)) return;
+      out.set(k(c.a) + '>' + k(c.b), c.m); out.set(k(c.b) + '>' + k(c.a), c.m);
+    });
+    return out;
+  }
+  const lenKey = r => lc(r.a.host) + '|' + lc(r.a.port) + '>' + lc(r.b.host) + '|' + lc(r.b.port);
   const str = (v, n) => (typeof v === 'string' && v.length <= n ? v : null);
   const num = v => (typeof v === 'number' && isFinite(v) ? v : null);
   // 設計檔裡一端的設定：只接受字串欄位，交給 normCfg() 檢查 VLAN
@@ -602,6 +635,12 @@
       const flip = fa !== ua;
       const r = addLag(d, lagLinks[k], { aNum: flip ? g.b.num : g.a.num, bNum: flip ? g.a.num : g.b.num, mode: g.mode });
       if (!r.ok) return { ok: false, code: 'lag' };
+    }
+    // 機櫃區段（RK2，選填）：物件且不超過 512 KB 才保留（內容由機櫃設計器檢查），否則略過並計入 dropped
+    if (o.rack != null) {
+      let txt = '';
+      try { txt = o.rack && typeof o.rack === 'object' && !Array.isArray(o.rack) ? JSON.stringify(o.rack) : ''; } catch (e) { txt = ''; }
+      if (txt && txt.length <= RACK_MAX) d.rack = JSON.parse(txt); else dropped++;
     }
     return { ok: true, design: d, missing, dropped };
   }
@@ -1363,6 +1402,7 @@
     return `<g data-td-dev="${xesc(dev.id)}" transform="translate(${dev.x},${dev.y})" style="cursor:grab"${failed ? ' data-td-spof-dev' : ''}${cutOff ? ' opacity="0.35" data-td-cut' : ''}>`
       + `<title>${xesc(dev.hostname + ' · ' + vendorName(dev.vendor) + ' · ' + (m ? m.label : '?'))}</title><rect width="${BOX_W}" height="${BOX_H}" rx="6" fill="var(--chip)" stroke="${stroke}" stroke-width="${failed || sel === dev.id ? 2.5 : 1.5}"${failed ? ' stroke-dasharray="6 3"' : ''}/>`
       + `<text x="8" y="18" font-size="13" font-weight="600" fill="currentColor">${xesc(cut(dev.hostname, 24))}</text>`
+      + ((p => (p ? `<text x="4" y="${BOX_H + 13}" font-size="10" fill="var(--dim)" data-td-rackpos>🗄️ ${xesc(cut(p, 30))}</text>` : ''))(rackPosOf(d, dev.hostname)))
       + `<text x="8" y="34" font-size="10" fill="var(--dim)">${xesc(cut(vendorName(dev.vendor) + ' · ' + (m ? m.label : '?'), 34))}</text>`
       + `<text x="8" y="49" font-size="10" fill="var(--dim)">${xesc(T('td.ports_used', { used, total }) + (dev.members > 1 ? ' · ' + T(isMixedStack(dev) ? 'td.stack_mixed' : 'td.stack_badge', { n: dev.members }) : '') + (pairOfDev(d, dev.id) ? ' · ' + T('td.pair_badge') : ''))}</text></g>`;
   }
@@ -1754,7 +1794,7 @@
   }
   const FW_GEN_KEY = '_netAnalyzer_fwParsedModel';
   const api = {
-    fwGenHandoff, FW_PORT,
+    fwGenHandoff, FW_PORT, rackPosOf, rackLens, lenKey, RACK_MAX,
     cleanEvents, linkEvents, EV_KINDS, designEol, unstableOf,
     addPair, removePair, setPeer, pairIssues, PAIR_VENDORS, PAIR_ISSUE_TYPES, unitOf,
     readDesignRaw, changeDevice, canStack, devPortObjs, normMemberModels, isMixedStack, STACK_VENDORS, MAX_MEMBERS, parallelOffsets, l2Graph, carries, edgeCarries, l2Analyze, l2Path, L2P_REASONS, failureImpact, designFailures, FAIL_KINDS, setStpPri, stpTree, designStp, stpAdvice, STP_DEFAULTS, STP_MODES, stpModeMix, designSummary, vlanFixPlan, applyVlanFix, secondUplinkPlan, joinLag, applySecondUplink, demoDesign, demoDesignMulti, stpCost, speedBps, STP_PRI_DEFAULT, autoLayout, makeHistory, designToSvg, designToDrawio, designToMermaid,
@@ -2123,7 +2163,7 @@
     const ups = D.devices.length ? uplinkStats(D) : new Map();
     $('td-list-tools').hidden = !D.devices.length;
     $('td-bom-csv').hidden = !D.links.length;
-    $('td-bom-sum').textContent = D.links.length ? bomSummaryText(cableBom(D)) : '';
+    $('td-bom-sum').textContent = D.links.length ? bomSummaryText(cableBom(D), rackLens(D)) : '';
     // 超額比上限（XN306）：輸入框反映目前設計的值；超過的設備在表格標紅並附「+ 上行」
     const rmax = ratioMaxOf(D), rmIn = $('td-ratio-max');
     if (rmIn && document.activeElement !== rmIn) rmIn.value = rmax;
@@ -2383,6 +2423,15 @@
     return true;
   }
 
+  // 機櫃編排（RK2）：同一份設計檔（含 rack 區段）以一次性 key 交給機櫃設計器；新分頁被擋就清掉
+  const RACK_KEY = '_netAnalyzer_rack';
+  function openRack() {
+    try { localStorage.setItem(RACK_KEY, JSON.stringify({ ts: Date.now(), text: JSON.stringify(buildDesign(D)) })); } catch (e) { return false; }
+    const w = window.open('rack-designer.html', '_blank');
+    if (!w) { try { localStorage.removeItem(RACK_KEY); } catch (e) { /* 略過 */ } say(tr('td.send_blocked'), true); return false; }
+    try { w.opener = null; } catch (e) { /* 略過 */ }
+    return true;
+  }
   // 全部送到產生器（XN218）：每台一筆，產生器逐台產生後打包 ZIP；key 為一次性（TTL 30 秒），新分頁被擋下時立刻清掉
   const DESIGN_KEY = '_netAnalyzer_design';
   const BATCH_KEY = '_netAnalyzer_swParsedBatch';
@@ -2503,7 +2552,8 @@
     return '\ufeff' + lines.join('\r\n') + '\r\n';
   }
   // 線材清單 CSV（XN219）：先列彙總，再列逐條標籤
-  function bomCsv(b) {
+  function bomCsv(b, lens) {
+    const L = lens || new Map(), lenTxt = r => (L.has(lenKey(r)) ? (L.get(lenKey(r)) == null ? tr('td.bom_len_measure') : L.get(lenKey(r)) + ' m') : '');
     const c = v => tkCsvCell(String(v == null ? '' : v));
     const media = m => tr('td.bom_media_' + m);
     const lines = [[tr('td.bom_col_speed'), tr('td.bom_col_media'), tr('td.bom_col_count'), tr('td.bom_col_optics')].map(c).join(',')];
@@ -2515,13 +2565,16 @@
       b.opticSpecs.forEach(x => lines.push([x.spec, x.n, x.spare, x.n + x.spare].map(c).join(',')));
     }
     lines.push('');
-    lines.push([tr('td.bom_col_no'), tr('td.bom_col_a_host'), tr('td.bom_col_a_port'), tr('td.bom_col_b_host'), tr('td.bom_col_b_port'), tr('td.bom_col_speed'), tr('td.bom_col_media'), tr('td.bom_col_optic_a'), tr('td.bom_col_optic_b'), tr('td.bom_col_lag'), tr('td.bom_col_note'), tr('td.bom_col_label')].map(c).join(','));
-    b.rows.forEach(r => lines.push([r.no, r.a.host, r.a.port, r.b.host, r.b.port, r.speed || '?', media(r.media), r.optic.a, r.optic.b, r.lag,
+    lines.push([tr('td.bom_col_no'), tr('td.bom_col_a_host'), tr('td.bom_col_a_port'), tr('td.bom_col_b_host'), tr('td.bom_col_b_port'), tr('td.bom_col_speed'), tr('td.bom_col_media'), tr('td.bom_col_len'), tr('td.bom_col_optic_a'), tr('td.bom_col_optic_b'), tr('td.bom_col_lag'), tr('td.bom_col_note'), tr('td.bom_col_label')].map(c).join(','));
+    b.rows.forEach(r => lines.push([r.no, r.a.host, r.a.port, r.b.host, r.b.port, r.speed || '?', media(r.media), lenTxt(r), r.optic.a, r.optic.b, r.lag,
       r.speedMismatch ? T('td.bom_mismatch', { a: r.a.speed, b: r.b.speed }) : '', `${r.no} ${r.a.host} ${r.a.port} ↔ ${r.b.host} ${r.b.port}`].map(c).join(',')));
     return '\ufeff' + lines.join('\r\n') + '\r\n';
   }
-  function bomSummaryText(b) {
+  function bomSummaryText(b, lens) {
     if (!b.rows.length) return '';
+    // 機櫃設計器估的線長（RK2）：依長度彙總
+    const L = lens || new Map(), byLen = new Map();
+    b.rows.forEach(r => { if (L.has(lenKey(r))) { const m = L.get(lenKey(r)); byLen.set(m, (byLen.get(m) || 0) + 1); } });
     // 媒介判斷不出的線不計入光模組數，另外註明以免誤以為不需要
     const unk = b.rows.filter(r => r.media === 'unknown').length;
     // 片段嵌進句子：貓語退回時每個片段都會被加「喵~」，只留句尾的（tkTr cat 退回規則）
@@ -2531,7 +2584,8 @@
     return T('td.bom_sum', { list: b.summary.map(x => `${x.speed || '?'} ${frag('td.bom_media_' + x.media)} ×${x.count}`).join(frag('td.list_sep')), optics: b.optics })
       + (b.opticSpecs.length ? gap + T('td.bom_sum_specs', { list: b.opticSpecs.map(x => `${x.spec} ×${x.n}` + (x.spare ? tkParen('+' + x.spare) : '')).join(frag('td.list_sep')) }) : '')
       + (b.mismatch ? gap + T('td.bom_sum_mismatch', { n: b.mismatch }) : '')
-      + (unk ? gap + T('td.bom_sum_unknown', { n: unk }) : '');
+      + (unk ? gap + T('td.bom_sum_unknown', { n: unk }) : '')
+      + (byLen.size ? gap + T('td.bom_sum_len', { list: [...byLen.entries()].sort((x, y) => (x[0] == null ? 1e9 : x[0]) - (y[0] == null ? 1e9 : y[0])).map(([m, n]) => (m == null ? frag('td.bom_len_measure') : m + ' m') + ' ×' + n).join(frag('td.list_sep')) }) : '');
   }
 
   function init() {
@@ -2734,7 +2788,8 @@
       say(T('td.pair_added', { pair: unitName(r.pair.id) }));
     });
     $('td-send-all').addEventListener('click', sendAllToGenerator);
-    $('td-bom-csv').addEventListener('click', () => download('cabling-bom.csv', bomCsv(cableBom(D)), 'text/csv'));
+    $('td-bom-csv').addEventListener('click', () => download('cabling-bom.csv', bomCsv(cableBom(D), rackLens(D)), 'text/csv'));
+    $('td-to-rack').addEventListener('click', openRack);
     $('td-exp-svg').addEventListener('click', () => download('topology-design.svg', designToSvg(D, T), 'image/svg+xml'));
     $('td-exp-svg-dark').addEventListener('click', () => download('topology-design-dark.svg', designToSvg(D, T, 'dark'), 'image/svg+xml'));
     $('td-exp-drawio').addEventListener('click', () => download('topology-design.drawio', designToDrawio(D), 'application/xml'));

@@ -1687,6 +1687,8 @@ function collectModel(){
     ntpServers:fval('ntp-servers').split(/[\s,]+/).filter(Boolean),
     aaaType:(document.getElementById('aaa-type')||{}).value||'', aaaServer:fval('aaa-server'), aaaKey:fval('aaa-key'),
     snmpCommunity:fval('snmp-community'),
+    // 設備位置（RK2）：只留 CLI 安全字元，最多 64 字
+    snmpLocation:(document.getElementById('snmp-location')?.value||'').replace(/[^\w .,:\/()#-]/g,'').trim().slice(0,64),
     mgmtTelnetDisable:!!document.getElementById('mgmt-telnet-disable').checked,
     vlans, interfaces, ospf, ospf6,
     bgp, rip, routes, lacp, vrrp, dhcp, acl, qos, security, stp, breakouts, mlag, vpc, vxlan, brocadeQos, extremeQos, routerosAcl, routerosQos, stack, users, sonicL3Interfaces, sonicQos, sonicStpVlanIntf,

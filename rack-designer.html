@@ -10,6 +10,7 @@
 <link rel="preload" as="script" href="js/generator/switch-generator-device-models.js">
 <link rel="preload" as="script" href="js/generator/switch-generator-models.js">
 <link rel="preload" as="script" href="js/switch/switch-analyzer-panel.js">
+<link rel="preload" as="script" href="js/firewall/firewall-analyzer-models.js">
 <link rel="preload" as="script" href="js/rack/rack-draw.js">
 <link rel="preload" as="script" href="js/rack/rack-catalog.js">
 <link rel="preload" as="script" href="js/rack/rack-model.js">
@@ -64,6 +65,13 @@ input[type=text],input[type=number],input[type=search],select{border:1px solid v
 .rk-cat-item{border:1px solid var(--border);border-radius:6px;padding:6px 8px}
 .rk-cat-head{display:flex;flex-direction:column}
 .rk-cat-head .hint{margin:0}
+.rk-pend{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-direction:column;gap:4px}
+.rk-pend li{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.rk-table{width:100%;border-collapse:collapse;font-size:.9em}
+.rk-table th,.rk-table td{border-bottom:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}
+.rk-table tr.rk-hl td{background:rgba(245,158,11,.15)}
+.rk-tag{display:inline-block;font-size:.8em;padding:0 6px;border-radius:8px;background:rgba(245,158,11,.2)}
+#rk-cables{max-height:50vh;overflow:auto}
 .rk-cat-img svg{display:block;width:100%;height:auto;margin:4px 0}
 #rk-q{width:100%;margin-top:6px}
 #tools-nav-panel{position:absolute;right:16px;top:100%;z-index:20;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px;box-shadow:0 4px 12px rgba(0,0,0,.15)}
@@ -103,6 +111,7 @@ a{color:var(--accent)}
         <span class="rk-seg" role="group" aria-label="View"><button type="button" class="btn" data-rk-view="front" data-rk-i18n="rk.view_front"></button><button type="button" class="btn" data-rk-view="rear" data-rk-i18n="rk.view_rear"></button></span>
         <button type="button" class="btn" id="rk-undo" data-rk-i18n="rk.undo"></button>
         <button type="button" class="btn" id="rk-redo" data-rk-i18n="rk.redo"></button>
+        <button type="button" class="btn" id="rk-to-topo" data-rk-i18n="rk.to_topo"></button>
         <details class="tb-menu" id="rk-exp-menu"><summary class="btn" data-rk-i18n="rk.menu_export"></summary><div class="tb-menu-panel">
           <button type="button" id="rk-save"><b data-rk-i18n="rk.save"></b><small data-rk-i18n="rk.d_save"></small></button>
           <button type="button" id="rk-exp-svg"><b data-rk-i18n="rk.exp_svg"></b><small data-rk-i18n="rk.d_svg"></small></button>
@@ -132,6 +141,12 @@ a{color:var(--accent)}
           <button type="button" class="btn btn-sm bad" id="rk-r-delete" data-rk-i18n="rk.r_delete"></button>
         </div>
       </div>
+      <div id="rk-cables-wrap" hidden>
+        <h2 data-rk-i18n="rk.cables_title"></h2>
+        <div class="row"><span class="hint" id="rk-cables-sum"></span><button type="button" class="btn btn-sm" id="rk-cables-csv" data-rk-i18n="rk.cables_csv"></button></div>
+        <p class="hint" data-rk-i18n="rk.cables_hint"></p>
+        <div id="rk-cables"></div>
+      </div>
       <p class="hint" data-rk-i18n="rk.note_art"></p>
     </section>
     <aside>
@@ -139,11 +154,16 @@ a{color:var(--accent)}
         <h2 data-rk-i18n="rk.sel_title"></h2>
         <div id="rk-sel"></div>
       </section>
+      <section class="card" id="rk-link-card" hidden>
+        <h2 data-rk-i18n="rk.link_title"></h2>
+        <div id="rk-link"></div>
+      </section>
       <section class="card">
         <h2 data-rk-i18n="rk.catalog"></h2>
         <div class="row">
           <select id="rk-kind" aria-label="Type"></select>
           <label class="hint" id="rk-swv-wrap"><span data-rk-i18n="rk.sw_vendor"></span> <select id="rk-swv"></select></label>
+          <label class="hint" id="rk-fwv-wrap"><span data-rk-i18n="rk.fw_vendor"></span> <select id="rk-fwv"></select></label>
         </div>
         <input type="search" id="rk-q" data-rk-i18n-ph="rk.search" maxlength="60">
         <p class="hint" id="rk-sw-hint" data-rk-i18n="rk.sw_hint" hidden></p>
@@ -157,6 +177,7 @@ a{color:var(--accent)}
 <script src="js/generator/switch-generator-device-models.js"></script>
 <script src="js/generator/switch-generator-models.js"></script>
 <script src="js/switch/switch-analyzer-panel.js"></script>
+<script src="js/firewall/firewall-analyzer-models.js"></script>
 <script src="js/rack/rack-draw.js"></script>
 <script src="js/rack/rack-catalog.js"></script>
 <script src="js/rack/rack-model.js"></script>

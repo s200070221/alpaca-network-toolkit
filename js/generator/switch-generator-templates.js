@@ -28,6 +28,7 @@ function applyModelToForm(model){
   document.getElementById('aaa-server').value=model.aaaServer||'';
   document.getElementById('aaa-key').value=model.aaaKey||'';
   document.getElementById('snmp-community').value=model.snmpCommunity||'';
+  { const el=document.getElementById('snmp-location'); if(el)el.value=model.snmpLocation||''; }
   document.getElementById('mgmt-telnet-disable').checked=!!model.mgmtTelnetDisable;
 
   (model.vlans||[]).forEach(v=>addVlanRow(v.id,v.name,v.ip));

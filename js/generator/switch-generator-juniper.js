@@ -499,6 +499,7 @@ function assembleJuniperConfig(model){
   if(aclBlock)parts.push(aclBlock);
 
   if(model.snmpCommunity)parts.push(`set snmp community ${model.snmpCommunity} authorization read-only`);
+  if(model.snmpLocation)parts.push(`set snmp location "${model.snmpLocation}"`);
   // trap-group 名稱先前寫死 "public"，改沿用同一個社群欄位（未填時維持舊行為）；trap-group
   // 名稱與 community 是兩個獨立概念，但沿用同一字串至少避免預設值本身就是常見弱字串
   if(model.snmpTrapHost)parts.push(`set snmp trap-group ${model.snmpCommunity||'public'} targets ${model.snmpTrapHost}`);

@@ -183,6 +183,21 @@
     juniper: { body: '#2c3034', ear: '#363b40', tray: '#33373c', latch: '#9aa3ab', cage: '#121417', emptyBay: '#1f2226', ventLine: '#121416', grilleBg: '#2a2e32', hole: '#0c0d0f', panel: '#1a1c1f', module: '#34383d', psu: '#3a3f44', slot: '#41464c', edge: '#0d0f11', text: '#e5e7eb' },
     light: { body: '#d6dade', ear: '#c5cad0', tray: '#bfc5cb', latch: '#6b7280', cage: '#9aa1a8', emptyBay: '#b8bec4', ventLine: '#8b939b', grilleBg: '#c8cdd2', hole: '#6b7177', panel: '#b5bbc1', module: '#c9ced3', psu: '#bcc2c8', slot: '#aab1b8', edge: '#7c848c', text: '#1f2937' },
   };
+  // 型號資料機型的系列主題（RK2）：以深色（dell）或淺色（light）主題為底，只換機身、掛耳與面板色
+  const dk = (body, ear, panel) => Object.assign({}, THEMES.dell, { body, ear, panel: panel || THEMES.dell.panel });
+  const lt = (body, ear, panel) => Object.assign({}, THEMES.light, { body, ear, panel: panel || THEMES.light.panel });
+  Object.assign(THEMES, {
+    nexus: dk('#1e2227', '#2a2f35', '#15181c'),
+    forti: dk('#2b2d30', '#36393d', '#1c1e21'),
+    paloalto: dk('#3d4146', '#4a4f55', '#2a2d31'),
+    sonicwall: dk('#18191b', '#242629', '#101113'),
+    sophos: dk('#1f2a37', '#2a3746', '#16202b'),
+    zyxel: dk('#26282b', '#323539', '#1a1c1e'),
+    smb: dk('#2f3a46', '#3b4756', '#232c35'),
+    hpelight: lt('#cfd3d7', '#bfc4c9', '#a9afb5'),
+    ubnt: lt('#d9dcdf', '#c9cdd1', '#b9bec3'),
+    checkpoint: lt('#e3e6e9', '#d2d6da', '#bcc1c6'),
+  });
   const themeOf = spec => Object.assign({}, THEMES.generic, THEMES[spec && spec.theme] || {}, (spec && spec.colors) || {});
 
   // 單台設備面板（不含外層 svg）：掛耳、機身、元件、型號文字；half＝半深設備在對面那側不畫（由機櫃圖處理）
@@ -242,6 +257,8 @@
       if (mine && opt.names !== false) s += R(FACE_W - EAR - 150, 1.2, 148, 13, 'rgba(0,0,0,0.6)', { rx: 2 }) + T(FACE_W - EAR - 4, 11, it.name, 11, '#f9fafb', 'end', '600');
       if (it.bad) s += R(0.5, 0.5, FACE_W - 1, heightMm(it.h) - 1, 'none', { stroke: '#ef4444', sw: 2.2 });
       if (it.sel) s += R(-1, -1, FACE_W + 2, heightMm(it.h) + 2, 'none', { stroke: '#38bdf8', sw: 2 });
+      // 與選取設備有接線的另一端（RK2）
+      if (it.peer) s += R(0, 0, FACE_W, heightMm(it.h), 'none', { stroke: '#f59e0b', sw: 2 });
       s += '</g>';
     });
     return s + '</svg>';

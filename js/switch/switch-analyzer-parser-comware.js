@@ -478,7 +478,14 @@ function parseSNMP(cfg, vendor){
     // Cisco IOS／IOS-XE 的 snmp-server user 不會出現在 running-config，有 v3 群組就可能有隱藏的 v3 使用者（XN66 判斷 SNMP 是否啟用用）
     if(vendor==='cisco')v3Groups=(cfg.match(/^\s*snmp-server\s+group\s+\S+\s+v3\b/gm)||[]).length;
   }
-  return v3Groups===null?{communities,v3Users,hosts}:{communities,v3Users,hosts,v3Groups};
+  // 設備位置（RK2，SNMP location）：產生器「設備位置」欄位讀入；只在有設定時才放 location 欄位
+  const locRe=vendor==='comware'?/^\s*snmp-agent\s+sys-info\s+location\s+(.+?)\s*$/m
+    :vendor==='juniper'?/^\s*(?:set\s+snmp\s+)?location\s+"?([^";\n]+?)"?\s*;?\s*$/m
+    :/^\s*snmp-server\s+location\s+(.+?)\s*$/m;
+  const lm=locRe.exec(cfg), location=lm?lm[1].replace(/^"|"$/g,'').slice(0,64):'';
+  const out=v3Groups===null?{communities,v3Users,hosts}:{communities,v3Users,hosts,v3Groups};
+  if(location)out.location=location;
+  return out;
 }
 // Syslog 伺服器解析（2026-08-19 新增第一階段 6 家；2026-08-20 對外查證後擴大剩餘 11 家，
 // 17 家全數涵蓋，sonic 除外——sonic 走 parseSONiC()/_parseSyslogSONiC() 專屬 JSON 表格

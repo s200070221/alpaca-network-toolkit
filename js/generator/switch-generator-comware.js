@@ -534,6 +534,7 @@ function assembleComwareConfig(model){
   // 之間必須有 simple/cipher 關鍵字（既有 parseSNMP() 正則要求，缺漏會產生無效語法）；
   // trap-host 的 securityname 先前寫死 "public"，改沿用同一個社群欄位（未填時維持舊行為）
   if(model.snmpCommunity)blocks.push(`snmp-agent community read simple ${model.snmpCommunity}`,'#');
+  if(model.snmpLocation)blocks.push(`snmp-agent sys-info location ${model.snmpLocation}`,'#');
   if(model.snmpTrapHost)blocks.push(`snmp-agent target-host trap address udp-domain ${model.snmpTrapHost} params securityname ${model.snmpCommunity||'public'} v2c`,'#');
   if(model.syslogServer)blocks.push(`info-center loghost ${model.syslogServer}`,'#');
   // NTP 與集中認證（第十三輪 ND）：語法與 switch_analyzer 稽核修正指令（SW_FIX_CMDS.comware）相同；

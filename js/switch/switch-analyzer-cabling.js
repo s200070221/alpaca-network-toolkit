@@ -608,6 +608,7 @@
     const row = (b, k) => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0">${b}<span style="font-size:11px;color:var(--text-dim)">${esc2(T(k))}</span></div>`;
     let h = `<div data-ptopo-design-box style="border:1px solid var(--border,#d0d7de);border-radius:6px;padding:6px 10px;margin-top:8px"><div style="font-size:13px;font-weight:600">${esc2(T('ptopo.design_box'))}</div>`
       + (cb.links.length ? `<div data-ptopo-analyze-hint>${row(`<button style="${btn}" data-ptopo-opendesign>${esc2(T('ptopo.open_designer'))}</button>`, 'ptopo.d_open')}</div>` : '')
+      + row(`<button style="${btn}" data-ptopo-openrack>${esc2(T('ptopo.open_rack'))}</button>`, 'ptopo.d_rack')
       + row(`<button style="${btn}" data-ptopo-todesign title="${xesc(T('ptopo.to_design_tip'))}">${esc2(T('ptopo.to_design'))}</button>`, 'ptopo.d_save')
       + row(`<label style="${btn}">${esc2(T('ptopo.cmp_load'))}<input type="file" accept=".json,application/json" data-ptopo-cmp-load></label>`, 'ptopo.d_cmp')
       + `<span style="font-size:11px" data-ptopo-design-msg>${esc2(_designMsg)}</span></div>`;
@@ -705,7 +706,9 @@
         return;
       }
       // 在設計頁開啟（XN221）：同一份設計（不含 cabling 欄位）以一次性 key 交給設計頁；新分頁被擋就清掉
-      if (t.closest('[data-ptopo-opendesign]')) {
+      // 在機櫃設計器開啟（RK2）：同一份設計檔改交給機櫃設計器（交換器列為待放入、接線估線長），埠事件不帶
+      const toRack = !!t.closest('[data-ptopo-openrack]');
+      if (toRack || t.closest('[data-ptopo-opendesign]')) {
         const cb = buildCabling(_all(), { linksText: _linksText, modelOf, lldpOf });
         const r = cablingToDesign(cb);
         if (!r) return;
@@ -714,11 +717,11 @@
         _designMsg = skipMsgs(r).join(' ');
         if (_designMsg) redraw(false);
         // 埠事件帶到設計頁（XN230）：只帶接線上、且設備有轉進設計的事件（設備名稱、面板埠名、類別、次數）
-        const ho = { ts: Date.now(), text: JSON.stringify(r.design) }, evs = designEvents(cb, r.design);
+        const ho = { ts: Date.now(), text: JSON.stringify(r.design) }, evs = toRack ? [] : designEvents(cb, r.design), hoKey = toRack ? '_netAnalyzer_rack' : '_netAnalyzer_design';
         if (evs.length) ho.events = evs;
-        try { localStorage.setItem('_netAnalyzer_design', JSON.stringify(ho)); } catch (e) { return; }
-        const w = window.open('topology-designer.html', '_blank');
-        if (!w) { try { localStorage.removeItem('_netAnalyzer_design'); } catch (e) { /* 略過 */ } _designMsg = T('ptopo.open_blocked'); redraw(false); return; }
+        try { localStorage.setItem(hoKey, JSON.stringify(ho)); } catch (e) { return; }
+        const w = window.open(toRack ? 'rack-designer.html' : 'topology-designer.html', '_blank');
+        if (!w) { try { localStorage.removeItem(hoKey); } catch (e) { /* 略過 */ } _designMsg = T('ptopo.open_blocked'); redraw(false); return; }
         try { w.opener = null; } catch (e) { /* 略過 */ }
         return;
       }

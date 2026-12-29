@@ -64,7 +64,7 @@
     for (let u = 1; u + h - 1 <= rk.u; u++) if (fits(R, rackId, u, h, face)) return u;
     return 0;
   }
-  const TOP_KINDS = ['patch', 'cablemgr', 'switch', 'fcswitch', 'kvm'];
+  const TOP_KINDS = ['patch', 'cablemgr', 'switch', 'firewall', 'fcswitch', 'kvm'];
   // 加入設備：u 未指定時自動找位置；放不下回傳 null
   function placeItem(R, o) {
     const s = specOf(o.model);
@@ -145,6 +145,68 @@
       return { rack: rk[it.rack] ? rk[it.rack].name : it.rack, u: isSide(it) ? '' : (h > 1 ? `${it.u}-${it.u + h - 1}` : String(it.u)), side: isSide(it) ? it.side : '', face: isSide(it) ? '' : (isHalf(it) ? it.face : 'full'), name: it.name, vendor: s ? s.vendor : '', model: s ? s.name : it.model, h: isSide(it) ? 0 : h, host: it.host || '' };
     });
   }
+  // ── 與拓樸設計檔連動（RK2）──
+  const lcs = s => String(s || '').toLowerCase();
+  // 設計檔裡的交換器（devices：{hostname,vendor,model}）中，機櫃還沒有對應設備（item.host）的；h3c 型號沿用 comware
+  function pendingHosts(R, devices) {
+    const placed = new Set(R.items.filter(x => x.host).map(x => lcs(x.host)));
+    return (Array.isArray(devices) ? devices : []).filter(d => d && typeof d.hostname === 'string' && HOST_RE.test(d.hostname) && !placed.has(lcs(d.hostname)))
+      .map(d => {
+        const v = d.vendor === 'h3c' ? 'comware' : String(d.vendor || ''), id = typeof d.model === 'string' && d.model ? 'sw:' + v + ':' + d.model : '';
+        return { host: d.hostname, vendor: v, model: id && specOf(id) ? id : 'gen-1u' };
+      });
+  }
+  // 機櫃設備對應的 host 已不在設計檔交換器名單中
+  function orphanItems(R, devices) {
+    const hosts = new Set((Array.isArray(devices) ? devices : []).map(d => lcs(d && d.hostname)));
+    return R.items.filter(x => x.host && !hosts.has(lcs(x.host))).map(x => x.id);
+  }
+  // 設備位置文字：「Rack A01 U40」或「Rack A01 U18-19」；找不到回空字串
+  function posText(R, host) {
+    const it = R.items.find(x => x.host && lcs(x.host) === lcs(host)); if (!it) return '';
+    const rk = R.racks.find(r => r.id === it.rack); if (!rk) return '';
+    if (isSide(it)) return rk.name;
+    const h = heightOf(it);
+    return rk.name + ' U' + (h > 1 ? it.u + '-' + (it.u + h - 1) : it.u);
+  }
+  // ── 線長估算 ── 單位公尺。櫃內：兩端高度差＋0.5 m 預留；跨櫃：兩端各上到櫃頂（＋0.3 m 到走線架）＋水平距離＋1 m 預留。
+  // 水平距離：同排依 pos 順序累加櫃寬（取兩櫃中心）；不同排另加 排差 ×（櫃深＋1.2 m 走道）。取標準長度，超過 30 m 標為需現場量測。
+  const STD_LEN = [0.5, 1, 2, 3, 5, 7, 10, 15, 20, 30];
+  function rackXY(R) {
+    const out = Object.create(null), rows = Object.create(null);
+    R.racks.forEach(r => { (rows[r.row] = rows[r.row] || []).push(r); });
+    Object.keys(rows).forEach(k => { let x = 0; rows[k].sort((a, b) => a.pos - b.pos).forEach(r => { out[r.id] = { x: x + r.width / 2000, row: r.row, depth: r.depth / 1000 }; x += r.width / 1000; }); });
+    return out;
+  }
+  function runLength(R, a, b, xy) {
+    const ra = R.racks.find(r => r.id === a.rack), rb = R.racks.find(r => r.id === b.rack);
+    if (!ra || !rb) return null;
+    const mid = it => (isSide(it) ? 0.9 : (it.u - 1 + heightOf(it) / 2) * 0.04445);
+    if (ra.id === rb.id) return Math.abs(mid(a) - mid(b)) + 0.5;
+    const P = xy || rackXY(R), pa = P[ra.id], pb = P[rb.id];
+    const horiz = Math.abs(pa.x - pb.x) + Math.abs(pa.row - pb.row) * (Math.max(pa.depth, pb.depth) + 1.2);
+    return (ra.u * 0.04445 - mid(a) + 0.3) + (rb.u * 0.04445 - mid(b) + 0.3) + horiz + 1;
+  }
+  const stdLen = m => STD_LEN.find(s => s >= m - 1e-9) || null;
+  // links：[{a:{host,port},b:{host,port}}]（設計檔格式）；兩端都已放入機櫃的才計算
+  function cableRuns(R, links) {
+    const byHost = new Map(R.items.filter(x => x.host).map(x => [lcs(x.host), x])), xy = rackXY(R), rkName = id => (R.racks.find(r => r.id === id) || {}).name || '';
+    const out = [];
+    (Array.isArray(links) ? links : []).forEach(l => {
+      if (!l || !l.a || !l.b) return;
+      const ia = byHost.get(lcs(l.a.host)), ib = byHost.get(lcs(l.b.host));
+      if (!ia || !ib) return;
+      const raw = runLength(R, ia, ib, xy); if (raw == null) return;
+      out.push({ a: { host: String(l.a.host), port: String(l.a.port || ''), item: ia.id, pos: posText(R, l.a.host) }, b: { host: String(l.b.host), port: String(l.b.port || ''), item: ib.id, pos: posText(R, l.b.host) },
+        cross: ia.rack !== ib.rack, raw: Math.round(raw * 100) / 100, m: stdLen(raw), rackA: rkName(ia.rack), rackB: rkName(ib.rack) });
+    });
+    return out;
+  }
+  // 長度彙總：[{m, n}]（m 為 null＝需現場量測）
+  function lengthSummary(runs) {
+    const c = new Map(); runs.forEach(r => c.set(r.m, (c.get(r.m) || 0) + 1));
+    return [...c.entries()].sort((x, y) => (x[0] == null ? 1e9 : x[0]) - (y[0] == null ? 1e9 : y[0])).map(([m, n]) => ({ m, n }));
+  }
   // 範例：兩櫃，伺服器、儲存、FC 與乙太網路交換器、配線與 PDU（交換器型號資料未載入時略過）
   function demo() {
     const R = { racks: [], items: [] };
@@ -161,6 +223,6 @@
     return R;
   }
 
-  const api = { MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, itemRows, demo };
+  const api = { MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, pendingHosts, orphanItems, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
   if (typeof window !== 'undefined') window.RackModel = api;
 })();

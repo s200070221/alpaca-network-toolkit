@@ -281,6 +281,7 @@ function applyParsedConfigToForm(parsed,fns,text,vendor,genVendor){
   // 比照既有單值欄位慣例取第一筆，查無資料時安全 fallback 空字串
   document.getElementById('snmp-community').value=parsed.snmp?.communities?.[0]?.name||'';
   document.getElementById('snmp-trap-host').value=parsed.snmp?.hosts?.[0]?.host||'';
+  { const el=document.getElementById('snmp-location'); if(el)el.value=String(parsed.snmp?.location||'').slice(0,64); }
   document.getElementById('syslog-server').value=parsed.syslog?.servers?.[0]?.host||'';
   // NTP（第十三輪 ND）：解析器的 mgmtSvc.ntp；集中認證的金鑰無法從設定檔取得（多為加密），不回填
   document.getElementById('ntp-servers').value=(parsed.mgmtSvc&&Array.isArray(parsed.mgmtSvc.ntp)?parsed.mgmtSvc.ntp:[]).join(', ');

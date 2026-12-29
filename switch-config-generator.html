@@ -475,6 +475,10 @@ input.valid,select.valid{border-color:var(--green)!important}
       <input id="snmp-community" placeholder="ro-community" data-tip="僅 Cisco IOS-XE/Ruijie/Comware/Juniper 支援；其餘廠牌會忽略此欄位">
     </div>
     <div class="row">
+      <label data-i18n="lbl.snmpLocation">設備位置（SNMP location）</label>
+      <input id="snmp-location" maxlength="64" placeholder="Rack A01 U40" data-tip="僅 Cisco IOS-XE/NX-OS/Dell OS10/Ruijie/Comware/Juniper 支援；機櫃設計器的位置會經拓樸設計頁帶入">
+    </div>
+    <div class="row">
       <label style="display:flex;align-items:center;gap:4px">
         <input type="checkbox" id="mgmt-telnet-disable" data-tip="僅 Cisco IOS-XE/Ruijie/NX-OS/Dell OS10/Arista/Brocade/Comware/Juniper/MikroTik RouterOS 支援；其餘廠牌會忽略此欄位">
         <span data-i18n="lbl.mgmtTelnetDisable">停用 Telnet（僅允許 SSH）</span>

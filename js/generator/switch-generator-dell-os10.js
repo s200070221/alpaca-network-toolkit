@@ -270,6 +270,7 @@ function assembleDellOS10Config(model){
   const dellUsersBlock=renderDellOS10Users(model.users);
   if(dellUsersBlock)blocks.push(dellUsersBlock);
   if(model.snmpCommunity)blocks.push(`snmp-server community ${model.snmpCommunity} ro`);
+  if(model.snmpLocation)blocks.push(`snmp-server location ${model.snmpLocation}`);
   if(model.snmpTrapHost)blocks.push(`snmp-server host ${model.snmpTrapHost}`);
   if(model.syslogServer)blocks.push(`logging server ${model.syslogServer}`);
   // Telnet 停用（選填，2026-09-16 新增）：官方 Dell KB 查證 telnet 預設關閉，須明確

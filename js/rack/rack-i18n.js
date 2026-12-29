@@ -1,7 +1,7 @@
 // rack-i18n.js — 機櫃設計器（rack-designer.html）的介面文字：zhTW／en／ja
 // 9 種彩蛋語言在 rack-i18n-eggs.js（延後載入），缺的 key 由 toolkit-common.js tkTr() 退回
 const LANG_RK = {
-  zhTW: {
+  zhTW: {'rk.to_topo':"🗺️ 在拓樸設計頁開啟",'rk.link_title':"拓樸設計的交換器",'rk.link_sum':"設計檔有 {n} 台交換器，{p} 台尚未放入機櫃",'rk.place_all':"全部放入 {rack}",'rk.place_one':"放入",'rk.orphans':"這些設備對應的主機已不在拓樸設計中：{list}（可在設備設定修改對應主機）",'rk.placed_n':"已放入 {n} 台到 {rack}",'rk.place_stop':"{name} 放不下，已停止",'rk.len_measure':"需現場量測",'rk.cables_title':"機櫃配線",'rk.cables_sum':"拓樸 {total} 條接線中，{n} 條兩端都已放入機櫃（跨櫃 {cross} 條）",'rk.cables_csv':"匯出配線 CSV",'rk.cables_hint':"線長依兩端 U 位、機櫃排列與 0.5～1 m 預留估算後取標準長度，實際以現場量測為準；在拓樸設計頁的線材清單會附上這裡的長度。",'rk.cables_none':"還沒有兩端都已放入機櫃的接線",'rk.cab_a':"A 端",'rk.cab_b':"B 端",'rk.cab_port':"埠",'rk.cab_len':"建議線長",'rk.cab_cross':"跨櫃",'rk.yes':"是",'rk.handoff_fail':"無法寫入瀏覽器儲存區，請改用「儲存設計檔」",'rk.open_blocked':"新分頁被瀏覽器擋下，請允許彈出視窗後再試",'rk.handoff_new':"已讀入設計檔的 {n} 台交換器，先放入機櫃吧",'rk.k_firewall':"防火牆",'rk.fw_vendor':"防火牆廠牌",
     'rk.title': "機櫃編排設計器",
     'rk.subtitle': "規劃伺服器、儲存與交換器在機櫃中的位置，檢視前後外觀與空間使用",
     'rk.note_art': "設備外觀是依公開規格重新繪製的示意圖，不是原廠圖片；高度、功耗與重量以原廠規格為準。",
@@ -41,8 +41,8 @@ const LANG_RK = {
     'rk.k_ups': "UPS",
     'rk.k_pdu': "PDU",
     'rk.k_tray': "層板",
-    'rk.sw_vendor': "廠牌",
-    'rk.sw_hint': "交換器外觀依型號資料的埠數與速率推算",
+    'rk.sw_vendor': "交換器廠牌",
+    'rk.sw_hint': "交換器與防火牆外觀依型號資料的埠數、速率與型號規則推算，僅供示意",
     'rk.place': "放入 {rack}",
     'rk.no_rack': "請先新增機櫃。",
     'rk.no_space': "{rack} 沒有可放 {u}U 的連續空位。",
@@ -107,7 +107,7 @@ const LANG_RK = {
     'nav.tool_ca': "設定去識別化",
     'nav.tool_log': "日誌分析"
   },
-  en: {
+  en: {'rk.to_topo':"🗺️ Open in Topology Designer",'rk.link_title':"Switches in the topology design",'rk.link_sum':"The design has {n} switches; {p} are not in a rack yet",'rk.place_all':"Place all in {rack}",'rk.place_one':"Place",'rk.orphans':"These devices point to hosts that are no longer in the topology design: {list} (change the host in the device settings)",'rk.placed_n':"Placed {n} in {rack}",'rk.place_stop':"{name} does not fit, stopped",'rk.len_measure':"Measure on site",'rk.cables_title':"Rack cabling",'rk.cables_sum':"{n} of {total} topology links have both ends in a rack ({cross} cross-rack)",'rk.cables_csv':"Export cabling CSV",'rk.cables_hint':"Lengths are estimated from the U positions, the rack layout and 0.5–1 m of slack, then rounded up to a standard length; measure on site before ordering. The cable list in the Topology Designer shows these lengths.",'rk.cables_none':"No links have both ends in a rack yet",'rk.cab_a':"End A",'rk.cab_b':"End B",'rk.cab_port':"Port",'rk.cab_len':"Suggested length",'rk.cab_cross':"Cross-rack",'rk.yes':"Yes",'rk.handoff_fail':"Could not write to browser storage; use Save design file instead",'rk.open_blocked':"The browser blocked the new tab; allow pop-ups and try again",'rk.handoff_new':"Loaded {n} switches from the design file. Place them in a rack to get started",'rk.k_firewall':"Firewalls",'rk.fw_vendor':"Firewall vendor",
     'rk.title': "Rack Layout Designer",
     'rk.subtitle': "Plan where servers, storage and switches go in your racks, with front and rear views and space usage",
     'rk.note_art': "Device drawings are illustrations redrawn from public specifications, not vendor images. Check height, power and weight against the vendor datasheet.",
@@ -147,8 +147,8 @@ const LANG_RK = {
     'rk.k_ups': "UPS",
     'rk.k_pdu': "PDU",
     'rk.k_tray': "Shelves",
-    'rk.sw_vendor': "Vendor",
-    'rk.sw_hint': "Switch drawings are derived from the port count and speed in the model data",
+    'rk.sw_vendor': "Switch vendor",
+    'rk.sw_hint': "Switch and firewall drawings are derived from the port count, speeds and model naming in the model data, for illustration only",
     'rk.place': "Add to {rack}",
     'rk.no_rack': "Add a rack first.",
     'rk.no_space': "{rack} has no free space of {u}U.",
@@ -213,7 +213,7 @@ const LANG_RK = {
     'nav.tool_ca': "Config Anonymizer",
     'nav.tool_log': "Log Analyzer"
   },
-  ja: {
+  ja: {'rk.to_topo':"🗺️ トポロジー設計で開く",'rk.link_title':"トポロジー設計のスイッチ",'rk.link_sum':"設計ファイルのスイッチ {n} 台のうち {p} 台がまだラック未配置です",'rk.place_all':"すべて {rack} に配置",'rk.place_one':"配置",'rk.orphans':"次の機器に対応するホストはトポロジー設計にありません：{list}（機器設定で対応ホストを変更できます）",'rk.placed_n':"{rack} に {n} 台配置しました",'rk.place_stop':"{name} は入らないため停止しました",'rk.len_measure':"現地で実測",'rk.cables_title':"ラック配線",'rk.cables_sum':"トポロジーの接続 {total} 本のうち {n} 本は両端がラックに配置済み（ラック間 {cross} 本）",'rk.cables_csv':"配線 CSV を出力",'rk.cables_hint':"ケーブル長は両端の U 位置、ラック配置、0.5〜1 m の余長から推定し標準長に切り上げています。発注前に現地で実測してください。トポロジー設計のケーブル一覧にもこの長さが表示されます。",'rk.cables_none':"両端がラックに配置済みの接続はまだありません",'rk.cab_a':"A 側",'rk.cab_b':"B 側",'rk.cab_port':"ポート",'rk.cab_len':"推奨長",'rk.cab_cross':"ラック間",'rk.yes':"はい",'rk.handoff_fail':"ブラウザーのストレージに書き込めません。「設計ファイルを保存」を使ってください",'rk.open_blocked':"新しいタブがブロックされました。ポップアップを許可して再試行してください",'rk.handoff_new':"設計ファイルからスイッチ {n} 台を読み込みました。まずラックに配置してください",'rk.k_firewall':"ファイアウォール",'rk.fw_vendor':"ファイアウォールのベンダー",
     'rk.title': "ラックレイアウト設計",
     'rk.subtitle': "サーバー・ストレージ・スイッチのラック配置を計画し、前面／背面と空き状況を確認します",
     'rk.note_art': "機器の外観は公開仕様をもとに描き直した模式図で、メーカーの画像ではありません。高さ・消費電力・重量はメーカー仕様で確認してください。",
@@ -253,8 +253,8 @@ const LANG_RK = {
     'rk.k_ups': "UPS",
     'rk.k_pdu': "PDU",
     'rk.k_tray': "棚板",
-    'rk.sw_vendor': "ベンダー",
-    'rk.sw_hint': "スイッチの外観は機種データのポート数と速度から推定しています",
+    'rk.sw_vendor': "スイッチのベンダー",
+    'rk.sw_hint': "スイッチとファイアウォールの外観は機種データのポート数、速度、型番から推定したイメージです",
     'rk.place': "{rack} に追加",
     'rk.no_rack': "先にラックを追加してください。",
     'rk.no_space': "{rack} に {u}U の連続した空きがありません。",

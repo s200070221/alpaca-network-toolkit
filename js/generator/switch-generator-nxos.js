@@ -437,6 +437,7 @@ function assembleNXOSConfig(model){
   const nxosUsersBlock=renderNXOSUsers(model.users);
   if(nxosUsersBlock)blocks.push(nxosUsersBlock);
   if(model.snmpCommunity)blocks.push(`snmp-server community ${model.snmpCommunity} ro`);
+  if(model.snmpLocation)blocks.push(`snmp-server location ${model.snmpLocation}`);
   if(model.snmpTrapHost)blocks.push(`snmp-server host ${model.snmpTrapHost}`);
   if(model.syslogServer)blocks.push(`logging server ${model.syslogServer}`);
   // NTP 與集中認證（第十四輪 OD）：ntp server 依 Ansible cisco.nxos 單元測試的真實設定；TACACS+ 依 Cisco 官方設定範例

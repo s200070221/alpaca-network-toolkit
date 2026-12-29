@@ -199,6 +199,7 @@ function assembleRuijieConfig(model){
   // SNMP 社群／Telnet 停用（選填，2026-09-16 新增）：switch_analyzer parseSNMP()／
   // parseMgmtAccess() 的 ruijie 分支與 cisco 共用同一套正則（見該檔案註解），沿用相同語法
   if(model.snmpCommunity)blocks.push(`snmp-server community ${model.snmpCommunity} ro`);
+  if(model.snmpLocation)blocks.push(`snmp-server location ${model.snmpLocation}`);
   if(model.mgmtTelnetDisable)blocks.push('line vty 0 4\n transport input ssh');
   // ACL：已查證與 Cisco IOS 語法相符，沿用既有慣例排在 blocks 陣列最後（區塊擷取正則只
   // 認得下一個同關鍵字區塊或字串結尾）。2026-09-21 修正：此組先前雖彼此相鄰，卻排在
