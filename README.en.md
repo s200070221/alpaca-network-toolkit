@@ -29,6 +29,7 @@ Grouped the same way as the entry page cards:
 | | 🧵 Multi-device cabling topology 🧪 | A feature of the switch config parser's inventory: port-to-port cabling from LLDP/CDP and custom links (opens directly from the entry page card) |
 | Build and convert | 🛠️ [Switch Config Generator](#️-switch-config-generator) | Generate switch configs from a form, or import an existing config to edit |
 | | ✏️ [Topology Designer](#️-topology-designer-experimental) 🧪 | Choose models across vendors, drag switches around, set the linking ports, then send each switch to the generator |
+| | 🗄️ [Rack Layout Designer](#️-rack-layout-designer-experimental) 🧪 | Plan where servers, storage and switches go in your racks, with front and rear device views and space usage |
 | | 🧱 [Firewall Config Generator](#-firewall-config-generator-experimental) 🧪 | Build configs for 13 firewall vendors from a form and read them back with the Firewall Analyzer |
 | Data handling | 🔒 [Config Anonymizer](#-config-anonymizer) | Mask IPs, user names, passwords and other sensitive data before sharing a config |
 | | 🛰️ Threat intel list builder (`threat-intel-builder.html`) | Build IP, domain, hash and ASN lists from public intel sources and send them to the log analyzer |
@@ -131,6 +132,16 @@ Every feature view has a "Back to start" button and can be opened directly by UR
 - Warnings are graded by impact when the two ends differ: a different native VLAN, mode or access VLAN (VLANs get bridged or cut off) is red; different allowed VLANs (only some VLANs pass) is yellow and lists which VLANs actually pass and which are dropped.
 - The designer only sets the ports that link devices; "Send to generator" opens each switch in the switch config generator with its hostname, vendor, model, VLANs and link ports filled in, where access ports, SVIs, routing and other details are finished.
 - Designs can be downloaded and loaded back (JSON).
+
+## 🗄️ Rack Layout Designer (experimental)
+
+`rack-designer.html`
+
+- Several racks side by side with front and rear views; add servers, storage controllers, disk shelves, Ethernet and FC switches, patch panels, cable managers, blanking panels, KVM, UPS and vertical PDUs from the device catalog.
+- Device drawings are illustrations redrawn from public specifications (drive bays, grilles, power supplies, fans, expansion slots and ports), not vendor images, and carry no vendor logos; Ethernet switches are drawn from the port count and speed in the model data.
+- Drag a device to move it (also to another rack); with a device selected, the arrow keys move it 1U. Half-depth items such as patch panels and blanking panels can share a U front and rear; overlaps and devices outside the rack are outlined in red.
+- Each rack shows U used, utilization and the largest free block; undo and redo are available.
+- The design file uses the same JSON format as the topology designer (rack data in a `rack` section); you can also export SVG, PNG, a device list CSV, or print.
 
 ## 🧱 Firewall Config Generator (experimental)
 

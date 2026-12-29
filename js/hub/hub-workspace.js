@@ -30,7 +30,7 @@ const WS_KEYS = [
   { key: '_netAnalyzer_tourSeen', tool: 'common', group: 'settings', json: true },
   { key: 'cw_templates', tool: 'switch_config_generator', group: 'content', json: true },
   // 拓樸設計頁草稿（XN209，使用者勾選才有）：名稱、型號、埠與 VLAN，含主機名稱
-  { key: 'topo_designer_draft', tool: 'switch_config_generator', group: 'content', json: true },
+  { key: 'topo_designer_draft', tool: 'switch_config_generator', group: 'content', json: true }, { key: 'rk_draft', tool: 'switch_config_generator', group: 'content', json: true },
   // 拓樸設計頁自己記住的介面語言（含彩蛋語言，UX53）
   { key: 'topo_designer_lang', tool: 'switch_config_generator', group: 'settings' },
   { key: 'cw_section_templates', tool: 'switch_config_generator', group: 'content', json: true },
