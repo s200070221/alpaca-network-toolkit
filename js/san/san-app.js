@@ -422,7 +422,7 @@
     $('sn-demo').addEventListener('click', loadDemo); $('sn-clear').addEventListener('click', clearAll);
     $('sn-to-rack').addEventListener('click', toRack);
     if (typeof tkTbMenu === 'function') tkTbMenu();
-    if (typeof tkShortcuts === 'function') tkShortcuts({ run: () => { if (TAB === 'parse') runParse(); } });
+    if (typeof tkShortcuts === 'function') tkShortcuts({ run: () => { if (TAB === 'parse') runParse(); }, search: ['#sn-q'] });
     if (/[?&]demo=1(?:&|$)/.test(location.search)) { loadDemo(); setTab('parse'); return; }
     // 機櫃設計器交來的設計檔（一次性 key）優先於草稿
     const ho = typeof tkHandoffScan === 'function' ? tkHandoffScan()[SAN_KEY] : null;

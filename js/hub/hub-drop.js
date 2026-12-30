@@ -204,6 +204,9 @@ function _showDropResult(name, detected, text, entry) {
   } else if (toolkitFileKind(text)) {
     const k = toolkitFileKind(text);
     chip.removeAttribute('data-drop-kind');
+    // 本工具的檔案不是靠偵測規則判斷，「顯示判斷依據」展開是空的，直接隱藏（R10 O3）
+    if (dt) dt.style.display = 'none';
+    const dp = document.getElementById('drop-debug-panel'); if (dp) dp.classList.remove('open');
     if (k.kind === 'workspace') {
       chip.textContent = tr('drop.ws_found');
       actions.innerHTML = `<button class="da-primary" type="button" id="drop-ws-open">🗂️ ${_glEsc(tr('drop.ws_open'))}</button>`;

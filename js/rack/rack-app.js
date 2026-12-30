@@ -384,6 +384,12 @@
   function onKey(e) {
     if (e.key === 'Escape' && CAB.pick) { CAB.pick = null; render(); return; }
     if (e.key === 'Escape' && IMP) { IMP = null; render(); return; }
+    // Ctrl／⌘+Z 復原、Ctrl／⌘+Y 或 Shift+Z 重做（同拓樸設計頁）；輸入框內交給瀏覽器
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !/^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) {
+      const k = String(e.key).toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); return; }
+      if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); return; }
+    }
     if (!SEL || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;
     const it = R.items.find(x => x.id === SEL); if (!it) return;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delItem(it.id); return; }
@@ -587,12 +593,12 @@
       d.removed.map(x => [tr('rk.ver_removed'), 'rk-bad-txt', `${b(x.name)} ${esc(x.pos)}`]),
       d.moved.map(x => [tr('rk.ver_moved'), 'rk-warn-txt', `${b(x.name)} ${esc(x.from)} → ${esc(x.to)}`]),
       d.changed.map(x => [tr('rk.ver_changed'), 'rk-warn-txt', `${b(x.name)} ${esc(x.from)} → ${esc(x.to)}`]),
-      d.added.map(x => [tr('rk.ver_added'), 'rk-lv-info', `${b(x.name)} ${esc(x.pos)}`]),
+      d.added.map(x => [tr('rk.ver_added'), 'rk-ok-txt', `${b(x.name)} ${esc(x.pos)}`]),
       d.cabRemoved.map(c => [tr('rk.ver_cab_removed'), 'rk-bad-txt', `${ce(c.a)} ↔ ${ce(c.b)}`]),
-      d.cabAdded.map(c => [tr('rk.ver_cab_added'), 'rk-lv-info', `${ce(c.a)} ↔ ${ce(c.b)}`]),
+      d.cabAdded.map(c => [tr('rk.ver_cab_added'), 'rk-ok-txt', `${ce(c.a)} ↔ ${ce(c.b)}`]),
       d.racks.removed.map(n => [tr('rk.ver_rack_removed'), 'rk-bad-txt', b(n)]),
       d.racks.changed.map(x => [tr('rk.ver_rack_changed'), 'rk-warn-txt', `${b(x.name)} ${esc(rkChangeTxt(x))}`]),
-      d.racks.added.map(n => [tr('rk.ver_rack_added'), 'rk-lv-info', b(n)]));
+      d.racks.added.map(n => [tr('rk.ver_rack_added'), 'rk-ok-txt', b(n)]));
     box.innerHTML = `<h2>${esc(tr('rk.ver_title'))}</h2><p>${esc(T('rk.ver_sum', { file: VER.name, added: d.added.length, removed: d.removed.length, moved: d.moved.length, changed: d.changed.length, ca: d.cabAdded.length, cr: d.cabRemoved.length, rk: d.racks.added.length + d.racks.removed.length + d.racks.changed.length }))}`
       + (d.total ? ` <button type="button" class="btn btn-sm primary" data-rk-ver-wo>${esc(tr('rk.ver_wo'))}</button>` : '') + ` <button type="button" class="btn btn-sm" data-rk-ver-close>${esc(tr('rk.imp_clear'))}</button></p>`
       + (rows.length ? `<table class="rk-table"><tbody>${rows.map(r => `<tr><td class="${r[1]}">${esc(r[0])}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>` : `<p class="hint">${esc(tr('rk.ver_same'))}</p>`);
@@ -1073,7 +1079,7 @@
     $('rk-racks').addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
     document.addEventListener('keydown', onKey);
-    if (typeof tkShortcuts === 'function') tkShortcuts({});
+    if (typeof tkShortcuts === 'function') tkShortcuts({ search: ['#rk-cf-q'], extra: [['Ctrl / ⌘ + Z', 'undo'], ['Ctrl / ⌘ + Y', 'redo']] });
     if (/[?&]demo=1(?:&|$)/.test(location.search)) { R = M.demo(); SEL_RACK = R.racks[0].id; render(); return; }
     // 拓樸設計頁或交換器分析交來的設計檔（一次性 key）優先於草稿
     const ho = typeof tkHandoffScan === 'function' ? tkHandoffScan()[RACK_KEY] : null;
