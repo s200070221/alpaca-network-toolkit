@@ -207,9 +207,9 @@
     sw('cisco-mds9396t', 'Cisco', 'MDS 9396T (96×SFP)', 2, 'mds', 'fcswitch', [grp(96, 'sfp', 4, 4)], [300, 600], 18, 2, 6),
 
     // ── 配線、理線與其他 ──
-    { id: 'patch-24', kind: 'patch', vendor: '', name: 'Patch panel 24×RJ45', u: 1, depth: 'half', w: [0, 0], psu: 0, kg: 1.2, theme: 'generic', front: [{ t: 'ports', x: 20, y: 8, w: 410, h: 15, n: 24, kind: 'rj45', group: 6 }, { t: 'rect', x: 20, y: 27, w: 410, h: 9, color: '#e5e7eb', rx: 0.5 }], rear: [{ t: 'rect', x: 20, y: 6, w: 410, h: 32, color: '#2a2e33' }] },
-    { id: 'patch-48', kind: 'patch', vendor: '', name: 'Patch panel 48×RJ45', u: 2, depth: 'half', w: [0, 0], psu: 0, kg: 2, theme: 'generic', front: [{ t: 'ports', x: 20, y: 10, w: 410, h: 34, n: 48, kind: 'rj45', rows: 2, group: 6 }, { t: 'rect', x: 20, y: 50, w: 410, h: 9, color: '#e5e7eb', rx: 0.5 }], rear: [{ t: 'rect', x: 20, y: 6, w: 410, h: 74, color: '#2a2e33' }] },
-    { id: 'patch-lc24', kind: 'patch', vendor: '', name: 'Fiber patch 24×LC duplex', u: 1, depth: 'half', w: [0, 0], psu: 0, kg: 1.5, theme: 'generic', front: [{ t: 'ports', x: 20, y: 10, w: 410, h: 14, n: 24, kind: 'lc', group: 6 }], rear: [{ t: 'rect', x: 20, y: 6, w: 410, h: 32, color: '#2a2e33' }] },
+    { id: 'patch-24', kind: 'patch', vendor: '', name: 'Patch panel 24×RJ45', u: 1, depth: 'half', w: [0, 0], psu: 0, kg: 1.2, theme: 'generic', front: [{ t: 'ports', x: 20, y: 8, w: 410, h: 15, n: 24, kind: 'rj45', group: 6 }, { t: 'rect', x: 20, y: 27, w: 410, h: 9, color: '#e5e7eb', rx: 0.5 }], rear: [{ t: 'rect', x: 20, y: 6, w: 410, h: 32, color: '#2a2e33' }, { t: 'ports', x: 20, y: 8, w: 410, h: 15, n: 24, kind: 'rj45', group: 6 , frame: '#6b7280' }] },
+    { id: 'patch-48', kind: 'patch', vendor: '', name: 'Patch panel 48×RJ45', u: 2, depth: 'half', w: [0, 0], psu: 0, kg: 2, theme: 'generic', front: [{ t: 'ports', x: 20, y: 10, w: 410, h: 34, n: 48, kind: 'rj45', rows: 2, group: 6 }, { t: 'rect', x: 20, y: 50, w: 410, h: 9, color: '#e5e7eb', rx: 0.5 }], rear: [{ t: 'rect', x: 20, y: 6, w: 410, h: 74, color: '#2a2e33' }, { t: 'ports', x: 20, y: 10, w: 410, h: 34, n: 48, kind: 'rj45', rows: 2, group: 6 , frame: '#6b7280' }] },
+    { id: 'patch-lc24', kind: 'patch', vendor: '', name: 'Fiber patch 24×LC duplex', u: 1, depth: 'half', w: [0, 0], psu: 0, kg: 1.5, theme: 'generic', front: [{ t: 'ports', x: 20, y: 10, w: 410, h: 14, n: 24, kind: 'lc', group: 6 }], rear: [{ t: 'rect', x: 20, y: 6, w: 410, h: 32, color: '#2a2e33' }, { t: 'ports', x: 20, y: 10, w: 410, h: 14, n: 24, kind: 'lc', group: 6 , frame: '#6b7280' }] },
     { id: 'cablemgr-1u', kind: 'cablemgr', vendor: '', name: 'Cable manager 1U', u: 1, depth: 'half', w: [0, 0], psu: 0, kg: 1, theme: 'generic', front: [0, 1, 2, 3, 4].map(i => ({ t: 'rect', x: 18 + i * 88, y: 5, w: 64, h: 34, color: '#1b1e22', rx: 8 })), rear: [] },
     { id: 'cablemgr-2u', kind: 'cablemgr', vendor: '', name: 'Cable manager 2U', u: 2, depth: 'half', w: [0, 0], psu: 0, kg: 1.8, theme: 'generic', front: [0, 1, 2, 3, 4].map(i => ({ t: 'rect', x: 18 + i * 88, y: 8, w: 64, h: 72, color: '#1b1e22', rx: 10 })), rear: [] },
     { id: 'brush-1u', kind: 'cablemgr', vendor: '', name: 'Brush panel 1U', u: 1, depth: 'half', w: [0, 0], psu: 0, kg: 0.8, theme: 'generic', front: [{ t: 'grille', x: 10, y: 15, w: W - 20, h: 14, pat: 'slot', pitch: 1.4, color: '#111315', hole: '#2b2f34' }], rear: [] },
@@ -347,19 +347,20 @@
   }
   // 埠清單 → 埠群（RJ45 每 12 一組上下兩排；SFP 每 8 一組；QSFP 一或兩排）
   function portGroups(data, tBase) {
-    const byKind = { rj45: 0, sfp: 0, qsfp: 0 };
+    // names：各類型的埠名（依型號資料順序），機櫃圖埠對埠接線用（RK6）
+    const byKind = { rj45: 0, sfp: 0, qsfp: 0 }, names = { rj45: [], sfp: [], qsfp: [] };
     data.forEach(p => {
       const sp = String(p.speed || '').toUpperCase(), g = parseFloat(sp) * (/M$/.test(sp) ? 0.001 : 1) || 1;
       const fiber = p.media ? p.media !== 'copper' : null;
-      if (g >= 40) byKind.qsfp++;
-      else if (fiber === true || (fiber == null && g >= 10 && !(tBase && g === 10 && byKind.rj45 && !byKind.sfp))) byKind.sfp++;
-      else byKind.rj45++;
+      const k = g >= 40 ? 'qsfp' : (fiber === true || (fiber == null && g >= 10 && !(tBase && g === 10 && byKind.rj45 && !byKind.sfp))) ? 'sfp' : 'rj45';
+      byKind[k]++;
+      if (p.name) names[k].push(String(p.name));
     });
     const groups = [];
     if (byKind.rj45) groups.push(grp(byKind.rj45, 'rj45', byKind.rj45 > 8 ? 2 : 1, byKind.rj45 > 8 ? 12 : 0));
     if (byKind.sfp) groups.push(grp(byKind.sfp, 'sfp', byKind.sfp > 4 ? 2 : 1, byKind.sfp > 8 ? 8 : 0));
     if (byKind.qsfp) groups.push(grp(byKind.qsfp, 'qsfp', byKind.qsfp > 2 ? 2 : 1));
-    return { groups, byKind };
+    return { groups, byKind, names };
   }
   // 顯示用廠牌名稱（只有文字，id 仍用型號資料的廠牌鍵）
   const VENDOR_NAME = { cisco: 'Cisco', cisco_nxos: 'Cisco', arista: 'Arista', juniper: 'Juniper', comware: 'HPE', h3c: 'H3C', aruba: 'HPE Aruba', procurve: 'HPE Aruba', fortiswitch: 'Fortinet',
@@ -375,7 +376,7 @@
     const big = data.length > 48 || pg.byKind.qsfp > 4;
     // PoE 機型：最大功耗加上每個 RJ45 埠 15 W（上限 1500 W），推定值
     const poe = m.poe === true, wMax = (big ? 650 : 350) + (poe ? Math.min(1500, pg.byKind.rj45 * 15) : 0);
-    return { id: 'sw:' + vendor + ':' + m.value, kind: 'switch', vendor: vendorName(vendor), vkey: vendor, name: label || m.label || m.value, u, depth: 'full', w: [big ? 250 : 80, wMax], poe, psu: big || poe ? 2 : 1, kg: u * 7, theme: f.theme, family: fam, pnames: (ports || []).map(p => p.name).filter(Boolean).slice(0, 600),
+    return { id: 'sw:' + vendor + ':' + m.value, kind: 'switch', vendor: vendorName(vendor), vkey: vendor, name: label || m.label || m.value, u, depth: 'full', w: [big ? 250 : 80, wMax], poe, psu: big || poe ? 2 : 1, kg: u * 7, theme: f.theme, family: fam, pkinds: pg.names, pnames: (ports || []).map(p => p.name).filter(Boolean).slice(0, 600),
       front: famFront(u, groups, f), rear: famRear(u, f, big ? 2 : 1, big ? 5 : 2), est: true };
   }
 

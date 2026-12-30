@@ -6,7 +6,7 @@
   const M = () => window.RackModel;
   // 跨櫃串接建議代碼與等級
   const CODES = { fc_single: 'high', fc_same_rack: 'warn', iscsi_single: 'warn', iscsi_same_sw: 'warn', eth_same_sw: 'warn', fw_no_wan: 'warn',
-    no_egress: 'info', sw_one_rack: 'info', st_one_rack: 'info', cross_fiber: 'info', cross_fc: 'info', cross_patch: 'info' };
+    no_egress: 'info', sw_one_rack: 'info', st_one_rack: 'info', cross_fiber: 'info', cross_fc: 'info', cross_patch: 'info', patch_no_pair: 'warn', patch_full: 'warn' };
   const ORDER = { high: 0, warn: 1, info: 2 };
   const DAC_M = 5; // 跨櫃乙太／iSCSI 線長超過此值建議用光纖或 AOC
   const kindOf = it => ((M().specOf(it.model) || {}).kind) || '';
@@ -103,6 +103,16 @@
     const noPatch = new Set();
     runs.forEach(r => { const a = R.items.find(x => x.id === r.a.item), b = R.items.find(x => x.id === r.b.item); [a, b].forEach(x => { if (x && !hasPatch(x.rack)) noPatch.add(rackName(R, x.rack)); }); });
     if (noPatch.size) push('cross_patch', [...noPatch].join(', '), runs.length);
+    // 配線架（RK6）：接了設備卻沒有主幹線接到其他配線架 → 線出不去；任一面已用 ≥80% 埠 → 預留或加一片
+    R.items.filter(it => kindOf(it) === 'patch').forEach(pp => {
+      const E = ends[pp.id] || [], dev = E.filter(e => kindOf(e.peer) !== 'patch' && e.type !== 'trunk');
+      if (dev.length && !E.some(e => e.type === 'trunk' || kindOf(e.peer) === 'patch')) push('patch_no_pair', pp.name, dev.length, [pp.id]);
+      const total = M().faceNames(R, pp.id, 'front').reduce((a, l) => a + l.filter(Boolean).length, 0);
+      if (total) ['front', 'rear'].forEach(sd => {
+        const used = M().cablesOf(R).flatMap(c => [c.a, c.b]).filter(e => e.item === pp.id && M().sideOf(R, e) === sd).length;
+        if (used / total >= 0.8) push('patch_full', pp.name + (sd === 'rear' ? '(R)' : '(F)'), used + '/' + total, [pp.id]);
+      });
+    });
     return out.sort((a, b) => ORDER[a.level] - ORDER[b.level]);
   }
   // 防火牆設定產生器交接（_netAnalyzer_fwParsedModel，from:'rack'）：主機名稱與介面說明

@@ -120,7 +120,10 @@
     return s;
   }
   // 埠排：kind＝rj45｜sfp｜qsfp｜lc（光纖配線）｜sas｜usbc；rows＝1｜2（上下交錯，交換器常見）；n 為總數
+  // 埠對埠接線（RK6）：rack() 畫某台設備前設定 PORT_CTX = {names:[[…]], used:Set(小寫埠名), pick:'埠名', k}
+  let PORT_CTX = null;
   function ports(e, P) {
+    const names = PORT_CTX ? (PORT_CTX.names[PORT_CTX.k++] || []) : [];
     const n = e.n || 1, rows = e.rows || 1, per = Math.ceil(n / rows), gap = e.gap == null ? 0.9 : e.gap, grp = e.group || 0;
     const groups = grp ? Math.ceil(per / grp) - 1 : 0, gg = grp ? 2.2 : 0;
     const pw = (e.w - gap * (per - 1) - groups * gg) / per, ph = (e.h - gap * (rows - 1)) / rows;
@@ -128,6 +131,12 @@
     for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < per && i < n; c++, i++) {
       const x = e.x + c * (pw + gap) + (grp ? Math.floor(c / grp) * gg : 0), y = e.y + r * (ph + gap);
       s += port1(e.kind, x, y, pw, ph, r === 1, e, P);
+      // 有名稱的埠加透明熱區；已接線綠框、接線模式選中的第一個埠亮框
+      const nm = names[i];
+      if (nm) {
+        const lc = String(nm).toLowerCase(), on = PORT_CTX.pick && String(PORT_CTX.pick).toLowerCase() === lc, used = PORT_CTX.used && PORT_CTX.used.has(lc);
+        s += `<rect class="rk-port" x="${n2(x - 0.4)}" y="${n2(y - 0.4)}" width="${n2(pw + 0.8)}" height="${n2(ph + 0.8)}" fill="transparent"${on ? ' stroke="#38bdf8" stroke-width="1.4"' : used ? ' stroke="#22c55e" stroke-width="0.9"' : ''} data-rk-port="${xe(nm)}"><title>${xe(nm)}</title></rect>`;
+      }
     }
     return s;
   }
@@ -259,7 +268,9 @@
       }
       const y = yOf(it.u, it.h), mine = it.face === 'full' || it.face === view;
       s += `<g data-rk-item="${xe(it.id)}" class="rk-item${it.sel ? ' rk-sel' : ''}${it.bad ? ' rk-bad' : ''}" transform="translate(${n2(x0)},${n2(y)})">`;
-      if (mine) s += deviceInner(Object.assign({}, it.spec, { u: it.h }), it.face === 'full' ? view : 'front');
+      const pc = opt.ports && opt.ports[it.id];
+      if (mine && pc) PORT_CTX = { names: (it.face === 'full' ? pc.names[view] : pc.names.front) || [], used: pc.used, pick: pc.pick, k: 0 };
+      if (mine) { s += deviceInner(Object.assign({}, it.spec, { u: it.h }), it.face === 'full' ? view : 'front'); PORT_CTX = null; }
       else s += R(EAR, 0, BODY_W, heightMm(it.h), dark ? '#334155' : '#4b5563', { op: 0.35 }) + T(FACE_W / 2, heightMm(it.h) / 2 + 4, it.name, 11, '#cbd5e1', 'middle');
       if (mine && opt.names !== false) s += R(FACE_W - EAR - 150, 1.2, 148, 13, 'rgba(0,0,0,0.6)', { rx: 2 }) + T(FACE_W - EAR - 4, 11, it.name, 11, '#f9fafb', 'end', '600');
       if (it.bad) s += R(0.5, 0.5, FACE_W - 1, heightMm(it.h) - 1, 'none', { stroke: '#ef4444', sw: 2.2 });
@@ -289,7 +300,7 @@
     });
     return s + '</svg>';
   }
-  const CABLE_COLOR = { eth: '#60a5fa', iscsi: '#22c55e', fc: '#f97316', wan: '#c084fc', mgmt: '#facc15' };
+  const CABLE_COLOR = { eth: '#60a5fa', iscsi: '#22c55e', fc: '#f97316', wan: '#c084fc', mgmt: '#facc15', trunk: '#94a3b8' };
   // 直立 PDU：長條、插座（C13 為主、每 8 個一組 C19）與上方液晶
   function pduV(x, y, w, h, it) {
     let s = R(x, y, w, h, '#1f2226', { rx: 2, stroke: '#0b0c0e', sw: 0.6 }) + R(x + 3, y + 6, w - 6, 16, '#0f766e', { rx: 1 }) + T(x + w / 2, y + 17, it.label || 'PDU', 6, '#ecfeff', 'middle', '700');
