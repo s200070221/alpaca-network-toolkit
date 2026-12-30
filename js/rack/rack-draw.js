@@ -229,18 +229,21 @@
   // ── 機櫃圖 ── rack = {name,u}；items = [{id,name,u(底部),h,spec,face('front'|'rear'|'full'),sel,bad,side?}]
   // 視圖 view＝front｜rear：全深設備兩面都畫；半深設備只畫在自己那面，另一面畫淺色佔位（可放另一台半深）
   const RACK_RAIL = 22, RULER = 34, SIDE = 30, TOP = 40, BOT = 14;
-  function rackSize(rack) { const u = rack.u || 42; return { w: RULER * 2 + RACK_RAIL * 2 + FACE_W + SIDE * 2, h: TOP + BOT + u * U_MM, u }; }
+  // gutter 為真時右側多留跨櫃接線標籤欄（UX101）
+  const GUTTER = 200;
+  function rackSize(rack, gutter) { const u = rack.u || 42; return { w: RULER * 2 + RACK_RAIL * 2 + FACE_W + SIDE * 2 + (gutter ? GUTTER : 0), h: TOP + BOT + u * U_MM, u }; }
+  const hasCross = cables => (cables || []).some(c => !c.b);
   function rack(rk, items, view, o) {
-    const opt = o || {}, sz = rackSize(rk), u = sz.u, x0 = RULER + SIDE + RACK_RAIL, yOf = (uBottom, h) => TOP + (u - (uBottom + h - 1)) * U_MM;
+    const opt = o || {}, gut = hasCross(opt.cables), sz = rackSize(rk, gut), base = rackSize(rk).w, u = sz.u, x0 = RULER + SIDE + RACK_RAIL, yOf = (uBottom, h) => TOP + (u - (uBottom + h - 1)) * U_MM;
     const dark = !!opt.dark, frame = dark ? '#1f2937' : '#374151', inner = dark ? '#0b1220' : '#111827', txt = dark ? '#cbd5e1' : '#374151';
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n2(sz.w)} ${n2(sz.h)}" width="${n2(opt.width || sz.w * 0.62)}" data-rk-rack="${xe(rk.id || '')}" role="img" aria-label="${xe(rk.name)}">`;
-    s += T(sz.w / 2, 22, rk.name + (opt.title ? ' · ' + opt.title : ''), 20, txt, 'middle', '700');
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n2(sz.w)} ${n2(sz.h)}" width="${n2((opt.width || base * 0.62) * sz.w / base)}" data-rk-rack="${xe(rk.id || '')}" role="img" aria-label="${xe(rk.name)}">`;
+    s += T(base / 2, 22, rk.name + (opt.title ? ' · ' + opt.title : ''), 20, txt, 'middle', '700');
     s += R(RULER + SIDE, TOP - 6, FACE_W + RACK_RAIL * 2, u * U_MM + 12, frame, { rx: 3 });
     s += R(x0, TOP, FACE_W, u * U_MM, inner);
     // U 標尺（左右兩側）與每 U 的分隔線
     for (let i = 1; i <= u; i++) {
       const y = TOP + (u - i) * U_MM;
-      s += T(RULER - 4, y + U_MM / 2 + 5, String(i), 14, txt, 'end') + T(sz.w - RULER + 4, y + U_MM / 2 + 5, String(i), 14, txt);
+      s += T(RULER - 4, y + U_MM / 2 + 5, String(i), 14, txt, 'end') + T(base - RULER + 4, y + U_MM / 2 + 5, String(i), 14, txt);
       s += L(x0, y, x0 + FACE_W, y, dark ? '#1e293b' : '#1f2937', 0.4);
       s += `<rect x="${x0}" y="${n2(y)}" width="${FACE_W}" height="${n2(U_MM)}" fill="transparent" data-rk-u="${i}"/>`;
     }
@@ -250,7 +253,7 @@
       if (it.side) {
         // 0U 側邊設備（直立 PDU）：只在背面視圖畫在機櫃兩側
         if (view !== 'rear') return;
-        const x = it.side === 'left' ? RULER + 2 : sz.w - RULER - SIDE + 2, h = u * U_MM * 0.92, y = TOP + u * U_MM * 0.04;
+        const x = it.side === 'left' ? RULER + 2 : base - RULER - SIDE + 2, h = u * U_MM * 0.92, y = TOP + u * U_MM * 0.04;
         s += `<g data-rk-item="${xe(it.id)}" class="rk-item${it.sel ? ' rk-sel' : ''}">` + pduV(x, y, SIDE - 4, h, it) + '</g>';
         return;
       }
@@ -267,16 +270,21 @@
       s += '</g>';
     });
     // 機櫃接線（RK5）：opt.cables [{a:{u,h}, b:{u,h}|null, type, label, hl}]；同櫃畫在機櫃右側導軌外的彎線（依序分道），
-    // 跨櫃（b 為 null）在設備左側畫短線與「→ 對端」標籤
+    // 跨櫃（b 為 null）從設備右緣拉虛線到右側標籤欄，標籤畫在欄內不蓋住設備（UX101）；同一台多筆依序往下排
     const lanes = Math.max(1, Math.floor((SIDE + RACK_RAIL - 6) / 5));
+    const stack = Object.create(null);
     (opt.cables || []).forEach((c, i) => {
       const col = CABLE_COLOR[c.type] || CABLE_COLOR.eth, wdt = c.hl ? 2.6 : 1.4, mid = e => yOf(e.u, e.h) + heightMm(e.h) / 2;
       if (c.b) {
         const xa = x0 + FACE_W - EAR, xl = x0 + FACE_W + 4 + (i % lanes) * 5, ya = mid(c.a), yb = mid(c.b);
         s += `<path d="M${n2(xa)} ${n2(ya)} H${n2(xl)} V${n2(yb)} H${n2(xa)}" fill="none" stroke="${col}" stroke-width="${wdt}" opacity=".9" data-rk-cable="${xe(c.id || '')}"/>`;
       } else {
-        const y = yOf(c.a.u, c.a.h) + 2, xs = x0 + EAR + 2;
-        s += `<g data-rk-cable="${xe(c.id || '')}">${R(xs, y, 4, heightMm(c.a.h) - 4, col)}${R(xs + 6, y, Math.min(240, 8 + String(c.label || '').length * 7.4), 15, 'rgba(0,0,0,0.7)', { rx: 2 })}${T(xs + 10, y + 11.5, c.label || '', 12, col, 'start', '700')}</g>`;
+        const key = c.a.u + ':' + c.a.h, k = stack[key] = (stack[key] || 0) + 1;
+        const y = yOf(c.a.u, c.a.h) + 2 + (k - 1) * 17, xd = x0 + FACE_W - EAR, gx = base + 4;
+        let lab = String(c.label || ''); if (lab.length > 25) lab = lab.slice(0, 24) + '…';
+        s += `<g data-rk-cable="${xe(c.id || '')}" data-rk-cross="1">${c.title ? `<title>${xe(c.title)}</title>` : ''}${R(xd - 4, y, 4, 13, col)}`
+          + `<path d="M${n2(xd)} ${n2(y + 7)} H${n2(gx)}" fill="none" stroke="${col}" stroke-width="${wdt}" stroke-dasharray="4 3" opacity=".85"/>`
+          + `${R(gx, y, Math.min(GUTTER - 8, 10 + lab.length * 7.2), 15, 'rgba(0,0,0,0.75)', { rx: 2 })}${T(gx + 4, y + 11.5, lab, 12, col, 'start', '700')}</g>`;
       }
     });
     return s + '</svg>';
@@ -296,7 +304,7 @@
 
   // SVG 座標 y 對應的 U（拖曳用）；超出範圍時夾在 1～u
   const uAt = (rk, y) => Math.max(1, Math.min(rk.u || 42, (rk.u || 42) - Math.floor((y - TOP) / U_MM)));
-  const api = { device, deviceInner, rack, rackSize, uAt, heightMm, CABLE_COLOR, THEMES, U_MM, FACE_W, EAR, BODY_W };
+  const api = { device, deviceInner, rack, rackSize, hasCross, uAt, heightMm, CABLE_COLOR, THEMES, U_MM, FACE_W, EAR, BODY_W };
   if (typeof window !== 'undefined') window.RackDraw = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

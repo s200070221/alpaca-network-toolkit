@@ -203,9 +203,15 @@
     const r = G.redundancy(S), items = [];
     // 機櫃設計器帶來的 ISL（RK5）
     isl.forEach(x => items.push([x.code === 'isl_cross' ? 'high' : 'info', T('sn.' + x.code, { a: x.a.switch, pa: x.a.port, b: x.b.switch, pb: x.b.port, fa: x.fa, fb: x.fb })]));
-    r.hosts.forEach(h => { if (!h.a && !h.b) items.push(['high', T('sn.rd_host_none', { name: h.name })]); else if (!h.a || !h.b) items.push(['warn', T('sn.rd_host', { name: h.name, fab: h.a ? 'A' : 'B' })]); });
-    r.targets.forEach(t => { if (!t.a && !t.b) items.push(['high', T('sn.rd_tgt_none', { name: t.name })]); else if (!t.a || !t.b) items.push(['warn', T('sn.rd_tgt', { name: t.name, fab: t.a ? 'A' : 'B' })]); });
-    $('sn-redund').innerHTML = items.length ? items.slice(0, 500).map(x => `<li class="${x[0]}"><span class="sn-lv">${esc(tr('sn.lv_' + x[0]))}</span>${esc(x[1])}</li>`).join('') : `<li class="sn-ok">${esc(tr('sn.rd_ok'))}</li>`;
+    // 完全沒填 WWPN 的主機／儲存（機櫃帶入後常見）合併成一條待填提示，不逐台列高風險（UX101）
+    const noW = v => !String(v || '').trim(), emptyH = [], emptyT = [];
+    S.hosts.forEach((h, i) => { if (noW(h.wwpnA) && noW(h.wwpnB)) emptyH.push(i); });
+    S.targets.forEach((t, i) => { if (![].concat(t.portsA || [], t.portsB || []).some(x => !noW(x.wwpn))) emptyT.push(i); });
+    r.hosts.forEach((h, i) => { if (emptyH.includes(i)) return; if (!h.a && !h.b) items.push(['high', T('sn.rd_host_none', { name: h.name })]); else if (!h.a || !h.b) items.push(['warn', T('sn.rd_host', { name: h.name, fab: h.a ? 'A' : 'B' })]); });
+    r.targets.forEach((t, i) => { if (emptyT.includes(i)) return; if (!t.a && !t.b) items.push(['high', T('sn.rd_tgt_none', { name: t.name })]); else if (!t.a || !t.b) items.push(['warn', T('sn.rd_tgt', { name: t.name, fab: t.a ? 'A' : 'B' })]); });
+    const go = emptyH.length ? `data-sn-h="${emptyH[0]}:wwpnA"` : emptyT.length ? `data-sn-t="${emptyT[0]}:portsA"` : '';
+    const need = go ? `<li class="info"><span class="sn-lv">${esc(tr('sn.lv_info'))}</span>${esc(T('sn.rd_need_wwpn', { h: emptyH.length, t: emptyT.length }))} <button type="button" class="btn btn-sm" data-sn-go-w='${go}'>${esc(tr('sn.rd_go'))}</button></li>` : '';
+    $('sn-redund').innerHTML = need + (items.length ? items.slice(0, 500).map(x => `<li class="${x[0]}"><span class="sn-lv">${esc(tr('sn.lv_' + x[0]))}</span>${esc(x[1])}</li>`).join('') : need ? '' : `<li class="sn-ok">${esc(tr('sn.rd_ok'))}</li>`);
   }
   const genInput = f => ({ fabric: f.id, vendor: f.vendor, cfgName: f.cfgName, vsan: f.vsan, style: S.style, pattern: S.pattern, hosts: S.hosts, targets: S.targets });
   // 單一 fabric 的輸出：有帶入的現有設定且勾選時改為增量指令（SanGen.incremental）
@@ -379,6 +385,12 @@
     $('sn-file').addEventListener('change', e => { loadConfigFile(e.target.files[0]); e.target.value = ''; });
     $('sn-audit').addEventListener('click', e => { const b = e.target.closest('[data-sn-jump]'); if (b) jumpTo(b.getAttribute('data-sn-jump')); });
     $('sn-to-gen').addEventListener('click', toGen);
+    // 待填 WWPN 提示的「前往填寫」：聚焦第一個空白的 WWPN 欄位
+    $('sn-redund').addEventListener('click', e => {
+      const b = e.target.closest('[data-sn-go-w]'); if (!b) return;
+      const m = /^data-sn-([ht])="(\d+):(wwpnA|portsA)"$/.exec(b.getAttribute('data-sn-go-w')); if (!m) return;
+      const el = document.querySelector(`[data-sn-${m[1]}="${m[2]}:${m[3]}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); }
+    });
     $('sn-fabrics').addEventListener('change', e => { const k = e.target.getAttribute('data-sn-fab'); if (k) editFab(k, e.target.value); });
     $('sn-style').addEventListener('change', e => { S.style = e.target.value === 'simt' ? 'simt' : 'sist'; saveDraft(); renderGen(); });
     $('sn-pattern').addEventListener('change', e => { const v = e.target.value.trim(); if (!v || /^[A-Za-z0-9_${}^-]{1,64}$/.test(v)) S.pattern = v; else say('sn.bad_pattern', null, true); saveDraft(); renderGen(); });

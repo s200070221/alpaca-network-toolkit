@@ -77,7 +77,7 @@ input[type=text],input[type=number],input[type=search],select{border:1px solid v
 .rk-tabs{margin:8px 0;max-width:100%;overflow-x:auto}
 #rk-pt-svg{overflow-x:auto}#rk-pt-svg svg{display:block}
 #rk-pt-warn li{margin:2px 0}#rk-pt-warn .rk-lv-info{color:var(--dim)}
-#rk-ad-cross li{margin:2px 0}#rk-ad-cross .rk-lv-info{color:var(--dim)}.rk-ad-dev{margin:4px 0;border:1px solid var(--border);border-radius:6px;padding:4px 8px}.rk-ad-pre{white-space:pre-wrap;font-family:var(--tk-mono);font-size:12px;margin:6px 0}
+.rk-mono{font-family:var(--tk-mono);font-size:12px}#rk-ad-cross li{margin:2px 0}#rk-ad-cross .rk-ad-go{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline dotted}#rk-ad-cross .rk-lv-info{color:var(--dim)}.rk-ad-dev{margin:4px 0;border:1px solid var(--border);border-radius:6px;padding:4px 8px}.rk-ad-pre{white-space:pre-wrap;font-family:var(--tk-mono);font-size:12px;margin:6px 0}
 [data-rk-pt-sel]{cursor:pointer}
 .rk-tag{display:inline-block;font-size:.8em;padding:0 6px;border-radius:8px;background:rgba(245,158,11,.2)}
 #rk-cables{max-height:50vh;overflow:auto}
@@ -166,6 +166,12 @@ a{color:var(--accent)}
         <h2 data-rk-i18n="rk.ad_cross_title"></h2>
         <ul id="rk-ad-cross"></ul>
         <h2 data-rk-i18n="rk.ad_dev_title"></h2>
+        <div class="row">
+          <label class="hint"><input type="checkbox" id="rk-ad-only" checked> <span data-rk-i18n="rk.ad_only_cabled"></span></label>
+          <button type="button" class="btn btn-sm" id="rk-ad-exp" data-rk-i18n="rk.ad_expand"></button>
+          <button type="button" class="btn btn-sm" id="rk-ad-col" data-rk-i18n="rk.ad_collapse"></button>
+          <span class="hint" id="rk-ad-hidden"></span>
+        </div>
         <div id="rk-ad-devs"></div>
       </div>
       <div id="rk-tab-rack">
@@ -196,6 +202,12 @@ a{color:var(--accent)}
         <h2 data-rk-i18n="rk.cables_title"></h2>
         <div class="row"><span class="hint" id="rk-cables-sum"></span><button type="button" class="btn btn-sm" id="rk-cables-csv" data-rk-i18n="rk.cables_csv"></button></div>
         <p class="hint" data-rk-i18n="rk.cables_hint"></p>
+        <div class="row rk-cab-filter">
+          <label class="hint"><span data-rk-i18n="rk.cab_f_rack"></span> <select id="rk-cf-rack"></select></label>
+          <label class="hint"><span data-rk-i18n="rk.cab_f_type"></span> <select id="rk-cf-type"></select></label>
+          <input type="search" id="rk-cf-q" maxlength="64" data-rk-i18n-ph="rk.cab_f_search" aria-label="">
+          <span class="hint" id="rk-cf-shown"></span>
+        </div>
         <div id="rk-cables"></div>
       </div>
       </div>

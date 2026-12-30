@@ -424,6 +424,15 @@
     });
     return out;
   }
+  // 配線表篩選與標籤（UX101）：類型為機櫃接線的實際類型，拓樸連線為 link、SAN 連線為 fc
+  const runType = r => r.type || (r.fc ? 'fc' : 'link');
+  function filterRuns(runs, f) {
+    const o = f || {}, q = lcs(o.q).trim();
+    return runs.filter(r => (!o.rack || r.rackA === o.rack || r.rackB === o.rack) && (!o.type || runType(r) === o.type)
+      && (!q || [r.a.host, r.a.port, r.b.host, r.b.port].some(x => lcs(x).includes(q))));
+  }
+  const cableNo = i => 'C' + String(i + 1).padStart(3, '0');
+  const cableLabel = (i, r) => `${cableNo(i)} ${r.a.pos} ${r.a.host} ${r.a.port} ↔ ${r.b.pos} ${r.b.host} ${r.b.port}`.replace(/\s+/g, ' ').trim();
   // 長度彙總：[{m, n}]（m 為 null＝需現場量測）
   function lengthSummary(runs) {
     const c = new Map(); runs.forEach(r => c.set(r.m, (c.get(r.m) || 0) + 1));
@@ -452,6 +461,6 @@
     return R;
   }
 
-  const api = { MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, FEED_V, FEED_A, DERATE, KG_MIN, KG_MAX, WATT_MAX, HEAVY_KG, itemPower, rackPower, rackWeight, powerRows, pendingHosts, orphanItems, topoDevices, cableLinks, rackRoles, posOf, FEED_TYPES, TOPO_VENDORS, CABLE_TYPES, MAX_CABLES, PORT_RE, portChoices, suggestPort, defaultCableType, addCable, removeCable, itemCableRuns, cablesOf, okSrc, okOutlets, psuOf, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
+  const api = { MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, FEED_V, FEED_A, DERATE, KG_MIN, KG_MAX, WATT_MAX, HEAVY_KG, itemPower, rackPower, rackWeight, powerRows, pendingHosts, orphanItems, topoDevices, cableLinks, rackRoles, posOf, FEED_TYPES, TOPO_VENDORS, CABLE_TYPES, MAX_CABLES, PORT_RE, portChoices, suggestPort, runType, filterRuns, cableNo, cableLabel, defaultCableType, addCable, removeCable, itemCableRuns, cablesOf, okSrc, okOutlets, psuOf, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
   if (typeof window !== 'undefined') window.RackModel = api;
 })();

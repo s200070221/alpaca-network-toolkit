@@ -68,37 +68,37 @@
 
   // 跨櫃串接建議：[{code, level, name, detail}]
   function crossAdvice(R) {
-    const ends = endsOf(R), out = [], push = (code, name, detail) => out.push({ code, level: CODES[code], name: String(name || ''), detail: detail == null ? '' : String(detail) });
+    const ends = endsOf(R), out = [], push = (code, name, detail, ids) => out.push({ code, level: CODES[code], name: String(name || ''), detail: detail == null ? '' : String(detail), ids: (ids || []).slice(0, 50) });
     const multi = R.racks.length >= 2, roles = M().rackRoles(R);
     R.items.forEach(it => {
       const k = kindOf(it), E = ends[it.id] || [];
       if (k !== 'server' && k !== 'storage') return;
       const fcSw = [...new Set(E.filter(e => e.type === 'fc' && kindOf(e.peer) === 'fcswitch').map(e => e.peer.id))];
-      if (fcSw.length === 1) push('fc_single', it.name, E.find(e => e.peer.id === fcSw[0]).peer.name);
+      if (fcSw.length === 1) push('fc_single', it.name, E.find(e => e.peer.id === fcSw[0]).peer.name, [it.id]);
       const isc = E.filter(e => e.type === 'iscsi' && isSw(kindOf(e.peer)));
-      if (isc.length === 1) push('iscsi_single', it.name, isc[0].peer.name);
-      else if (isc.length >= 2 && new Set(isc.map(e => e.peer.id)).size === 1) push('iscsi_same_sw', it.name, isc[0].peer.name);
+      if (isc.length === 1) push('iscsi_single', it.name, isc[0].peer.name, [it.id]);
+      else if (isc.length >= 2 && new Set(isc.map(e => e.peer.id)).size === 1) push('iscsi_same_sw', it.name, isc[0].peer.name, [it.id]);
       const eth = E.filter(e => e.type === 'eth' && kindOf(e.peer) === 'switch');
-      if (eth.length >= 2 && new Set(eth.map(e => e.peer.id)).size === 1) push('eth_same_sw', it.name, eth[0].peer.name);
+      if (eth.length >= 2 && new Set(eth.map(e => e.peer.id)).size === 1) push('eth_same_sw', it.name, eth[0].peer.name, [it.id]);
     });
     // FC 交換器兩台以上都在同一櫃
     const fcs = R.items.filter(it => kindOf(it) === 'fcswitch');
-    if (multi && fcs.length >= 2 && new Set(fcs.map(x => x.rack)).size === 1) push('fc_same_rack', rackName(R, fcs[0].rack), fcs.length);
+    if (multi && fcs.length >= 2 && new Set(fcs.map(x => x.rack)).size === 1) push('fc_same_rack', rackName(R, fcs[0].rack), fcs.length, fcs.map(x => x.id));
     // 有伺服器的櫃 ≥2 但交換器全在同一櫃；儲存 ≥2 台全在同一櫃
     const sws = R.items.filter(it => kindOf(it) === 'switch'), srvRacks = new Set(R.items.filter(it => kindOf(it) === 'server').map(x => x.rack));
-    if (sws.length >= 2 && srvRacks.size >= 2 && new Set(sws.map(x => x.rack)).size === 1) push('sw_one_rack', rackName(R, sws[0].rack), sws.length);
+    if (sws.length >= 2 && srvRacks.size >= 2 && new Set(sws.map(x => x.rack)).size === 1) push('sw_one_rack', rackName(R, sws[0].rack), sws.length, sws.map(x => x.id));
     const sts = R.items.filter(it => kindOf(it) === 'storage');
-    if (multi && sts.length >= 2 && new Set(sts.map(x => x.rack)).size === 1) push('st_one_rack', rackName(R, sts[0].rack), sts.length);
+    if (multi && sts.length >= 2 && new Set(sts.map(x => x.rack)).size === 1) push('st_one_rack', rackName(R, sts[0].rack), sts.length, sts.map(x => x.id));
     // 防火牆與對外線路
     const fws = R.items.filter(it => kindOf(it) === 'firewall'), wans = R.items.filter(it => kindOf(it) === 'wan');
-    fws.forEach(fw => { if (wans.length && !(ends[fw.id] || []).some(e => e.type === 'wan' || kindOf(e.peer) === 'wan')) push('fw_no_wan', fw.name); });
-    if (fws.length && !Object.keys(roles).some(id => roles[id].egress)) push('no_egress', fws[0].name);
+    fws.forEach(fw => { if (wans.length && !(ends[fw.id] || []).some(e => e.type === 'wan' || kindOf(e.peer) === 'wan')) push('fw_no_wan', fw.name, '', [fw.id]); });
+    if (fws.length && !Object.keys(roles).some(id => roles[id].egress)) push('no_egress', fws[0].name, '', [fws[0].id]);
     // 跨櫃線路：乙太／iSCSI 超過 DAC 長度、FC 跨櫃、兩端機櫃都沒有配線架
     const runs = M().itemCableRuns(R).filter(r => r.cross);
     const far = runs.filter(r => (r.type === 'eth' || r.type === 'iscsi') && r.raw != null && r.raw > DAC_M);
-    if (far.length) push('cross_fiber', '', far.length);
+    if (far.length) push('cross_fiber', '', far.length, [far[0].a.item]);
     const fcx = runs.filter(r => r.type === 'fc');
-    if (fcx.length) push('cross_fc', '', fcx.length);
+    if (fcx.length) push('cross_fc', '', fcx.length, [fcx[0].a.item]);
     const hasPatch = rk => R.items.some(it => it.rack === rk && kindOf(it) === 'patch');
     const noPatch = new Set();
     runs.forEach(r => { const a = R.items.find(x => x.id === r.a.item), b = R.items.find(x => x.id === r.b.item); [a, b].forEach(x => { if (x && !hasPatch(x.rack)) noPatch.add(rackName(R, x.rack)); }); });
