@@ -759,7 +759,7 @@
     $('rk-ad-cross').innerHTML = cross.length ? cross.map(w => `<li class="${cls(w.level)}">${lv(w.level)}${w.ids && w.ids.length ? `<button type="button" class="rk-ad-go" data-rk-ad-go="${esc(w.ids[0])}">${txt(w)}</button>` : txt(w)}${flipBtn(w)}</li>`).join('')
       : `<li class="hint">${esc(tr(M.cablesOf(R).length ? 'rk.ad_none' : 'rk.ad_no_cables'))}</li>`;
     // 單點故障總覽（RK8 N1）
-    const ov = window.RackImpact.overview(R), nmOf = id => { const it = R.items.find(x => x.id === id); return it ? it.name + ' ' + tkParen(M.posOf ? M.posOf(R, it) : '') : ''; };
+    const ov = window.RackImpact.overview(R), nmOf = id => { const it = R.items.find(x => x.id === id); return it ? it.name + tkParen(M.posOf ? M.posOf(R, it) : '') : ''; };
     $('rk-ad-spof').innerHTML = ov.length ? `<table class="rk-table"><thead><tr><th>${esc(tr('rk.spof_item'))}</th><th>${esc(tr('rk.spof_down'))}</th><th>${esc(tr('rk.spof_deg'))}</th><th></th></tr></thead><tbody>`
       + ov.map(x => `<tr><td>${esc(x.t.item ? nmOf(x.t.item) : T('rk.spof_feed', { f: x.t.feed }))}</td><td class="${x.down ? 'rk-bad-txt' : 'hint'}">${x.down}</td><td class="${x.degraded ? 'rk-warn-txt' : 'hint'}">${x.degraded}</td>`
         + `<td><button type="button" class="btn btn-sm" ${x.t.item ? `data-rk-imp-item="${esc(x.t.item)}"` : `data-rk-imp-feed="${x.t.feed === 'B' ? 'B' : 'A'}"`}>${esc(tr('rk.spof_view'))}</button></td></tr>`).join('') + '</tbody></table>'

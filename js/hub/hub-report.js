@@ -132,7 +132,7 @@ function _hsRackLines(k) {
   if (k.kgBad.length) L.push('- ' + tr('hs.rack_kg').replace('{list}', k.kgBad.join(tr('hs.sep'))));
   if (k.upsHigh.length) L.push('- ' + tr('hs.rack_ups').replace('{list}', k.upsHigh.map(u => `${u.name} ${u.pct}%`).join(tr('hs.sep'))));
   if (k.single) L.push('- ' + tr('hs.rack_single').replace('{n}', k.single));
-  const sp = k.feeds.map(f => tr('hs.rack_feed').replace('{f}', f)).concat(k.spof);
+  const sp = k.feeds.map(f => tr('hs.rack_feed').replace('{f}', f)).concat(k.spof.map(n => n.replace(/^(.+) @(.+)$/, (m, a, b) => a + tkParen(b))));
   if (sp.length) L.push('- ' + tr('hs.rack_spof').replace('{list}', sp.join(tr('hs.sep'))));
   L.push('', tr('hs.rack_note').replace('{time}', k.ts ? tkDateTime(k.ts, true) : '—'));
   return L.map(_hsMdLine);

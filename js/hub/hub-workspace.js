@@ -24,15 +24,15 @@ const WS_KEYS = [
   { key: '_netAnalyzer_intelSources', tool: 'log_analyzer', group: 'settings', json: true }, { key: '_netAnalyzer_intelLastCounts', tool: 'log_analyzer', group: 'settings', json: true }, { key: 'intel_builder_lang', tool: 'log_analyzer', group: 'settings' }, { key: '_netAnalyzer_lsTrusted', tool: 'log_analyzer', group: 'settings', json: true },
   { key: 'switch_analyzer_health_history_v1', tool: 'switch_analyzer', group: 'history', json: true },
   { key: 'firewall_analyzer_health_history_v1', tool: 'firewall_analyzer', group: 'history', json: true },
-  { key: '_netAnalyzer_summaries', tool: 'common', group: 'history', json: true }, { key: '_netAnalyzer_unstableLinks', tool: 'switch_analyzer', group: 'history', json: true }, { key: '_netAnalyzer_designSummary', tool: 'switch_config_generator', group: 'history', json: true }, { key: '_netAnalyzer_rackSummary', tool: 'switch_config_generator', group: 'history', json: true }, { key: '_netAnalyzer_activityHistory', tool: 'common', group: 'history', json: true },
+  { key: '_netAnalyzer_summaries', tool: 'common', group: 'history', json: true }, { key: '_netAnalyzer_unstableLinks', tool: 'switch_analyzer', group: 'history', json: true }, { key: '_netAnalyzer_designSummary', tool: 'topology_designer', group: 'history', json: true }, { key: '_netAnalyzer_rackSummary', tool: 'rack_designer', group: 'history', json: true }, { key: '_netAnalyzer_activityHistory', tool: 'common', group: 'history', json: true },
   { key: '_netAnalyzer_anonHistory', tool: 'config_anonymizer', group: 'history', json: true },
   { key: '_netAnalyzer_achievements', tool: 'common', group: 'history', json: true },
   { key: '_netAnalyzer_tourSeen', tool: 'common', group: 'settings', json: true },
   { key: 'cw_templates', tool: 'switch_config_generator', group: 'content', json: true },
   // 拓樸設計頁草稿（XN209，使用者勾選才有）：名稱、型號、埠與 VLAN，含主機名稱
-  { key: 'topo_designer_draft', tool: 'switch_config_generator', group: 'content', json: true }, { key: 'rk_draft', tool: 'switch_config_generator', group: 'content', json: true }, { key: 'san_draft', tool: 'switch_config_generator', group: 'content', json: true },
+  { key: 'topo_designer_draft', tool: 'topology_designer', group: 'content', json: true }, { key: 'rk_draft', tool: 'rack_designer', group: 'content', json: true }, { key: 'san_draft', tool: 'fc_san_tool', group: 'content', json: true },
   // 拓樸設計頁自己記住的介面語言（含彩蛋語言，UX53）
-  { key: 'topo_designer_lang', tool: 'switch_config_generator', group: 'settings' },
+  { key: 'topo_designer_lang', tool: 'topology_designer', group: 'settings' },
   { key: 'cw_section_templates', tool: 'switch_config_generator', group: 'content', json: true },
   { key: 'cw_draft', tool: 'switch_config_generator', group: 'content', json: true },
 ];
