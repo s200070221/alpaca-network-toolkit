@@ -148,6 +148,19 @@
     if (u > 1) out.push({ t: 'fan', x: W / 2 - 60, y: 8, w: 56, h: 56, n: 1 });
     return out;
   }
+  // 外接電池箱：前面整片格柵＋狀態燈與型號文字，背面為電池連接器（輸入／串接輸出）與斷路器；不耗電（w 0）。for＝搭配的 UPS 機型 id
+  function battery(id, vendor, name, theme, lay, kg, forIds) {
+    const h = H(2), front = [{ t: 'grille', x: 4, y: 4, w: W - 8, h: h - 8, pat: lay.pat || 'slot' }];
+    if (lay.accent) front.push({ t: 'rect', x: 4, y: 4, w: 3, h: h - 8, color: lay.accent });
+    front.push({ t: 'rect', x: W - 92, y: h - 18, w: 84, h: 12, color: '#111315', rx: 2 }, { t: 'led', x: W - 84, y: h - 12, color: '#22c55e' }, { t: 'label', x: W - 12, y: h - 9.5, text: lay.model, size: 3, anchor: 'end', color: '#cbd5e1' });
+    const rear = [
+      { t: 'rect', x: 40, y: 22, w: 46, h: 36, color: '#111827', rx: 3 }, { t: 'label', x: 63, y: 64, text: 'IN', size: 3, anchor: 'middle', color: '#9ca3af' },
+      { t: 'rect', x: 110, y: 22, w: 46, h: 36, color: '#111827', rx: 3 }, { t: 'label', x: 133, y: 64, text: 'OUT', size: 3, anchor: 'middle', color: '#9ca3af' },
+      { t: 'rect', x: W - 90, y: 24, w: 30, h: 30, color: '#1f2937', rx: 2, stroke: true }, { t: 'rect', x: W - 81, y: 32, w: 12, h: 14, color: '#e5e7eb', rx: 1 },
+      { t: 'grille', x: 180, y: 12, w: 160, h: h - 24, pat: 'slot' },
+    ];
+    return { id, kind: 'ups', vendor, name, u: 2, depth: 'full', w: [0, 0], psu: 0, kg, theme, battery: true, for: forIds, front, rear };
+  }
   // w：[自身耗電（典型）, 額定輸出 W]；itemPower 只算典型（RK3）
   function ups(id, vendor, name, u, theme, lay, outlets, w, kg) {
     return { id, kind: 'ups', vendor, name, u, depth: 'full', w, psu: 0, kg, theme, front: upsFront(u, lay), rear: upsRear(u, outlets) };
@@ -215,6 +228,12 @@
     ups('eaton-9px3000', 'Eaton', '9PX 3000 (9PX3000IRT2U, online)', 2, 'eaton', { panel: 'left', lcd: '#bfdbfe', pat: 'slot', btns: 4, accent: '#9ca3af', model: '9PX 3000' }, 9, [160, 3000], 31),
     ups('vertiv-gxt5-3000', 'Vertiv', 'Liebert GXT5-3000IRT2UXL (online)', 2, 'vertiv', { panel: 'center', lcd: '#5eead4', pat: 'mesh', btns: 4, model: 'GXT5 3000' }, 8, [170, 3000], 31),
     ups('cyberpower-ol3000', 'CyberPower', 'OL3000ERTXL2U (online)', 2, 'cyberpower', { panel: 'right', lcd: '#60a5fa', pat: 'dot', btns: 4, model: 'OL3000' }, 8, [180, 2700], 28),
+    // 外接電池箱（2U，搭配上面的長效型 UPS；重量為典型值）
+    battery('apc-srt96rmbp', 'APC', 'SRT96RMBP battery pack (SRT 3000)', 'apc', { pat: 'dot', model: 'SRT96RMBP' }, 43, ['apc-srt3000rmxli']),
+    battery('eaton-5pxebm72g2', 'Eaton', '5PX EBM 72V G2 (5PXEBM72RT2UG2)', 'eaton', { pat: 'hex', accent: '#6b7280', model: '5PX EBM 72V' }, 32, ['eaton-5px3000g2']),
+    battery('eaton-9pxebm72', 'Eaton', '9PX EBM 72V (9PXEBM72RT2U)', 'eaton', { pat: 'slot', accent: '#9ca3af', model: '9PX EBM 72V' }, 32, ['eaton-9px3000']),
+    battery('vertiv-gxt5-ebc72', 'Vertiv', 'Liebert GXT5 battery cabinet 72V (GXT5-EBC72VRT2U)', 'vertiv', { pat: 'mesh', model: 'GXT5 EBC 72V' }, 31, ['vertiv-gxt5-3000']),
+    battery('cyberpower-bp72v-2u', 'CyberPower', 'External battery pack 72V 2U (OL3000ERTXL2U)', 'cyberpower', { pat: 'dot', model: 'BP 72V' }, 33, ['cyberpower-ol3000']),
     { id: 'tray-1u', kind: 'tray', vendor: '', name: 'Shelf 1U', u: 1, depth: 'full', w: [0, 0], psu: 0, kg: 3, theme: 'generic', front: [{ t: 'rect', x: 0, y: 34, w: W, h: 9, color: '#1f2328' }], rear: [{ t: 'rect', x: 0, y: 34, w: W, h: 9, color: '#1f2328' }] },
     { id: 'pdu-v', kind: 'pdu', vendor: '', name: 'Vertical PDU (0U)', u: 0, side: true, depth: 'full', w: [10, 20], psu: 0, kg: 6, theme: 'generic', front: [], rear: [] },
   ];
