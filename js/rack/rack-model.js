@@ -670,7 +670,7 @@
     add('R1', 'sw:cisco:c9300-48', 'core-sw1', 40, { host: 'core-sw1' }) || add('R1', 'gen-1u', 'core-sw1', 40);
     add('R1', 'brocade-g620', 'fab-a', 38); add('R1', 'blank-1u', 'blank', 37);
     add('R1', 'dell-r760', 'esx01', 20); add('R1', 'dell-r760', 'esx02', 18); add('R1', 'hpe-dl360g11', 'backup01', 16);
-    add('R1', 'pdu-v', 'PDU-A', 0); add('R1', 'pdu-v', 'PDU-B', 0, { side: 'right' }); add('R1', 'ups-2u', 'UPS-A01', 1);
+    add('R1', 'pdu-v', 'PDU-A', 0); add('R1', 'pdu-v', 'PDU-B', 0, { side: 'right' }); add('R1', 'ups-6u', 'UPS-A01', 1);
     add('R2', 'patch-lc24', 'FP-A02-1', 42); add('R2', 'sw:arista:7050sx3-48yc8', 'leaf-1', 41, { host: 'leaf-1' }) || add('R2', 'gen-1u', 'leaf-1', 41); add('R2', 'cisco-mds9148t', 'fab-b', 39);
     add('R2', 'netapp-a400', 'aff-a400', 20); add('R2', 'netapp-ns224', 'ns224-1', 18);
     add('R2', 'pure-x-r4', 'pure-x01', 10); add('R2', 'pdu-v', 'PDU-A', 0); add('R2', 'pdu-v', 'PDU-B', 0, { side: 'right' });

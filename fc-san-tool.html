@@ -43,9 +43,12 @@ main{max-width:1500px;margin:0 auto;padding:16px}
 .row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:6px 0}
 input[type=text],input[type=number],input[type=search],select{border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:6px;padding:4px 6px;font:inherit;font-size:13px;max-width:100%;min-width:0}
 [hidden]{display:none!important}
-.msg{min-height:1.4em;font-size:13px;color:var(--green)}
+.msg{min-height:1.4em;font-size:13px;color:var(--green)}.msg:empty{min-height:0}
 .msg.bad{color:var(--red)}
 .sn-tabs{display:flex;gap:0;margin-bottom:10px;flex-wrap:wrap}
+.row>.sn-tabs{margin-bottom:0}
+/* 主機表的交換器埠欄（UX104 O4）：埠號短，讓名稱與 WWPN 欄多分寬度 */
+.sn-table th.sn-col-port{width:7em}
 .sn-tabs .btn{border-radius:0}.sn-tabs .btn:first-child{border-radius:6px 0 0 6px}.sn-tabs .btn:last-child{border-radius:0 6px 6px 0}
 textarea{width:100%;border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:6px;padding:6px 8px;font:12px/1.5 var(--tk-mono);min-width:0}
 #sn-in{min-height:180px}

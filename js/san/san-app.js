@@ -189,7 +189,7 @@
     const badW = v => !!v && !F.WWN_RE.test(F.normMember(String(v)));
     const badAttr = b => b ? ` sn-bad" title="${esc(tr('sn.bad_cell'))}` : '';
     const badPorts = list => list.some(x => badW(x.wwpn));
-    $('sn-hosts').innerHTML = `<table class="sn-table"><thead><tr>${['sn.col_name', 'sn.col_wwpnA', 'sn.col_portA', 'sn.col_wwpnB', 'sn.col_portB', ''].map(h => `<th>${h ? esc(tr(h)) : ''}</th>`).join('')}</tr></thead><tbody>`
+    $('sn-hosts').innerHTML = `<table class="sn-table"><thead><tr>${['sn.col_name', 'sn.col_wwpnA', 'sn.col_portA', 'sn.col_wwpnB', 'sn.col_portB', ''].map(h => `<th${/port/.test(h) ? ' class="sn-col-port"' : ''}>${h ? esc(tr(h)) : ''}</th>`).join('')}</tr></thead><tbody>`
       + (S.hosts.length ? S.hosts.map((h, i) => `<tr><td>${ti(`data-sn-h="${i}:name" aria-label="${esc(tr('sn.col_name'))}"`, h.name, 64)}</td><td>${ti(`data-sn-h="${i}:wwpnA" class="sn-mono${badAttr(badW(h.wwpnA))}" aria-label="${esc(tr('sn.col_wwpnA'))}"`, h.wwpnA, 32)}</td><td>${ti(`data-sn-h="${i}:portA" aria-label="${esc(tr('sn.col_portA'))}"`, h.portA, 16)}</td><td>${ti(`data-sn-h="${i}:wwpnB" class="sn-mono${badAttr(badW(h.wwpnB))}" aria-label="${esc(tr('sn.col_wwpnB'))}"`, h.wwpnB, 32)}</td><td>${ti(`data-sn-h="${i}:portB" aria-label="${esc(tr('sn.col_portB'))}"`, h.portB, 16)}</td><td><button type="button" class="btn btn-sm bad" data-sn-del-h="${i}" aria-label="${esc(tr('sn.del'))}">✕</button></td></tr>`).join('')
         : `<tr><td colspan="6" class="hint">${esc(tr('sn.no_hosts'))}</td></tr>`) + '</tbody></table>';
     $('sn-targets').innerHTML = `<table class="sn-table"><thead><tr>${['sn.col_name', 'sn.col_portsA', 'sn.col_portsB', ''].map(h => `<th>${h ? esc(tr(h)) : ''}</th>`).join('')}</tr></thead><tbody>`

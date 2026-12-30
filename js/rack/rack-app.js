@@ -17,6 +17,7 @@
   // pick：埠對埠接線選中的第一個埠 {item, port, side}（RK6）
   const CAB = { on: false, a: '', b: '', pa: '', pb: '', pick: null };
   let UNDO = [], REDO = [];
+  let SPOF_ALL = false; // 單點故障總覽是否顯示全部（UX104 O3，預設只列前 5 筆）
   const snap = () => JSON.stringify(M.buildRack(R));
   function restore(txt) { const p = M.parseRack(JSON.parse(txt)); R = p.R; if (SEL && !R.items.some(x => x.id === SEL)) SEL = null; if (!R.racks.some(r => r.id === SEL_RACK)) SEL_RACK = R.racks.length ? R.racks[0].id : null; }
   // 每次修改前呼叫：記錄復原點
@@ -488,7 +489,10 @@
     if (mt) $('rk-cables-sum').textContent += tkSep() + tr('rk.cab_mod') + tkColon() + mt;
     // 施工進度（RK8 N3）：只算機櫃接線
     const W = M.cablesOf(R);
-    $('rk-cables-prog').textContent = W.length ? T('rk.prog_sum', { done: W.filter(c => c.done).length, tested: W.filter(c => c.tested).length, n: W.length }) : '';
+    const nDone = W.filter(c => c.done).length, nTest = W.filter(c => c.tested).length;
+    $('rk-cables-prog').hidden = !W.length;
+    [['rk-prog-done', nDone, 'rk.prog_done'], ['rk-prog-tested', nTest, 'rk.prog_tested']].forEach(([id, v, k]) => { const el = $(id); el.max = Math.max(1, W.length); el.value = v; el.setAttribute('aria-label', tr(k) + ' ' + v + '/' + W.length); });
+    $('rk-prog-txt').textContent = W.length ? T('rk.prog_sum', { done: nDone, tested: nTest, n: W.length }) : '';
     $('rk-cables-lbl').disabled = !rs.length;
     $('rk-cables-csv').disabled = !rs.length; $('rk-cables-wo').disabled = !rs.length;
     // 篩選列：機櫃與類型選單依目前資料重建並保留選取值，搜尋框不重繪（避免失去焦點）
@@ -761,8 +765,9 @@
     // 單點故障總覽（RK8 N1）
     const ov = window.RackImpact.overview(R), nmOf = id => { const it = R.items.find(x => x.id === id); return it ? it.name + tkParen(M.posOf ? M.posOf(R, it) : '') : ''; };
     $('rk-ad-spof').innerHTML = ov.length ? `<table class="rk-table"><thead><tr><th>${esc(tr('rk.spof_item'))}</th><th>${esc(tr('rk.spof_down'))}</th><th>${esc(tr('rk.spof_deg'))}</th><th></th></tr></thead><tbody>`
-      + ov.map(x => `<tr><td>${esc(x.t.item ? nmOf(x.t.item) : T('rk.spof_feed', { f: x.t.feed }))}</td><td class="${x.down ? 'rk-bad-txt' : 'hint'}">${x.down}</td><td class="${x.degraded ? 'rk-warn-txt' : 'hint'}">${x.degraded}</td>`
+      + ov.slice(0, SPOF_ALL ? ov.length : 5).map(x => `<tr><td>${esc(x.t.item ? nmOf(x.t.item) : T('rk.spof_feed', { f: x.t.feed }))}</td><td class="${x.down ? 'rk-bad-txt' : 'hint'}">${x.down}</td><td class="${x.degraded ? 'rk-warn-txt' : 'hint'}">${x.degraded}</td>`
         + `<td><button type="button" class="btn btn-sm" ${x.t.item ? `data-rk-imp-item="${esc(x.t.item)}"` : `data-rk-imp-feed="${x.t.feed === 'B' ? 'B' : 'A'}"`}>${esc(tr('rk.spof_view'))}</button></td></tr>`).join('') + '</tbody></table>'
+        + (ov.length > 5 && !SPOF_ALL ? `<button type="button" class="btn btn-sm" data-rk-spof-all>${esc(T('rk.spof_more', { n: ov.length }))}</button>` : '')
       : `<p class="hint">${esc(tr('rk.spof_none'))}</p>`;
     // 交換器埠使用（N4）：依類型列已用／總數與剩餘
     const sws = R.items.filter(it => { const s = M.specOf(it.model); return s && (s.kind === 'switch' || s.kind === 'fcswitch'); });
@@ -773,7 +778,7 @@
     const cabled = new Set(M.cablesOf(R).flatMap(c => [c.a.item, c.b.item])), only = $('rk-ad-only').checked;
     const shown = only ? devs.filter(d => cabled.has(d.id)) : devs;
     $('rk-ad-hidden').textContent = devs.length > shown.length ? T('rk.ad_hidden', { n: devs.length - shown.length }) : '';
-    $('rk-ad-devs').innerHTML = shown.map(d => `<details class="rk-ad-dev"${d.items.length > 2 ? ' open' : ''}><summary><b>${esc(d.name)}</b> <span class="hint">${esc(tr('rk.k_' + d.kind) + ' · ' + d.loc)}</span>`
+    $('rk-ad-devs').innerHTML = shown.map(d => `<details class="rk-ad-dev"><summary><b>${esc(d.name)}</b> <span class="hint">${esc(tr('rk.k_' + d.kind) + ' · ' + d.loc)}</span>`
       + (d.kind === 'firewall' && AD().fwHandoff(R, d.id) ? ` <button type="button" class="btn btn-sm" data-rk-ad-fw="${esc(d.id)}">${esc(tr('rk.ad_to_fwgen'))}</button>` : '')
       + (d.kind === 'switch' ? ` <span class="hint">· ${esc(tr('rk.ad_sw_hint'))}</span>` : '')
       + `</summary><pre class="rk-ad-pre">${esc(adLines(d).join('\n'))}</pre></details>`).join('');
@@ -911,6 +916,7 @@
     $('rk-ad-dl').addEventListener('click', exportAdvice);
     $('rk-ad-vlan').addEventListener('change', () => { const n = parseInt($('rk-ad-vlan').value, 10); if (n >= 2 && n <= 4094 && n !== adVlan()) { push(); R.iscsiVlan = n; changed(); } else $('rk-ad-vlan').value = adVlan(); });
     $('rk-ad-only').addEventListener('change', renderAdvice);
+    $('rk-ad-spof').addEventListener('click', e => { if (e.target.closest('[data-rk-spof-all]')) { SPOF_ALL = true; renderAdvice(); } });
     const adOpen = on => document.querySelectorAll('#rk-ad-devs details').forEach(d => { d.open = on; });
     $('rk-ad-exp').addEventListener('click', () => adOpen(true)); $('rk-ad-col').addEventListener('click', () => adOpen(false));
     $('rk-ad-cross').addEventListener('click', e => {

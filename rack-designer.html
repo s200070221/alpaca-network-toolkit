@@ -84,6 +84,8 @@ input[type=text],input[type=number],input[type=search],select{border:1px solid v
 [data-rk-pt-sel]{cursor:pointer}
 .rk-tag{display:inline-block;font-size:.8em;padding:0 6px;border-radius:8px;background:rgba(245,158,11,.2)}
 #rk-cables{max-height:50vh;overflow:auto}
+/* 施工進度條（UX104 O1）：已佈線綠、已測試藍 */
+.rk-progbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:4px 0 8px}.rk-progbar[hidden]{display:none}.rk-progbar progress{width:140px;height:8px;accent-color:var(--green)}.rk-progbar #rk-prog-tested{accent-color:var(--accent)}
 #rk-power{overflow-x:auto}
 .rk-cat-img svg{display:block;width:100%;height:auto;margin:4px 0}
 #rk-q{width:100%;margin-top:6px}
@@ -214,8 +216,9 @@ a{color:var(--accent)}
       <div id="rk-cmp" hidden></div>
       <div id="rk-cables-wrap" hidden>
         <h2 data-rk-i18n="rk.cables_title"></h2>
-        <div class="row"><span class="hint" id="rk-cables-sum"></span><button type="button" class="btn btn-sm" id="rk-cables-csv" data-rk-i18n="rk.cables_csv"></button><button type="button" class="btn btn-sm" id="rk-cables-wo" data-rk-i18n="rk.wo_btn"></button><label class="hint"><input type="checkbox" id="rk-wo-open"> <span data-rk-i18n="rk.wo_open"></span></label><button type="button" class="btn btn-sm" id="rk-cables-lbl" data-rk-i18n="rk.lbl_btn"></button></div>
-        <p class="hint" id="rk-cables-prog"></p>
+        <p class="hint" id="rk-cables-sum"></p>
+        <div class="row"><button type="button" class="btn btn-sm" id="rk-cables-csv" data-rk-i18n="rk.cables_csv"></button><button type="button" class="btn btn-sm" id="rk-cables-wo" data-rk-i18n="rk.wo_btn"></button><label class="hint"><input type="checkbox" id="rk-wo-open"> <span data-rk-i18n="rk.wo_open"></span></label><button type="button" class="btn btn-sm" id="rk-cables-lbl" data-rk-i18n="rk.lbl_btn"></button></div>
+        <div class="rk-progbar" id="rk-cables-prog" hidden><progress id="rk-prog-done" max="1" value="0"></progress><progress id="rk-prog-tested" max="1" value="0"></progress><span class="hint" id="rk-prog-txt"></span></div>
         <p class="hint" data-rk-i18n="rk.cables_hint"></p>
         <div class="row rk-cab-filter">
           <label class="hint"><span data-rk-i18n="rk.cab_f_rack"></span> <select id="rk-cf-rack"></select></label>
