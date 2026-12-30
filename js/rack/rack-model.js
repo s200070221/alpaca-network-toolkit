@@ -256,7 +256,7 @@
     const seen = new Set((act.devices || []).map(lcs)), K = e => lcs(e.host) + '|' + normPort(e.port);
     const design = paths(R).filter(p => !p.open).map(p => ({ a: { host: hostOf(p.a.item), port: p.a.port }, b: { host: hostOf(p.b.item), port: p.b.port }, type: p.type }));
     const rackHosts = new Set(design.flatMap(d => [lcs(d.a.host), lcs(d.b.host)]));
-    const A = act.actual.slice(), used = new Set(), out = { ok: [], wrong: [], missing: [], extra: [], skipped: 0 };
+    const A = act.actual.slice(), used = new Set(), out = { ok: [], wrong: [], missing: [], nodata: [], extra: [], skipped: 0 };
     // 同一條線兩個方向、LLDP 與介面說明重複：以兩端排序後的鍵去重
     const pairKey = x => [K(x.a), K(x.b)].sort().join('#'), uniq = new Map();
     A.forEach(x => { const k = pairKey(x); if (!uniq.has(k)) uniq.set(k, x); });
@@ -272,7 +272,8 @@
       const hp = [lcs(d.a.host), lcs(d.b.host)].sort().join('#');
       let i = acts.findIndex((x, j) => !used.has(j) && [lcs(x.a.host), lcs(x.b.host)].sort().join('#') === hp);
       if (i < 0) i = acts.findIndex((x, j) => !used.has(j) && [K(x.a), K(x.b)].some(k => k === K(d.a) || k === K(d.b)));
-      if (i >= 0) { used.add(i); out.wrong.push({ d, a: acts[i] }); } else out.missing.push(d);
+      // 兩端都是交換器分析讀到的設備才算「實際沒有」；只有一端時對端多半沒開 LLDP，列為沒有鄰居資料（UX102）
+      if (i >= 0) { used.add(i); out.wrong.push({ d, a: acts[i] }); } else if (seen.has(lcs(d.a.host)) && seen.has(lcs(d.b.host))) out.missing.push(d); else out.nodata.push(d);
     });
     acts.forEach((x, j) => { if (!used.has(j) && (rackHosts.has(lcs(x.a.host)) || rackHosts.has(lcs(x.b.host)))) out.extra.push(x); });
     return out;
@@ -371,7 +372,11 @@
       const p = itemPower(it); if (!p.max) return;
       typ += p.typ; max += p.max; if (p.est) est++; if (p.own) own++;
       if (psuOf(it) >= 2) { a += p.max / 2; b += p.max / 2; }
-      else { single.push(it.id); if (alt++ % 2 === 0) a += p.max; else b += p.max; }
+      else {
+        // UPS 本身的輸入不算「單電源設備」（與電力拓樸、故障影響同口徑，UX102）
+        if ((specOf(it.model) || {}).kind !== 'ups') single.push(it.id);
+        if (alt++ % 2 === 0) a += p.max; else b += p.max;
+      }
     });
     const capW = capOf(rk);
     return { typ, max, capW, a: Math.round(a), b: Math.round(b), pct: capW ? Math.round(max * 100 / capW) : 0, nnOk: max <= capW, feedOver: Math.max(a, b) > capW, single, est, own };

@@ -127,7 +127,12 @@
     const fab = $('sn-to-gen-fab').value === 'B' ? 'B' : 'A', f = G.fromParsed(PARSED, fab), key = fab === 'A' ? 'wwpnA' : 'wwpnB', pk = fab === 'A' ? 'portsA' : 'portsB';
     const find = (list, n) => list.find(x => x.name.toLowerCase() === n.toLowerCase());
     let nh = 0, nt = 0;
-    f.hosts.forEach(h => { const o = find(S.hosts, h.name); if (o) o[key] = h[key]; else if (S.hosts.length < M.MAX_HOSTS && M.NAME_RE.test(h.name)) { S.hosts.push({ name: h.name, wwpnA: h.wwpnA, wwpnB: h.wwpnB, portA: '', portB: '' }); nh++; } });
+    // 先以 WWPN 對應既有主機（alias 名稱可能和主機名稱不同），對不到才比名稱（UX102）
+    const nw = w => String(F.normMember(String(w || '').trim())).toLowerCase(), other = fab === 'A' ? 'wwpnB' : 'wwpnA';
+    const byW = w => { const n = nw(w); return n ? S.hosts.find(x => nw(x.wwpnA) === n || nw(x.wwpnB) === n) : null; };
+    f.hosts.forEach(h => { const ow = byW(h[key]), o = ow || find(S.hosts, h.name);
+      // WWPN 已是該主機另一個 fabric 的欄位（A／B 對調）時不覆寫，由 cablingCheck 提示
+      if (o) { if (!(ow && nw(ow[other]) === nw(h[key]))) o[key] = h[key]; } else if (S.hosts.length < M.MAX_HOSTS && M.NAME_RE.test(h.name)) { S.hosts.push({ name: h.name, wwpnA: h.wwpnA, wwpnB: h.wwpnB, portA: '', portB: '' }); nh++; } });
     const keepPort = (old, list) => list.slice(0, M.MAX_PORTS).map(x => ({ wwpn: x.wwpn, port: x.port || ((old.find(y => y.wwpn === x.wwpn) || {}).port || '') }));
     f.targets.forEach(t => { const o = find(S.targets, t.name); if (o) o[pk] = keepPort(o[pk], t[pk]); else if (S.targets.length < M.MAX_TARGETS && M.NAME_RE.test(t.name)) { S.targets.push({ name: t.name, portsA: t.portsA.slice(0, M.MAX_PORTS), portsB: t.portsB.slice(0, M.MAX_PORTS) }); nt++; } });
     const fd = S.fabrics.find(x => x.id === fab); if (f.cfgName && M.CFG_RE.test(f.cfgName)) fd.cfgName = f.cfgName;

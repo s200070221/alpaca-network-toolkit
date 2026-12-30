@@ -479,16 +479,17 @@
     const r = M.compareActual(R, ACT), e = x => `<b>${esc(x.host)}</b> ${esc(x.port)}`, ln = d => `${e(d.a)} ↔ ${e(d.b)}`;
     const rows = r.wrong.map(w => `<tr><td class="rk-warn-txt">${esc(tr('rk.cmp_wrong'))}</td><td>${ln(w.d)}</td><td>${ln(w.a)}</td></tr>`)
       .concat(r.missing.map(d => `<tr><td class="rk-bad-txt">${esc(tr('rk.cmp_missing'))}</td><td>${ln(d)}</td><td>—</td></tr>`))
+      .concat(r.nodata.map(d => `<tr><td class="hint">${esc(tr('rk.cmp_nodata'))}</td><td>${ln(d)}</td><td>—</td></tr>`))
       .concat(r.extra.map(a => `<tr><td class="rk-lv-info">${esc(tr('rk.cmp_extra'))}</td><td>—</td><td>${ln(a)}</td></tr>`));
-    box.innerHTML = `<h2>${esc(tr('rk.cmp_title'))}</h2><p>${esc(T('rk.cmp_sum', { ok: r.ok.length, wrong: r.wrong.length, missing: r.missing.length, extra: r.extra.length }))}`
+    box.innerHTML = `<h2>${esc(tr('rk.cmp_title'))}</h2><p>${esc(T('rk.cmp_sum', { ok: r.ok.length, wrong: r.wrong.length, missing: r.missing.length, nodata: r.nodata.length, extra: r.extra.length }))}`
       + (r.skipped ? esc(tkSep() + T('rk.cmp_skipped', { n: r.skipped })) : '') + ` <button type="button" class="btn btn-sm" data-rk-cmp-close="1">${esc(tr('rk.imp_clear'))}</button></p>`
       + (rows.length ? `<table class="rk-table"><thead><tr><th></th><th>${esc(tr('rk.cmp_design'))}</th><th>${esc(tr('rk.cmp_actual'))}</th></tr></thead><tbody>${rows.slice(0, 500).join('')}</tbody></table>` : `<p class="hint">${esc(tr('rk.cmp_all_ok'))}</p>`);
   }
   function renderPaths() {
     const nm = id => (R.items.find(x => x.id === id) || {}).name || '', it = id => R.items.find(x => x.id === id);
     const cab = Object.create(null); M.cablesOf(R).forEach(c => { cab[c.id] = c; });
-    const q = $('rk-cf-q').value.trim().toLowerCase(), rack = $('rk-cf-rack').value;
-    const ps = M.paths(R).filter(p => (!rack || [p.a.item, p.b.item].some(id => { const x = it(id); return x && (R.racks.find(r => r.id === x.rack) || {}).name === rack; }))
+    const q = $('rk-cf-q').value.trim().toLowerCase(), rack = $('rk-cf-rack').value, type = $('rk-cf-type').value;
+    const ps = M.paths(R).filter(p => (!type || p.type === type) && (!rack || [p.a.item, p.b.item].some(id => { const x = it(id); return x && (R.racks.find(r => r.id === x.rack) || {}).name === rack; }))
       && (!q || (nm(p.a.item) + ' ' + p.a.port + ' ' + nm(p.b.item) + ' ' + p.b.port).toLowerCase().includes(q)));
     const via = p => tkJoin(p.via.map(id => cab[id]).filter(Boolean).flatMap(c => [c.a, c.b]).filter(e => M.sideOf(R, e) === 'front' || M.sideOf(R, e) === 'rear')
       .filter((e, i, a) => a.findIndex(x => x.item === e.item && x.port === e.port) === i).map(e => nm(e.item) + ' ' + e.port));
@@ -598,7 +599,7 @@
     let o;
     try { o = JSON.parse(txt); } catch (e) { say('rk.load_fail', { e: 'JSON' }, true); return false; }
     if (!o || typeof o !== 'object' || o.format !== 'alpaca-design') { say('rk.load_fail', { e: 'format' }, true); return false; }
-    push();
+    push(); IMP = null;
     const p = M.parseRack(o.rack);
     BASE = Object.assign({}, o); delete BASE.rack;
     R = p.R; SEL = null; SEL_RACK = R.racks.length ? R.racks[0].id : null;
@@ -652,8 +653,8 @@
     $('rk-print').innerHTML = `<div class="rk-print-page">${allSvg(true, 'front')}</div><div class="rk-print-page">${allSvg(true, 'rear')}</div>`;
     window.print();
   }
-  function clearAll() { if (!confirm(tr('rk.clear_confirm'))) return; push(); R = { racks: [], items: [] }; BASE = null; SEL = null; SEL_RACK = null; MSG = null; changed(); }
-  function loadDemo() { push(); R = M.demo(); BASE = null; SEL = null; SEL_RACK = R.racks[0].id; MSG = null; changed(); }
+  function clearAll() { if (!confirm(tr('rk.clear_confirm'))) return; push(); R = { racks: [], items: [] }; BASE = null; SEL = null; SEL_RACK = null; MSG = null; IMP = null; changed(); }
+  function loadDemo() { push(); R = M.demo(); BASE = null; SEL = null; SEL_RACK = R.racks[0].id; MSG = null; IMP = null; changed(); }
 
   // ── 電力拓樸分頁（RK4）──
   const FEED_COLOR = { A: '#3b82f6', B: '#f97316' };
