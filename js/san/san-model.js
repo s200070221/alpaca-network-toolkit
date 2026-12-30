@@ -31,7 +31,7 @@
     const port = list => list.map(x => (x.port ? { wwpn: x.wwpn, port: x.port } : { wwpn: x.wwpn }));
     return {
       fabrics: S.fabrics.map(f => ({ id: f.id, switch: f.switch, vendor: f.vendor, cfgName: f.cfgName, vsan: f.vsan })),
-      style: S.style, ...(S.pattern ? { pattern: S.pattern } : {}),
+      style: S.style, ...(S.pattern ? { pattern: S.pattern } : {}), ...(S.portNames === false ? { portNames: false } : {}),
       hosts: S.hosts.map(h => { const o = { name: h.name, wwpnA: h.wwpnA, wwpnB: h.wwpnB }; if (h.portA) o.portA = h.portA; if (h.portB) o.portB = h.portB; return o; }),
       targets: S.targets.map(t => ({ name: t.name, portsA: port(t.portsA), portsB: port(t.portsB) })),
       links: links(S),
@@ -48,7 +48,7 @@
       d.switch = str(f.switch, NAME_RE); d.vendor = f.vendor === 'mds' ? 'mds' : 'fos';
       d.cfgName = str(f.cfgName, CFG_RE) || d.cfgName; d.vsan = Number.isInteger(f.vsan) && f.vsan >= 1 && f.vsan <= 4093 ? f.vsan : d.vsan;
     });
-    S.style = o.style === 'simt' ? 'simt' : 'sist'; S.pattern = str(o.pattern, PAT_RE);
+    S.style = o.style === 'simt' ? 'simt' : 'sist'; S.pattern = str(o.pattern, PAT_RE); if (o.portNames === false) S.portNames = false;
     const seen = new Set();
     (Array.isArray(o.hosts) ? o.hosts : []).slice(0, MAX_HOSTS).forEach(h => {
       const name = h && str(h.name, NAME_RE);

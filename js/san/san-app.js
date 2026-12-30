@@ -182,6 +182,7 @@
   }
   function renderGenInner() {
     $('sn-fabrics').innerHTML = S.fabrics.map(fabInput).join('');
+    $('sn-portname').checked = S.portNames !== false;
     $('sn-style').value = S.style; $('sn-pattern').value = S.pattern; $('sn-pattern').placeholder = S.style === 'simt' ? 'z_{host}_{target}' : 'z_{host}_{target}_{port}';
     const ti = (attr, v, ml) => `<input type="text" ${attr} value="${esc(v)}" maxlength="${ml}" spellcheck="false">`;
     // 不合格的 WWPN 立即標紅（空白不算）
@@ -224,7 +225,7 @@
   // 單一 fabric 的輸出：有帶入的現有設定且勾選時改為增量指令（SanGen.incremental）
   function outFor(f) {
     const g = G.generate(genInput(f)), ex = EXIST[f.id];
-    const isl = G.islText(S, f);
+    const isl = G.portText(S, f);
     if (g.errors.length || !ex || !INC[f.id]) return { g, inc: null, text: g.errors.length ? g.text : isl + g.text };
     const inc = G.incremental(g.plan, ex, f.vendor, f.vsan);
     return { g, inc, text: isl + inc.text };
@@ -399,6 +400,7 @@
       const el = document.querySelector(`[data-sn-${m[1]}="${m[2]}:${m[3]}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); }
     });
     $('sn-fabrics').addEventListener('change', e => { const k = e.target.getAttribute('data-sn-fab'); if (k) editFab(k, e.target.value); });
+    $('sn-portname').addEventListener('change', e => { if (e.target.checked) delete S.portNames; else S.portNames = false; saveDraft(); renderGen(); });
     $('sn-style').addEventListener('change', e => { S.style = e.target.value === 'simt' ? 'simt' : 'sist'; saveDraft(); renderGen(); });
     $('sn-pattern').addEventListener('change', e => { const v = e.target.value.trim(); if (!v || /^[A-Za-z0-9_${}^-]{1,64}$/.test(v)) S.pattern = v; else say('sn.bad_pattern', null, true); saveDraft(); renderGen(); });
     $('sn-hosts').addEventListener('change', e => { const k = e.target.getAttribute('data-sn-h'); if (k) editHost(k, e.target.value); });

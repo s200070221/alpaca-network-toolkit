@@ -91,6 +91,28 @@
     if (!u) return null;
     it.u = u; R.items.push(it); return it;
   }
+  // 自動排位（RK8 N7）：待放設備依高度由大到小，逐台挑「放得下、承重不超過、放入後 N+N 使用率最低（同分選已用 U 少）」的機櫃；
+  // 交換器等由上往下、伺服器等由下往上（findSlot 規則）。直接放進 R，回傳 {placed:[{host, rack}], fail:[host]}
+  function autoPlace(R, pend) {
+    const list = (Array.isArray(pend) ? pend : []).filter(p => p && specOf(p.model)).slice().sort((a, b) => specOf(b.model).u - specOf(a.model).u);
+    const placed = [], fail = [];
+    list.forEach(p => {
+      if (R.items.length >= MAX_ITEMS) { fail.push(p.host); return; }
+      let best = null;
+      R.racks.forEach(rk => {
+        const it = placeItem(R, { rack: rk.id, model: p.model, name: p.host, host: p.host });
+        if (!it) return;
+        const w = rackWeight(R, rk.id), pw = rackPower(R, rk.id), used = rackUsage(R, rk.id).used;
+        R.items.pop();
+        if (w.over) return;
+        if (!best || pw.pct < best.pct || (pw.pct === best.pct && used < best.used)) best = { rk, u: it.u, pct: pw.pct, used };
+      });
+      if (!best) { fail.push(p.host); return; }
+      placeItem(R, { rack: best.rk.id, model: p.model, name: p.host, host: p.host, u: best.u });
+      placed.push({ host: p.host, rack: best.rk.name });
+    });
+    return { placed, fail };
+  }
   function moveItem(R, id, rack, u) {
     const it = R.items.find(x => x.id === id); if (!it || isSide(it)) return false;
     const face = isHalf(it) ? (it.face === 'rear' ? 'rear' : 'front') : 'full';
@@ -254,7 +276,7 @@
   function compareActual(R, act) {
     const hostOf = id => { const it = R.items.find(x => x.id === id); return it ? (it.host || it.name) : ''; };
     const seen = new Set((act.devices || []).map(lcs)), K = e => lcs(e.host) + '|' + normPort(e.port);
-    const design = paths(R).filter(p => !p.open).map(p => ({ a: { host: hostOf(p.a.item), port: p.a.port }, b: { host: hostOf(p.b.item), port: p.b.port }, type: p.type }));
+    const design = paths(R).filter(p => !p.open).map(p => ({ a: { host: hostOf(p.a.item), port: p.a.port }, b: { host: hostOf(p.b.item), port: p.b.port }, type: p.type, ai: p.a.item, bi: p.b.item, via: p.via }));
     const rackHosts = new Set(design.flatMap(d => [lcs(d.a.host), lcs(d.b.host)]));
     const A = act.actual.slice(), used = new Set(), out = { ok: [], wrong: [], missing: [], nodata: [], extra: [], skipped: 0 };
     // 同一條線兩個方向、LLDP 與介面說明重複：以兩端排序後的鍵去重
@@ -277,6 +299,28 @@
     });
     acts.forEach((x, j) => { if (!used.has(j) && (rackHosts.has(lcs(x.a.host)) || rackHosts.has(lcs(x.b.host)))) out.extra.push(x); });
     return out;
+  }
+  // 比對結果套用回設計（RK8 N2）：w 為 compareActual 的 wrong 項目。只處理直接接線（不經配線架）且兩端設備相同、埠不同的情況；
+  // 實際埠名須對到面板上的埠名（normPort 比對），回傳 {ok, n} 或 {err:'via'|'peer'|'same'|'no_port'|'busy'}
+  function applyActual(R, w) {
+    const d = w && w.d, a = w && w.a;
+    if (!d || !a || !Array.isArray(d.via)) return { err: 'peer' };
+    if (d.via.length !== 1) return { err: 'via' };
+    const c = cablesOf(R).find(x => x.id === d.via[0]); if (!c) return { err: 'peer' };
+    const pick = h => [a.a, a.b].find(e => lcs(e.host) === lcs(h));
+    const ea = pick(d.a.host), eb = pick(d.b.host);
+    if (!ea || !eb || ea === eb) return { err: 'peer' };
+    const ch = [];
+    for (const [item, dp, ap] of [[d.ai, d.a.port, ea.port], [d.bi, d.b.port, eb.port]]) {
+      if (normPort(dp) === normPort(ap)) continue;
+      const name = portChoices(R, item).find(n => normPort(n) === normPort(ap));
+      if (!name) return { err: 'no_port' };
+      if (cablesOf(R).some(x => x !== c && [x.a, x.b].some(e => endKey(R, e) === endKey(R, { item, port: name })))) return { err: 'busy' };
+      ch.push([item, name]);
+    }
+    if (!ch.length) return { err: 'same' };
+    ch.forEach(([item, name]) => { const e = c.a.item === item ? c.a : c.b; e.port = name; });
+    return { ok: true, n: ch.length };
   }
   // 交換器埠使用量（N4）：依類型 {rj45:{used,total}, …}，只算面板上有名稱的埠
   function portUsage(R, itemId) {
@@ -429,7 +473,7 @@
         if (it.pdu === 'left' || it.pdu === 'right') o.pdu = it.pdu;
         return o;
       }),
-      ...(R.cables && R.cables.length ? { wires: R.cables.map(c => ({ id: c.id, a: endOut(c.a), b: endOut(c.b), type: c.type })) } : {}),
+      ...(R.cables && R.cables.length ? { wires: R.cables.map(c => ({ id: c.id, a: endOut(c.a), b: endOut(c.b), type: c.type, ...(c.done === true ? { done: true } : {}), ...(c.tested === true ? { tested: true } : {}) })) } : {}),
       // iSCSI VLAN（RK7 N3，建議設定分頁）：拓樸設計頁把 iSCSI 接線的交換器埠設成這個 VLAN
       ...(okVlan(R.iscsiVlan) && R.iscsiVlan !== 100 ? { iscsiVlan: R.iscsiVlan } : {}),
       // 經配線架的端到端路徑（N6，衍生欄位，parseRack 不讀）：拓樸設計頁的介面描述與 SAN 工具優先使用
@@ -472,7 +516,9 @@
       const key = e => endKey(R, e);
       if (!c || typeof c !== 'object' || !ID_RE.test(c.id) || seenC[c.id] || !end(c.a) || !end(c.b) || c.a.item === c.b.item || !CABLE_TYPES.includes(c.type) || seenP[key(c.a)] || seenP[key(c.b)]) { skipped++; return; }
       seenC[c.id] = 1; seenP[key(c.a)] = 1; seenP[key(c.b)] = 1;
-      (R.cables || (R.cables = [])).push({ id: c.id, a: endIn(R, c.a), b: endIn(R, c.b), type: c.type });
+      // 施工進度（RK8 N3）：只接受 true
+      const w = { id: c.id, a: endIn(R, c.a), b: endIn(R, c.b), type: c.type }; if (c.done === true) w.done = true; if (c.tested === true) w.tested = true;
+      (R.cables || (R.cables = [])).push(w);
     });
     if (okVlan(o.iscsiVlan)) R.iscsiVlan = o.iscsiVlan;
     return { R, skipped };
@@ -638,6 +684,6 @@
     return R;
   }
 
-  const api = { MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, FEED_V, FEED_A, DERATE, KG_MIN, KG_MAX, WATT_MAX, HEAVY_KG, itemPower, rackPower, rackWeight, powerRows, pendingHosts, orphanItems, topoDevices, cableLinks, rackRoles, posOf, FEED_TYPES, TOPO_VENDORS, CABLE_TYPES, MAX_CABLES, PORT_RE, portChoices, suggestPort, sideOf, faceNames, portInfo, portUsage, paths, canFlip, cableCheck, DAC_MAX, sanitizeActual, compareActual, normPort, runType, filterRuns, cableNo, cableLabel, defaultCableType, addCable, removeCable, itemCableRuns, cablesOf, okSrc, okOutlets, psuOf, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
+  const api = { MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, autoPlace, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, FEED_V, FEED_A, DERATE, KG_MIN, KG_MAX, WATT_MAX, HEAVY_KG, itemPower, rackPower, rackWeight, powerRows, pendingHosts, orphanItems, topoDevices, cableLinks, rackRoles, posOf, FEED_TYPES, TOPO_VENDORS, CABLE_TYPES, MAX_CABLES, PORT_RE, portChoices, suggestPort, sideOf, faceNames, portInfo, portUsage, paths, canFlip, cableCheck, DAC_MAX, sanitizeActual, compareActual, applyActual, normPort, runType, filterRuns, cableNo, cableLabel, defaultCableType, addCable, removeCable, itemCableRuns, cablesOf, okSrc, okOutlets, psuOf, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
   if (typeof window !== 'undefined') window.RackModel = api;
 })();

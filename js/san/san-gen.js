@@ -176,6 +176,24 @@
     if (!L.length) return '';
     return (f.vendor === 'mds' ? ['! ISL', 'configure terminal'].concat(L, ['end']) : ['# ISL'].concat(L)).join('\n') + '\n';
   }
+  // 埠名稱（RK8 N5）：ISL 之外，依主機 HBA 與儲存埠接到的交換器埠輸出 portname／switchport description；
+  // 名稱為 <主機>_<fabric>、<儲存>_<fabric><序號>，同一個交換器埠只輸出一次；S.portNames === false 時只輸出 ISL
+  function portText(S, f) {
+    if (!f || !f.switch || S.portNames === false) return islText(S, f);
+    const re = /^(?:fc)?(\d{1,3}(?:\/\d{1,3})?)$/i, seen = new Set(), L = [];
+    const add = (port, name) => {
+      const m = re.exec(String(port || '')); if (!m || seen.has(m[1])) return; seen.add(m[1]);
+      const n = cleanName(name).slice(0, 32).replace(/_+$/, '');
+      if (f.vendor === 'mds') L.push(`interface fc${m[1].includes('/') ? m[1] : '1/' + m[1]}`, `  switchport description ${n}`);
+      else L.push(`portname ${m[1]} -n ${q(n)}`);
+    };
+    (S.hosts || []).forEach(h => add(f.id === 'A' ? h.portA : h.portB, h.name + '_' + f.id));
+    (S.targets || []).forEach(t => ((f.id === 'A' ? t.portsA : t.portsB) || []).forEach((x, i) => add(x && x.port, t.name + '_' + f.id + i)));
+    const isl = islText(S, f);
+    if (!L.length) return isl;
+    const dev = (f.vendor === 'mds' ? ['! port names', 'configure terminal'].concat(L, ['end']) : ['# port names'].concat(L)).join('\n') + '\n';
+    return isl + dev;
+  }
   // 增量指令：以解析到的現有設定 r 為基礎，只新增缺的 alias／zone。
   // 同 WWPN 的既有 alias（只含這一個 WWN）沿用；展開成 WWN 後與既有 zone 相同的 zone 略過；
   // cfg 優先加入生效中的 cfg，其次同名的已定義 cfg（cfgadd），都沒有才 cfgcreate。
@@ -243,6 +261,6 @@
     });
     return out;
   }
-  const api = { plan, generate, cablingCheck, fosText, mdsText, cleanName, roleOf, fromParsed, crossCheck, redundancy, islCheck, islText, incremental, incrementalReadback, ERR, MAX_ZONES };
+  const api = { plan, generate, cablingCheck, fosText, mdsText, cleanName, roleOf, fromParsed, crossCheck, redundancy, islCheck, islText, portText, incremental, incrementalReadback, ERR, MAX_ZONES };
   if (typeof window !== 'undefined') window.SanGen = api;
 })();

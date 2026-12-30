@@ -39,6 +39,31 @@
     });
     return { down: [...down], degraded: [...deg].filter(id => !down.has(id)), why };
   }
-  const api = { impact };
+  // 單點故障總覽（RK8 N1）：逐一模擬交換器、FC 交換器、防火牆、配線架、PDU、UPS、對外線路與 A／B 路電源，
+  // 只回傳會造成中斷或剩單路的項目，依中斷數、剩單路數由多到少排序，最多 50 筆
+  const KINDS = new Set(['switch', 'fcswitch', 'firewall', 'patch', 'pdu', 'ups', 'wan']);
+  function overview(R) {
+    const ts = R.items.filter(it => { const s = M().specOf(it.model); return s && KINDS.has(s.kind); }).map(it => ({ item: it.id }));
+    if (R.racks.length) ts.push({ feed: 'A' }, { feed: 'B' });
+    return ts.map(t => { const r = impact(R, t); return { t, down: r.down.length, degraded: r.degraded.length }; })
+      .filter(x => x.down || x.degraded).sort((a, b) => b.down - a.down || b.degraded - a.degraded).slice(0, 50);
+  }
+  // 機櫃健檢摘要（RK8 N6）：給入口頁健檢報告，只有機櫃／設備名稱與數量，不含設計原文
+  function health(R) {
+    if (!R || !R.racks.length) return null;
+    const nnBad = [], kgBad = [], upsHigh = []; let single = 0;
+    R.racks.forEach(rk => {
+      const p = M().rackPower(R, rk.id), w = M().rackWeight(R, rk.id);
+      if (!p.nnOk) nnBad.push(rk.name);
+      if (w.over) kgBad.push(rk.name);
+      single += p.single.length;
+      P().rackTopo(R, rk).ups.forEach(u => { if (u.rated && u.pct > 80) upsHigh.push({ name: u.name, pct: u.pct }); });
+    });
+    const AD = typeof window !== 'undefined' && window.RackAdvice, cross = AD ? AD.crossAdvice(R) : [];
+    const ov = overview(R).filter(x => x.down), spof = ov.filter(x => x.t.item).map(x => (R.items.find(i => i.id === x.t.item) || {}).name || ''), feeds = ov.filter(x => x.t.feed).map(x => x.t.feed);
+    return { racks: R.racks.length, items: R.items.length, cables: M().cablesOf(R).length, nnBad: nnBad.slice(0, 10), kgBad: kgBad.slice(0, 10), upsHigh: upsHigh.slice(0, 10), single,
+      high: cross.filter(w => w.level === 'high').length, warn: cross.filter(w => w.level === 'warn').length, spof: spof.slice(0, 10), feeds, nSpof: ov.length };
+  }
+  const api = { impact, overview, health, KINDS };
   if (typeof window !== 'undefined') window.RackImpact = api;
 })();

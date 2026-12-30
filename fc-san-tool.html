@@ -78,6 +78,7 @@ input.sn-bad,textarea.sn-bad{border-color:var(--red);box-shadow:0 0 0 1px var(--
 .sn-ok{color:var(--green);font-size:13px;margin:4px 0}
 .sn-form{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px 10px}
 .sn-form label{display:flex;flex-direction:column;font-size:12px;color:var(--dim);gap:2px;min-width:0}
+.sn-form label.sn-chk{flex-direction:row;align-items:flex-start;gap:6px;grid-column:span 2;align-self:end}
 #tools-nav-panel{position:absolute;right:16px;top:100%;z-index:20;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px;box-shadow:0 4px 12px rgba(0,0,0,.15)}
 #tools-nav-panel a,#tools-nav-panel span{display:block;padding:4px 8px;color:var(--text);text-decoration:none}
 .tb-menu-note{display:block;padding:6px 10px 4px;font-size:11px;color:var(--dim);border-top:1px solid var(--border);margin-top:4px}
@@ -160,6 +161,7 @@ a{color:var(--accent)}
       <div class="sn-form">
         <label><span data-sn-i18n="sn.style"></span><select id="sn-style"></select></label>
         <label><span data-sn-i18n="sn.pattern"></span><input type="text" id="sn-pattern" maxlength="64" spellcheck="false"></label>
+        <label class="sn-chk"><input type="checkbox" id="sn-portname" checked> <span data-sn-i18n="sn.portname"></span></label>
       </div>
       <p class="hint" data-sn-i18n="sn.pattern_hint"></p>
     </section>

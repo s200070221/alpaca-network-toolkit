@@ -78,7 +78,7 @@ input[type=text],input[type=number],input[type=search],select{border:1px solid v
 .rk-tabs{margin:8px 0;max-width:100%;overflow-x:auto}
 #rk-pt-svg{overflow-x:auto}#rk-pt-svg svg{display:block}
 #rk-pt-warn li{margin:2px 0}#rk-pt-warn .rk-lv-info{color:var(--dim)}
-.rk-port{cursor:crosshair}.rk-port:hover{stroke:#38bdf8;stroke-width:1.2}.rk-mono{font-family:var(--tk-mono);font-size:12px}#rk-ad-cross li{margin:2px 0}.rk-lv{font-size:11px;font-weight:600;margin-right:6px}#rk-ad-cross .rk-ad-go{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline dotted}#rk-ad-cross .rk-lv-info{color:var(--dim)}.rk-ad-dev{margin:4px 0;border:1px solid var(--border);border-radius:6px;padding:4px 8px}.rk-ad-pre{white-space:pre-wrap;font-family:var(--tk-mono);font-size:12px;margin:6px 0}
+.rk-port{cursor:crosshair}.rk-port:hover{stroke:#38bdf8;stroke-width:1.2}.rk-mono{font-family:var(--tk-mono);font-size:12px}#rk-ad-cross li{margin:2px 0}.rk-lv{font-size:11px;font-weight:600;margin-right:6px}.rk-prog{font-size:11px;white-space:nowrap;margin-right:6px}#rk-ad-cross .rk-ad-go{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline dotted}#rk-ad-cross .rk-lv-info{color:var(--dim)}.rk-ad-dev{margin:4px 0;border:1px solid var(--border);border-radius:6px;padding:4px 8px}.rk-ad-pre{white-space:pre-wrap;font-family:var(--tk-mono);font-size:12px;margin:6px 0}
 [data-rk-pt-sel]{cursor:pointer}
 .rk-tag{display:inline-block;font-size:.8em;padding:0 6px;border-radius:8px;background:rgba(245,158,11,.2)}
 #rk-cables{max-height:50vh;overflow:auto}
@@ -170,6 +170,9 @@ a{color:var(--accent)}
         </div>
         <h2><span data-rk-i18n="rk.ad_cross_title"></span><span id="rk-ad-cross-n" class="hint"></span></h2>
         <ul id="rk-ad-cross"></ul>
+        <h2 data-rk-i18n="rk.spof_title"></h2>
+        <p class="hint" data-rk-i18n="rk.spof_hint"></p>
+        <div id="rk-ad-spof"></div>
         <h2 data-rk-i18n="rk.ad_ports_title"></h2>
         <div id="rk-ad-ports"></div>
         <h2 data-rk-i18n="rk.ad_dev_title"></h2>
@@ -209,7 +212,8 @@ a{color:var(--accent)}
       <div id="rk-cmp" hidden></div>
       <div id="rk-cables-wrap" hidden>
         <h2 data-rk-i18n="rk.cables_title"></h2>
-        <div class="row"><span class="hint" id="rk-cables-sum"></span><button type="button" class="btn btn-sm" id="rk-cables-csv" data-rk-i18n="rk.cables_csv"></button><button type="button" class="btn btn-sm" id="rk-cables-wo" data-rk-i18n="rk.wo_btn"></button></div>
+        <div class="row"><span class="hint" id="rk-cables-sum"></span><button type="button" class="btn btn-sm" id="rk-cables-csv" data-rk-i18n="rk.cables_csv"></button><button type="button" class="btn btn-sm" id="rk-cables-wo" data-rk-i18n="rk.wo_btn"></button><label class="hint"><input type="checkbox" id="rk-wo-open"> <span data-rk-i18n="rk.wo_open"></span></label><button type="button" class="btn btn-sm" id="rk-cables-lbl" data-rk-i18n="rk.lbl_btn"></button></div>
+        <p class="hint" id="rk-cables-prog"></p>
         <p class="hint" data-rk-i18n="rk.cables_hint"></p>
         <div class="row rk-cab-filter">
           <label class="hint"><span data-rk-i18n="rk.cab_f_rack"></span> <select id="rk-cf-rack"></select></label>
