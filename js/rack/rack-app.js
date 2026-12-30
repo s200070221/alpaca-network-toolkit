@@ -575,6 +575,10 @@
     };
     fr.readAsText(file);
   }
+  // 機櫃設定變更的文字（R10 B3）：欄位名稱沿用機櫃設定表單；電源類型轉成名稱
+  const RK_FIELD = { name: 'rk.r_name', u: 'rk.r_u', width: 'rk.r_width', depth: 'rk.r_depth', row: 'rk.r_row', pos: 'rk.r_pos', feedV: 'rk.r_feedv', feedA: 'rk.r_feeda', feedAType: 'rk.r_fta', feedBType: 'rk.r_ftb', maxKg: 'rk.r_maxkg', resv: 'rk.resv_title' };
+  const rkFieldTxt = f => { const v = x => (/Type$/.test(f.k) && x ? tr('rk.ft_' + x) : x === '' ? '—' : x); return tr(RK_FIELD[f.k]) + tkColon() + v(f.from) + ' → ' + v(f.to); };
+  const rkChangeTxt = x => tkJoin(x.fields.map(rkFieldTxt));
   function renderVersion() {
     const box = $('rk-ver'); if (!VER) { box.hidden = true; return; }
     box.hidden = false;
@@ -585,8 +589,11 @@
       d.changed.map(x => [tr('rk.ver_changed'), 'rk-warn-txt', `${b(x.name)} ${esc(x.from)} → ${esc(x.to)}`]),
       d.added.map(x => [tr('rk.ver_added'), 'rk-lv-info', `${b(x.name)} ${esc(x.pos)}`]),
       d.cabRemoved.map(c => [tr('rk.ver_cab_removed'), 'rk-bad-txt', `${ce(c.a)} ↔ ${ce(c.b)}`]),
-      d.cabAdded.map(c => [tr('rk.ver_cab_added'), 'rk-lv-info', `${ce(c.a)} ↔ ${ce(c.b)}`]));
-    box.innerHTML = `<h2>${esc(tr('rk.ver_title'))}</h2><p>${esc(T('rk.ver_sum', { file: VER.name, added: d.added.length, removed: d.removed.length, moved: d.moved.length, changed: d.changed.length, ca: d.cabAdded.length, cr: d.cabRemoved.length }))}`
+      d.cabAdded.map(c => [tr('rk.ver_cab_added'), 'rk-lv-info', `${ce(c.a)} ↔ ${ce(c.b)}`]),
+      d.racks.removed.map(n => [tr('rk.ver_rack_removed'), 'rk-bad-txt', b(n)]),
+      d.racks.changed.map(x => [tr('rk.ver_rack_changed'), 'rk-warn-txt', `${b(x.name)} ${esc(rkChangeTxt(x))}`]),
+      d.racks.added.map(n => [tr('rk.ver_rack_added'), 'rk-lv-info', b(n)]));
+    box.innerHTML = `<h2>${esc(tr('rk.ver_title'))}</h2><p>${esc(T('rk.ver_sum', { file: VER.name, added: d.added.length, removed: d.removed.length, moved: d.moved.length, changed: d.changed.length, ca: d.cabAdded.length, cr: d.cabRemoved.length, rk: d.racks.added.length + d.racks.removed.length + d.racks.changed.length }))}`
       + (d.total ? ` <button type="button" class="btn btn-sm primary" data-rk-ver-wo>${esc(tr('rk.ver_wo'))}</button>` : '') + ` <button type="button" class="btn btn-sm" data-rk-ver-close>${esc(tr('rk.imp_clear'))}</button></p>`
       + (rows.length ? `<table class="rk-table"><tbody>${rows.map(r => `<tr><td class="${r[1]}">${esc(r[0])}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>` : `<p class="hint">${esc(tr('rk.ver_same'))}</p>`);
   }
@@ -595,12 +602,15 @@
     if (!VER) return;
     const d = M.diffDesign(VER.R, R), ce = e => `<b>${esc(e.host)}</b> ${esc(e.port)}`;
     const sec = (title, list) => (list.length ? `<h2>${esc(title + tkParen(String(list.length)))}</h2><table><tbody>${list.map((x, i) => `<tr><td class="no">${i + 1}</td><td>${x}</td><td class="ck">☐</td></tr>`).join('')}</tbody></table>` : '');
-    const body = sec(tr('rk.ver_cab_removed'), d.cabRemoved.map(c => `${ce(c.a)} ↔ ${ce(c.b)}`))
+    const body = sec(tr('rk.ver_rack_added'), d.racks.added.map(n => `<b>${esc(n)}</b>`))
+      + sec(tr('rk.ver_rack_changed'), d.racks.changed.map(x => `<b>${esc(x.name)}</b> ${esc(rkChangeTxt(x))}`))
+      + sec(tr('rk.ver_cab_removed'), d.cabRemoved.map(c => `${ce(c.a)} ↔ ${ce(c.b)}`))
       + sec(tr('rk.ver_removed'), d.removed.map(x => `<b>${esc(x.name)}</b> ${esc(x.pos)} <small>${esc(x.model)}</small>`))
       + sec(tr('rk.ver_moved'), d.moved.map(x => `<b>${esc(x.name)}</b> ${esc(x.from)} → ${esc(x.to)}`))
       + sec(tr('rk.ver_changed'), d.changed.map(x => `<b>${esc(x.name)}</b> ${esc(x.pos + tkColon())}${esc(x.from)} → ${esc(x.to)}`))
       + sec(tr('rk.ver_added'), d.added.map(x => `<b>${esc(x.name)}</b> ${esc(x.pos)} <small>${esc(x.model)}</small>`))
-      + sec(tr('rk.ver_cab_added'), d.cabAdded.map(c => `${ce(c.a)} ↔ ${ce(c.b)}`));
+      + sec(tr('rk.ver_cab_added'), d.cabAdded.map(c => `${ce(c.a)} ↔ ${ce(c.b)}`))
+      + sec(tr('rk.ver_rack_removed'), d.racks.removed.map(n => `<b>${esc(n)}</b>`));
     const ttl = tr('rk.ver_wo_title');
     const html = `<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'en')}"><head><meta charset="utf-8"><title>${esc(ttl)}</title><style>`
       + `body{font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:12px;margin:16px;color:#111}h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:14px 0 4px}`

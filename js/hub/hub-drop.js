@@ -88,15 +88,17 @@ function _showDropMultiResult(items) {
   // 依 TOOLS 順序分組，無法辨識者排最後（開啟時送往去識別化工具，與單檔「送到去識別化」一致）
   const groups = new Map();
   items.forEach((it, i) => {
-    const key = it.detected ? it.detected.idx : -1;
+    // 設計檔與工作區檔另成一組（R10 B2），不送去識別化
+    it.own = it.text ? toolkitFileKind(it.text) : null;
+    const key = it.own ? -2 : it.detected ? it.detected.idx : -1;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(i);
   });
-  const keys = [...groups.keys()].sort((a, b) => (a < 0) - (b < 0) || a - b);
+  const keys = [...groups.keys()].sort((a, b) => (a === -2) - (b === -2) || (a === -1) - (b === -1) || a - b);
   keys.forEach(k => {
     const h = document.createElement('div');
     h.style.cssText = 'font-weight:600;margin:10px 0 4px';
-    h.textContent = k >= 0 ? `${TOOLS[k].icon} ${tr(TOOLS[k].id + '.title')}` : `❓ ${tr('drop.unknown')}`;
+    h.textContent = k >= 0 ? `${TOOLS[k].icon} ${tr(TOOLS[k].id + '.title')}` : k === -2 ? `🧩 ${tr('drop.own_group')}` : `❓ ${tr('drop.unknown')}`;
     list.appendChild(h);
     groups.get(k).forEach(i => {
       const it = items[i];
@@ -105,12 +107,20 @@ function _showDropMultiResult(items) {
       const nm = document.createElement('span');
       nm.style.cssText = 'flex:1;word-break:break-all;font-size:13px';
       nm.textContent = it.name + (it.detected && it.detected.vendor ? `${tkParen(VENDOR_NAMES[it.detected.vendor] || it.detected.vendor)}` : '')
-        + (!it.detected && window.FileHowto ? ' — ' + FileHowto.explain(_dropKind(it), _lang) : '');
+        + (!it.detected && !it.own && window.FileHowto ? ' — ' + FileHowto.explain(_dropKind(it), _lang) : '');
       const btn = document.createElement('button');
       btn.className = 'da-secondary';
       btn.id = 'drop-multi-btn-' + i;
-      btn.textContent = k >= 0 ? tr('drop.open') : `🔒 ${tr('drop.to_anon')}`;
-      btn.onclick = () => _openDropMultiItem(i);
+      if (k === -2) {
+        // 設計檔開第一個有內容的工具（拓樸→機櫃→SAN）；工作區檔顯示匯入預覽
+        const d = it.own.kind === 'design' ? _designTargets(it.own)[0] : null;
+        btn.textContent = it.own.kind === 'workspace' ? tr('drop.ws_open') : d ? tr('drop.open_tool').replace('{tool}', tr(d[4])) : tr('drop.design_empty');
+        btn.disabled = it.own.kind === 'design' && !d;
+        btn.onclick = () => (it.own.kind === 'workspace' ? _openDropWorkspace(it.name, it.text) : d && _openDesignIn(d[0], it.text));
+      } else {
+        btn.textContent = k >= 0 ? tr('drop.open') : `🔒 ${tr('drop.to_anon')}`;
+        btn.onclick = () => _openDropMultiItem(i);
+      }
       row.append(nm, btn);
       list.appendChild(row);
     });
@@ -134,6 +144,24 @@ function _openSanZoning(text) {
   const w = window.open('fc-san-tool.html', '_blank');
   if (wrote && !w) { localStorage.removeItem('_netAnalyzer_san'); alert(tr('drop.popup_blocked')); return; }
   document.getElementById('drop-overlay').classList.remove('active');
+}
+// 設計檔交給拓樸設計、機櫃設計或 FC SAN（R10 B2）：一次性交接 key {ts,text}，與各工具之間互送相同
+const _DESIGN_TARGETS = [['topo', 'topology-designer.html', '_netAnalyzer_design', '🧭', 'activity.tool_topology_designer'],
+  ['rack', 'rack-designer.html', '_netAnalyzer_rack', '🗄️', 'activity.tool_rack_designer'], ['san', 'fc-san-tool.html', '_netAnalyzer_san', '🧵', 'activity.tool_fc_san_tool']];
+const _designTargets = k => _DESIGN_TARGETS.filter(d => k[d[0]]);
+function _openDesignIn(target, text) {
+  const d = _DESIGN_TARGETS.find(x => x[0] === target); if (!d) return;
+  let wrote = false;
+  try { localStorage.setItem(d[2], JSON.stringify({ ts: Date.now(), text: String(text) })); wrote = true; } catch (e) { /* 空間不足 */ }
+  const w = window.open(d[1], '_blank');
+  if (wrote && !w) { localStorage.removeItem(d[2]); alert(tr('drop.popup_blocked')); return; }
+  document.getElementById('drop-overlay').classList.remove('active');
+}
+// 工作區檔：關閉拖放視窗，在本頁工作區卡片顯示匯入預覽（由使用者按「還原」）
+function _openDropWorkspace(name, text) {
+  document.getElementById('drop-overlay').classList.remove('active');
+  const card = document.getElementById('workspace-card'); if (card && card.scrollIntoView) card.scrollIntoView({ block: 'center' });
+  if (window.loadWorkspaceFile) loadWorkspaceFile(new File([text], name || 'workspace.json'));
 }
 function _showDropResult(name, detected, text, entry) {
   const ml = document.getElementById('drop-multi-list');
@@ -171,6 +199,21 @@ function _showDropResult(name, detected, text, entry) {
       document.getElementById('drop-overlay').classList.remove('active');
       if (window.devCheckLoad) devCheckLoad(text);
     });
+    manualBtn.textContent = tr('drop.manual');
+    manualBtn.style.display = '';
+  } else if (toolkitFileKind(text)) {
+    const k = toolkitFileKind(text);
+    chip.removeAttribute('data-drop-kind');
+    if (k.kind === 'workspace') {
+      chip.textContent = tr('drop.ws_found');
+      actions.innerHTML = `<button class="da-primary" type="button" id="drop-ws-open">🗂️ ${_glEsc(tr('drop.ws_open'))}</button>`;
+      document.getElementById('drop-ws-open').addEventListener('click', () => _openDropWorkspace(name, text));
+    } else {
+      const ts = _designTargets(k);
+      chip.textContent = tr(ts.length ? 'drop.design_found' : 'drop.design_empty');
+      actions.innerHTML = ts.map((d, i) => `<button class="${i ? 'da-secondary' : 'da-primary'}" type="button" data-drop-design="${d[0]}">${d[3]} ${_glEsc(tr('drop.open_tool').replace('{tool}', tr(d[4])))}</button>`).join('');
+      actions.querySelectorAll('[data-drop-design]').forEach(b => b.addEventListener('click', () => _openDesignIn(b.getAttribute('data-drop-design'), text)));
+    }
     manualBtn.textContent = tr('drop.manual');
     manualBtn.style.display = '';
   } else if (isFosZoning(text)) {

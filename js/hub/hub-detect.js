@@ -363,6 +363,18 @@ function isFosZoning(text) {
   if ((t.match(/^ ?(?:cfg|zone|alias):\s+[A-Za-z][\w$^-]*\s*$/gm) || []).length >= 2 && /\b[0-9a-f]{2}(?::[0-9a-f]{2}){7}\b|\b[0-9a-f]{16}\b/i.test(t)) return true;
   return (t.match(/^\s*(?:alicreate|zonecreate|cfgcreate|cfgadd|zoneadd)\s+"?[A-Za-z]/gm) || []).length >= 2;
 }
+// 本工具自己的檔案（R10 B2）：拓樸／機櫃／SAN 共用的設計檔與工作區檔，入口頁拖放時交給對應工具，不走 DETECT_RULES
+function toolkitFileKind(text) {
+  const t = String(text || '').trim();
+  if (t[0] !== '{' || t.length > 8 * 1024 * 1024) return null;
+  let o; try { o = JSON.parse(t); } catch (e) { return null; }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  if (o.format === 'alpaca-workspace') return { kind: 'workspace' };
+  if (o.format !== 'alpaca-design') return null;
+  const obj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  return { kind: 'design', topo: Array.isArray(o.devices) && o.devices.length > 0,
+    rack: obj(o.rack) && Array.isArray(o.rack.racks) && o.rack.racks.length > 0, san: obj(o.san) };
+}
 function detectTool(text) { const m = _detectFirst(text); return m ? m.res : null; }
 // 拖放結果除錯面板：命中的規則說明（與 detectTool() 同一條規則）
 function explainDetectedTool(text) { const m = _detectFirst(text); return m ? m.rule.why : null; }

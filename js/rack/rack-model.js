@@ -677,8 +677,23 @@
     const cd = (X, c) => { const nm = x => (X.items.find(i => i.id === x.item) || {}).name || ''; return { a: { host: nm(c.a), port: c.a.port }, b: { host: nm(c.b), port: c.b.port }, type: c.type }; };
     const oc = new Map(cablesOf(oldR).map(c => [ck(oldR, c), c])), nc = new Map(cablesOf(R).map(c => [ck(R, c), c]));
     const cabAdded = [...nc].filter(([k]) => !oc.has(k)).map(([, c]) => cd(R, c)), cabRemoved = [...oc].filter(([k]) => !nc.has(k)).map(([, c]) => cd(oldR, c));
+    // 機櫃本身（R10 B3）：先以 id、再以名稱配對；設定欄位與預留 U 位的變動列為 changed
+    const resvTxt = r => (Array.isArray(r.resv) ? r.resv : []).map(v => 'U' + v.from + (v.to > v.from ? '-' + v.to : '') + (v.name ? ' ' + v.name : '')).join(', ');
+    const RF = ['u', 'width', 'depth', 'row', 'pos', 'feedV', 'feedA', 'feedAType', 'feedBType', 'maxKg'];
+    const rUsed = new Set(), rPair = new Map();
+    R.racks.forEach(r => { const o = oldR.racks.find(x => x.id === r.id && !rUsed.has(x)); if (o) { rPair.set(r, o); rUsed.add(o); } });
+    R.racks.forEach(r => { if (rPair.has(r)) return; const o = oldR.racks.find(x => x.name === r.name && !rUsed.has(x)); if (o) { rPair.set(r, o); rUsed.add(o); } });
+    const rkAdded = R.racks.filter(r => !rPair.has(r)).map(r => r.name), rkRemoved = oldR.racks.filter(o => !rUsed.has(o)).map(o => o.name), rkChanged = [];
+    R.racks.forEach(r => {
+      const o = rPair.get(r); if (!o) return;
+      const f = RF.filter(k => String(o[k] == null ? '' : o[k]) !== String(r[k] == null ? '' : r[k])).map(k => ({ k, from: String(o[k] == null ? '' : o[k]), to: String(r[k] == null ? '' : r[k]) }));
+      if (o.name !== r.name) f.unshift({ k: 'name', from: o.name, to: r.name });
+      if (resvTxt(o) !== resvTxt(r)) f.push({ k: 'resv', from: resvTxt(o), to: resvTxt(r) });
+      if (f.length) rkChanged.push({ name: r.name, fields: f });
+    });
     return { added: cut(added), removed: cut(removed), moved: cut(moved), changed: cut(changed), cabAdded: cut(cabAdded), cabRemoved: cut(cabRemoved),
-      total: added.length + removed.length + moved.length + changed.length + cabAdded.length + cabRemoved.length };
+      racks: { added: cut(rkAdded), removed: cut(rkRemoved), changed: cut(rkChanged) },
+      total: added.length + removed.length + moved.length + changed.length + cabAdded.length + cabRemoved.length + rkAdded.length + rkRemoved.length + rkChanged.length };
   }
   // opt.names：除了對應主機，也以設備名稱對應（FC SAN 的主機、儲存與 FC 交換器沒有拓樸主機名稱）
   function cableRuns(R, links, opt) {

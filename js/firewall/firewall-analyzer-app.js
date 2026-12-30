@@ -1211,6 +1211,7 @@ function onParsed(){
     }
   }
   window.showSection=showSection;
+  window.renderSection=renderSection;   // R10 B1：BGP／Zone 檢視切換鈕的內嵌 onclick 直接呼叫
   // 行動網路診斷的對象連結（UX60）：捲到下方表格中名稱相同的列並短暫標亮；lte-modem 對應 LTE Modem 設定表
   function _wwanJump(name){
     const rows=name==='lte-modem'?[...document.querySelectorAll('#tbl-wrap table[data-wwan-lte] tbody tr')]
