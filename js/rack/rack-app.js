@@ -105,14 +105,14 @@
 
   // ── 機櫃區 ──
   function render() {
-    const coll = M.collisions(R), oor = new Set(M.outOfRange(R)), peers = peerIds();
+    const coll = M.collisions(R), oor = new Set(M.outOfRange(R)), peers = peerIds(), impOf = impState();
     const heavy = new Set(), cogHigh = []; R.racks.forEach(rk => { const w = M.rackWeight(R, rk.id); w.heavyHigh.forEach(id => heavy.add(id)); if (w.cogHigh) cogHigh.push(rk.name + ' ' + w.cog + '%'); });
     $('rk-empty').hidden = !!R.racks.length;
     const roles = M.rackRoles(R);
     $('rk-racks').innerHTML = R.racks.map(rk => {
       const items = R.items.filter(x => x.rack === rk.id).map(it => {
         const s = M.specOf(it.model) || { u: it.h || 1, front: [], rear: [], theme: 'generic', name: it.model };
-        return { id: it.id, name: it.name, u: it.u, h: M.heightOf(it), spec: s, face: s.kind === 'patch' || s.depth !== 'half' ? 'full' : (it.face === 'rear' ? 'rear' : 'front'), side: it.side, label: it.name, sel: it.id === SEL, peer: peers.has(it.id), heavy: heavy.has(it.id), bad: coll.ids.has(it.id) || oor.has(it.id) };
+        return { id: it.id, name: it.name, u: it.u, h: M.heightOf(it), spec: s, face: s.kind === 'patch' || s.depth !== 'half' ? 'full' : (it.face === 'rear' ? 'rear' : 'front'), flip: !!(it.flip && M.canFlip(s)), side: it.side, label: it.name, sel: it.id === SEL, peer: peers.has(it.id), imp: impOf(it.id), heavy: heavy.has(it.id), bad: coll.ids.has(it.id) || oor.has(it.id) };
       });
       const us = M.rackUsage(R, rk.id);
       return `<figure class="rk-rack${rk.id === SEL_RACK ? ' rk-rack-on' : ''}" data-rk-rack-wrap="${esc(rk.id)}">`
@@ -203,6 +203,11 @@
     $('rk-r-maxkg').value = rk.maxKg;
     ['A', 'B'].forEach(x => { $('rk-r-ft' + x.toLowerCase()).innerHTML = M.FEED_TYPES.map(v => `<option value="${v}"${v === rk['feed' + x + 'Type'] ? ' selected' : ''}>${esc(tr('rk.ft_' + v))}</option>`).join(''); });
   }
+  function toggleFlip(id) {
+    const it = R.items.find(x => x.id === id); if (!it || !M.canFlip(M.specOf(it.model))) return;
+    push(); if (it.flip) delete it.flip; else it.flip = true;
+    say(it.flip ? 'rk.flip_done' : 'rk.flip_undone', { name: it.name }); changed();
+  }
   function renderSel() {
     const it = R.items.find(x => x.id === SEL), box = $('rk-sel');
     if (!it) { box.innerHTML = `<p class="hint">${esc(tr('rk.sel_none'))}</p>`; return; }
@@ -219,6 +224,8 @@
       + powerFields(it, s, opt)
       + `</div><p class="hint">${esc(tr('rk.f_model'))}${esc(tkColon())}${esc(s ? (s.vendor ? s.vendor + ' ' : '') + s.name : it.model)}${s && !side ? esc(tkParen(T('rk.u_n', { n: s.u }))) : ''}</p>`
       + (s && Array.isArray(s.w) && s.w[1] ? `<p class="hint">${esc(T('rk.f_watt_cat', { typ: s.w[0], max: s.w[1], kg: s.kg, psu: s.psu }))}${s.est ? esc(tkParen(tr('rk.est'))) : ''}</p>` : '')
+      + (s && IMP_KINDS.has(s.kind) ? `<p><button type="button" class="btn btn-sm" data-rk-imp-item="${esc(it.id)}">${esc(tr('rk.imp_btn'))}</button> <span class="hint">${esc(tr('rk.imp_hint'))}</span></p>` : '')
+      + (M.canFlip(s) ? `<p><button type="button" class="btn btn-sm" data-rk-flip="${esc(it.id)}">${esc(tr(it.flip ? 'rk.flip_off' : 'rk.flip_on'))}</button> <span class="hint">${esc(tr('rk.flip_hint'))}</span></p>` : '')
       + (s && !side ? `<div class="rk-sel-img">${D.device(s, 'front', 320)}${D.device(s, 'rear', 320)}</div>` : '')
       + battBtn(it, s)
       + `<button type="button" class="btn btn-sm bad" data-rk-del="${esc(it.id)}">${esc(tr('rk.delete'))}</button>`;
@@ -346,6 +353,7 @@
   }
   function onKey(e) {
     if (e.key === 'Escape' && CAB.pick) { CAB.pick = null; render(); return; }
+    if (e.key === 'Escape' && IMP) { IMP = null; render(); return; }
     if (!SEL || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;
     const it = R.items.find(x => x.id === SEL); if (!it) return;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delItem(it.id); return; }
@@ -427,7 +435,12 @@
     const lines = [head.map(tkCsvCell).join(',')].concat(M.powerRows(R).map(r => fields.map(c => tkCsvCell(c === 'nn' ? tr(r.nn ? 'rk.yes' : 'rk.no') : r[c])).join(',')));
     dl(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `rack-power_${stamp()}.csv`);
   }
+  // 單條機櫃接線的施工判斷（RK7）：模組需求與備註；拓樸／SAN 帶來的線（非機櫃接線）回傳 null
+  const cabChk = r => { if (!r.rk) return null; const c = M.cablesOf(R).find(x => x.id === r.id); return c ? M.cableCheck(R, c, r.raw, r.cross) : null; };
+  const modTxt = m => tkJoin([m.dac ? 'DAC ×' + m.dac : '', m.sfp ? 'SFP ×' + m.sfp : '', m.qsfp ? 'QSFP ×' + m.qsfp : '', m.fc ? 'FC SFP ×' + m.fc : ''].filter(Boolean));
+  const noteTxt = k => tkJoin(k.notes.map(n => tr('rk.cn_' + n)));
   function renderCables() {
+    renderCompare();
     const rs = runs(), wrap = $('rk-cables-wrap');
     const total = baseLinks().length + sanLinks().length + M.cablesOf(R).length;
     wrap.hidden = !total;
@@ -435,7 +448,12 @@
     const sum = M.lengthSummary(rs);
     $('rk-cables-sum').textContent = T('rk.cables_sum', { n: rs.length, total, cross: rs.filter(r => r.cross).length })
       + (sum.length ? tkSep() + tkJoin(sum.map(x => lenTxt(x.m) + ' ×' + x.n)) : '');
-    $('rk-cables-csv').disabled = !rs.length;
+    // 模組合計（N4）
+    const tot = { dac: 0, sfp: 0, qsfp: 0, fc: 0 }, chk = new Map(rs.map(r => [r, cabChk(r)]));
+    chk.forEach(k => { if (k) Object.keys(tot).forEach(x => { tot[x] += k.mod[x]; }); });
+    const mt = modTxt(tot);
+    if (mt) $('rk-cables-sum').textContent += tkSep() + tr('rk.cab_mod') + tkColon() + mt;
+    $('rk-cables-csv').disabled = !rs.length; $('rk-cables-wo').disabled = !rs.length;
     // 篩選列：機櫃與類型選單依目前資料重建並保留選取值，搜尋框不重繪（避免失去焦點）
     const keep = (el, html) => { const v = el.value; el.innerHTML = html; el.value = [...el.options].some(o => o.value === v) ? v : ''; };
     const all = `<option value="">${esc(tr('rk.cab_f_all'))}</option>`;
@@ -446,20 +464,93 @@
     $('rk-cf-shown').textContent = fr.length < rs.length ? T('rk.cab_f_shown', { n: fr.length, total: rs.length }) : '';
     const sel = SEL && R.items.find(x => x.id === SEL);
     const end = e => `<b>${esc(e.host)}</b> ${esc(e.port)}${e.side ? ' ' + esc(tkParen(tr('rk.cab_side_' + e.side))) : ''}<br><span class="hint">${esc(e.pos)}</span>`;
-    $('rk-cables').innerHTML = rs.length ? `<table class="rk-table"><thead><tr><th>${esc(tr('rk.cab_no'))}</th><th>${esc(tr('rk.cab_a'))}</th><th>${esc(tr('rk.cab_b'))}</th><th>${esc(tr('rk.cab_len'))}</th></tr></thead><tbody>`
-      + fr.map(r => `<tr${sel && (r.a.item === sel.id || r.b.item === sel.id) ? ' class="rk-hl"' : ''}><td class="rk-mono">${M.cableNo(idx.get(r))}</td><td>${end(r.a)}</td><td>${end(r.b)}</td><td>${esc(lenTxt(r.m))}${r.fc ? ' <span class="rk-tag">FC</span>' : ''}${r.cross ? ' <span class="rk-tag">' + esc(tr('rk.cab_cross')) + '</span>' : ''}${r.rk ? ` <span class="rk-tag" style="border-left:4px solid ${D.CABLE_COLOR[r.type]}">${esc(tr('rk.ct_' + r.type))}</span> <button type="button" class="btn btn-sm" data-rk-cab-del="${esc(r.id)}" aria-label="${esc(tr('rk.delete'))}">✕</button>` : ''}</td></tr>`).join('') + '</tbody></table>'
+    if ($('rk-cf-e2e').checked) { renderPaths(); return; }
+    $('rk-cables').innerHTML = rs.length ? `<table class="rk-table"><thead><tr><th>${esc(tr('rk.cab_no'))}</th><th>${esc(tr('rk.cab_a'))}</th><th>${esc(tr('rk.cab_b'))}</th><th>${esc(tr('rk.cab_len'))}</th><th>${esc(tr('rk.cab_mod'))}</th></tr></thead><tbody>`
+      + fr.map(r => `<tr${sel && (r.a.item === sel.id || r.b.item === sel.id) ? ' class="rk-hl"' : ''}><td class="rk-mono">${M.cableNo(idx.get(r))}</td><td>${end(r.a)}</td><td>${end(r.b)}</td><td>${esc(lenTxt(r.m))}${r.fc ? ' <span class="rk-tag">FC</span>' : ''}${r.cross ? ' <span class="rk-tag">' + esc(tr('rk.cab_cross')) + '</span>' : ''}${r.rk ? ` <span class="rk-tag" style="border-left:4px solid ${D.CABLE_COLOR[r.type]}">${esc(tr('rk.ct_' + r.type))}</span> <button type="button" class="btn btn-sm" data-rk-cab-del="${esc(r.id)}" aria-label="${esc(tr('rk.delete'))}">✕</button>` : ''}</td><td>${(k => (k ? esc(modTxt(k.mod)) + (k.notes.length ? `<br><span class="${k.notes.some(n => n === 'fc_eth') ? 'rk-bad-txt' : 'rk-warn-txt'}">${esc(noteTxt(k))}</span>` : '') : ''))(chk.get(r))}</td></tr>`).join('') + '</tbody></table>'
+      : `<p class="hint">${esc(tr('rk.cables_none'))}</p>`;
+  }
+  // 端到端顯示（N6）：經配線架的線串成一條，列出經過的配線架埠；停在配線架的標「未接通」
+  // 實際接線比對（RK7 N2）
+  let ACT = null;
+  function renderCompare() {
+    const box = $('rk-cmp'); if (!ACT) { box.hidden = true; return; }
+    box.hidden = false;
+    if (!M.cablesOf(R).length) { box.innerHTML = `<p class="rk-warn-txt">${esc(T('rk.cmp_need_design', { n: ACT.actual.length }))}</p> <button type="button" class="btn btn-sm" data-rk-cmp-close="1">${esc(tr('rk.imp_clear'))}</button>`; return; }
+    const r = M.compareActual(R, ACT), e = x => `<b>${esc(x.host)}</b> ${esc(x.port)}`, ln = d => `${e(d.a)} ↔ ${e(d.b)}`;
+    const rows = r.wrong.map(w => `<tr><td class="rk-warn-txt">${esc(tr('rk.cmp_wrong'))}</td><td>${ln(w.d)}</td><td>${ln(w.a)}</td></tr>`)
+      .concat(r.missing.map(d => `<tr><td class="rk-bad-txt">${esc(tr('rk.cmp_missing'))}</td><td>${ln(d)}</td><td>—</td></tr>`))
+      .concat(r.extra.map(a => `<tr><td class="rk-lv-info">${esc(tr('rk.cmp_extra'))}</td><td>—</td><td>${ln(a)}</td></tr>`));
+    box.innerHTML = `<h2>${esc(tr('rk.cmp_title'))}</h2><p>${esc(T('rk.cmp_sum', { ok: r.ok.length, wrong: r.wrong.length, missing: r.missing.length, extra: r.extra.length }))}`
+      + (r.skipped ? esc(tkSep() + T('rk.cmp_skipped', { n: r.skipped })) : '') + ` <button type="button" class="btn btn-sm" data-rk-cmp-close="1">${esc(tr('rk.imp_clear'))}</button></p>`
+      + (rows.length ? `<table class="rk-table"><thead><tr><th></th><th>${esc(tr('rk.cmp_design'))}</th><th>${esc(tr('rk.cmp_actual'))}</th></tr></thead><tbody>${rows.slice(0, 500).join('')}</tbody></table>` : `<p class="hint">${esc(tr('rk.cmp_all_ok'))}</p>`);
+  }
+  function renderPaths() {
+    const nm = id => (R.items.find(x => x.id === id) || {}).name || '', it = id => R.items.find(x => x.id === id);
+    const cab = Object.create(null); M.cablesOf(R).forEach(c => { cab[c.id] = c; });
+    const q = $('rk-cf-q').value.trim().toLowerCase(), rack = $('rk-cf-rack').value;
+    const ps = M.paths(R).filter(p => (!rack || [p.a.item, p.b.item].some(id => { const x = it(id); return x && (R.racks.find(r => r.id === x.rack) || {}).name === rack; }))
+      && (!q || (nm(p.a.item) + ' ' + p.a.port + ' ' + nm(p.b.item) + ' ' + p.b.port).toLowerCase().includes(q)));
+    const via = p => tkJoin(p.via.map(id => cab[id]).filter(Boolean).flatMap(c => [c.a, c.b]).filter(e => M.sideOf(R, e) === 'front' || M.sideOf(R, e) === 'rear')
+      .filter((e, i, a) => a.findIndex(x => x.item === e.item && x.port === e.port) === i).map(e => nm(e.item) + ' ' + e.port));
+    const end = e => `<b>${esc(nm(e.item))}</b> ${esc(e.port)}<br><span class="hint">${esc(M.posOf(R, it(e.item)) || '')}</span>`;
+    $('rk-cf-shown').textContent = T('rk.cab_f_shown', { n: ps.length, total: M.paths(R).length });
+    $('rk-cables').innerHTML = ps.length ? `<table class="rk-table"><thead><tr><th>${esc(tr('rk.cab_a'))}</th><th>${esc(tr('rk.cab_b'))}</th><th>${esc(tr('rk.cab_via'))}</th><th>${esc(tr('rk.cab_type'))}</th></tr></thead><tbody>`
+      + ps.map(p => `<tr><td>${end(p.a)}</td><td>${end(p.b)}${p.open ? ` <span class="rk-warn-txt">${esc(tr('rk.cab_open'))}</span>` : ''}</td><td>${esc(via(p) || '—')}</td><td><span class="rk-tag" style="border-left:4px solid ${D.CABLE_COLOR[p.type] || '#888'}">${esc(tr('rk.ct_' + p.type))}</span></td></tr>`).join('') + '</tbody></table>'
       : `<p class="hint">${esc(tr('rk.cables_none'))}</p>`;
   }
   // 選取設備時，接線另一端的設備（peer）在機櫃圖上以琥珀色框標出
+  // ── 故障影響（RK7 N1）── IMP = {t:{item}|{feed}}；每次重繪依目前設計重算
+  let IMP = null;
+  const IMP_KINDS = new Set(['switch', 'fcswitch', 'firewall', 'patch', 'pdu', 'ups', 'wan']);
+  function impState() {
+    const box = $('rk-imp');
+    if (!IMP || (IMP.t.item && !R.items.some(x => x.id === IMP.t.item))) { IMP = null; box.hidden = true; box.innerHTML = ''; return () => ''; }
+    const r = window.RackImpact.impact(R, IMP.t), dn = new Set(r.down), dg = new Set(r.degraded);
+    const nm = id => (R.items.find(x => x.id === id) || {}).name || '';
+    const title = IMP.t.item ? T('rk.imp_title', { name: nm(IMP.t.item) }) : T('rk.imp_title_feed', { f: IMP.t.feed === 'B' ? 'B' : 'A' });
+    const list = ids => tkJoin(ids.map(id => nm(id) + tkParen(tr(r.why[id] === 'power' ? 'rk.imp_why_power' : 'rk.imp_why_net'))));
+    box.hidden = false;
+    box.innerHTML = `<span><b>${esc(title)}</b> `
+      + `<span class="${r.down.length ? 'rk-bad-txt' : 'hint'}">${esc(T('rk.imp_down', { n: r.down.length }))}${r.down.length ? esc(tkColon() + list(r.down)) : ''}</span>`
+      + `${tkSep()}<span class="${r.degraded.length ? 'rk-warn-txt' : 'hint'}">${esc(T('rk.imp_deg', { n: r.degraded.length }))}${r.degraded.length ? esc(tkColon() + list(r.degraded)) : ''}</span></span>`
+      + ` <button type="button" class="btn btn-sm" data-rk-imp-clear="1">${esc(tr('rk.imp_clear'))}</button>`;
+    return id => (id === IMP.t.item ? 'target' : dn.has(id) ? 'down' : dg.has(id) ? 'deg' : '');
+  }
+  function setImpact(t) {
+    const same = IMP && (t.item ? IMP.t.item === t.item : IMP.t.feed === t.feed);
+    IMP = same ? null : { t }; if (IMP) setTab('rack'); else render();
+  }
   function peerIds() {
     if (!SEL) return new Set();
     const out = new Set(); runs().forEach(r => { if (r.a.item === SEL) out.add(r.b.item); if (r.b.item === SEL) out.add(r.a.item); });
     out.delete(SEL); return out;
   }
+  // 施工接線工單（N5）：單一 HTML 檔（可列印），套用目前的機櫃篩選，依機櫃、A 端 U 位（由上往下）排序；編號與配線表／標籤相同
+  function exportWorkOrder() {
+    const rs = runs(), idx = new Map(rs.map((r, i) => [r, i])), rack = $('rk-cf-rack').value;
+    const uOf = r => { const m = /U(\d+)/.exec(r.a.pos.replace(r.rackA, '')); return m ? +m[1] : 0; };
+    const list = M.filterRuns(rs, { rack }).slice().sort((x, y) => (x.rackA === y.rackA ? uOf(y) - uOf(x) : x.rackA < y.rackA ? -1 : 1));
+    if (!list.length) return;
+    const fr = e => (e.side ? tkParen(tr('rk.cab_side_' + e.side)) : '');
+    const end = e => `<b>${esc(e.host)}</b> ${esc(e.port)}${esc(fr(e))}<br><small>${esc(e.pos)}</small>`;
+    const rows = list.map(r => { const k = cabChk(r);
+      return `<tr><td class="no">${M.cableNo(idx.get(r))}</td><td>${end(r.a)}</td><td>${end(r.b)}</td><td>${esc(tr('rk.ct_' + M.runType(r)))}</td><td>${esc(lenTxt(r.m))}</td>`
+        + `<td>${k ? esc(modTxt(k.mod)) : ''}</td><td>${k ? esc(noteTxt(k)) : ''}</td><td class="ck">☐</td><td class="ck">☐</td></tr>`; }).join('');
+    const ttl = tr('rk.wo_title') + (rack ? ' · ' + rack : '');
+    const html = `<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'en')}"><head><meta charset="utf-8"><title>${esc(ttl)}</title><style>`
+      + `body{font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:12px;margin:16px;color:#111}h1{font-size:18px;margin:0 0 4px}`
+      + `table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px;vertical-align:top;text-align:left}th{background:#eee}td.no{font-family:ui-monospace,Consolas,monospace}td.ck{text-align:center;font-size:16px}`
+      + `small{color:#555}.meta{color:#555;margin-bottom:8px}.sign{margin-top:16px}@media print{body{margin:0}tr{break-inside:avoid}}</style></head><body>`
+      + `<h1>${esc(ttl)}</h1><div class="meta">${esc(tkDateTime(new Date()) + tkSep() + T('rk.wo_count', { n: list.length }))}</div>`
+      + `<table><thead><tr><th>${esc(tr('rk.cab_no'))}</th><th>${esc(tr('rk.cab_a'))}</th><th>${esc(tr('rk.cab_b'))}</th><th>${esc(tr('rk.cab_type'))}</th><th>${esc(tr('rk.cab_len'))}</th>`
+      + `<th>${esc(tr('rk.cab_mod'))}</th><th>${esc(tr('rk.cab_note'))}</th><th>${esc(tr('rk.wo_done'))}</th><th>${esc(tr('rk.wo_tested'))}</th></tr></thead><tbody>${rows}</tbody></table>`
+      + `<p class="sign">${esc(tr('rk.wo_sign'))}</p></body></html>`;
+    dl(new Blob([html], { type: 'text/html;charset=utf-8' }), `rack-work-order_${stamp()}.html`);
+  }
   function exportCablesCsv() {
     // 編號、實際類型與標籤文字（UX101，可直接給標籤機）；不受畫面篩選影響
-    const head = ['cab_no', 'cab_a', 'col_rack', 'col_u', 'cab_port', 'cab_b', 'col_rack', 'col_u', 'cab_port', 'cab_len', 'cab_cross', 'cab_type', 'cab_label'].map(k => tr('rk.' + k));
-    const lines = [head.map(tkCsvCell).join(',')].concat(runs().map((r, i) => [M.cableNo(i), r.a.host, r.rackA, r.a.pos.replace(r.rackA, '').trim(), r.a.port, r.b.host, r.rackB, r.b.pos.replace(r.rackB, '').trim(), r.b.port, lenTxt(r.m), r.cross ? tr('rk.yes') : '', tr('rk.ct_' + M.runType(r)), M.cableLabel(i, r)].map(tkCsvCell).join(',')));
+    const head = ['cab_no', 'cab_a', 'col_rack', 'col_u', 'cab_port', 'cab_b', 'col_rack', 'col_u', 'cab_port', 'cab_len', 'cab_cross', 'cab_type', 'cab_label', 'cab_mod', 'cab_note'].map(k => tr('rk.' + k));
+    const lines = [head.map(tkCsvCell).join(',')].concat(runs().map((r, i) => [M.cableNo(i), r.a.host, r.rackA, r.a.pos.replace(r.rackA, '').trim(), r.a.port, r.b.host, r.rackB, r.b.pos.replace(r.rackB, '').trim(), r.b.port, lenTxt(r.m), r.cross ? tr('rk.yes') : '', tr('rk.ct_' + M.runType(r)), M.cableLabel(i, r)].concat((k => (k ? [modTxt(k.mod), noteTxt(k)] : ['', '']))(cabChk(r))).map(tkCsvCell).join(',')));
     dl(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `rack-cables_${stamp()}.csv`);
   }
   // 回到拓樸設計頁：同一份設計檔（含機櫃區段與線長）以一次性 key 交給設計頁；新分頁被擋就清掉
@@ -528,7 +619,7 @@
     let x = 0, h = 0, body = '';
     R.racks.forEach(rk => {
       const cab = rackCables(rk).map(c => Object.assign(c, { hl: false })), sz = D.rackSize(rk, D.hasCross(cab));
-      const items = R.items.filter(it => it.rack === rk.id).map(it => { const s = M.specOf(it.model) || { u: it.h || 1, front: [], rear: [] }; return { id: it.id, name: it.name, u: it.u, h: M.heightOf(it), spec: s, face: s.kind === 'patch' || s.depth !== 'half' ? 'full' : (it.face === 'rear' ? 'rear' : 'front'), side: it.side, label: it.name, bad: coll.ids.has(it.id) }; });
+      const items = R.items.filter(it => it.rack === rk.id).map(it => { const s = M.specOf(it.model) || { u: it.h || 1, front: [], rear: [] }; return { id: it.id, name: it.name, u: it.u, h: M.heightOf(it), spec: s, face: s.kind === 'patch' || s.depth !== 'half' ? 'full' : (it.face === 'rear' ? 'rear' : 'front'), flip: !!(it.flip && M.canFlip(s)), side: it.side, label: it.name, bad: coll.ids.has(it.id) }; });
       const inner = D.rack(rk, items, v, { dark: !forPrint && dark(), width: D.rackSize(rk).w, title: tr(v === 'rear' ? 'rk.view_rear' : 'rk.view_front') + (roles[rk.id].egress ? ' · 🌐 ' + tr('rk.egress') : ''), cables: cab }).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
       body += `<g transform="translate(${x},0)">${inner}</g>`; x += sz.w + gap; h = Math.max(h, sz.h);
     });
@@ -569,18 +660,26 @@
   function setTab(t) { TAB = t === 'power' || t === 'advice' ? t : 'rack'; render(); }
   // ── 建議設定分頁（RK5）──
   const AD = () => window.RackAdvice;
-  const adVlan = () => { const n = parseInt(($('rk-ad-vlan') || {}).value, 10); return n >= 2 && n <= 4094 ? n : 100; };
+  // iSCSI VLAN 記在設計裡（RK7 N3，寫進設計檔給拓樸設計頁）
+  const adVlan = () => (Number.isInteger(R.iscsiVlan) ? R.iscsiVlan : 100);
   // 一台設備的建議文字行（已翻譯，未跳脫）
   const adLines = d => d.items.map(x => T('rk.dc_' + x.code, x.p));
   function renderAdvice() {
     $('rk-tab-advice').hidden = TAB !== 'advice' || !R.racks.length;
     if (TAB !== 'advice' || !R.racks.length) return;
+    if (document.activeElement !== $('rk-ad-vlan')) $('rk-ad-vlan').value = adVlan();
     const cross = AD().crossAdvice(R), devs = AD().deviceConfig(R, { iscsiVlan: adVlan() });
     const cls = l => (l === 'high' ? 'rk-bad-txt' : l === 'warn' ? 'rk-warn-txt' : 'rk-lv-info');
     // 有相關設備的串接建議可點：切回機櫃分頁並選取該設備（UX101）
     const txt = w => esc(T('rk.ad_' + w.code, { name: w.name, detail: w.detail }));
-    $('rk-ad-cross').innerHTML = cross.length ? cross.map(w => `<li class="${cls(w.level)}">${w.ids && w.ids.length ? `<button type="button" class="rk-ad-go" data-rk-ad-go="${esc(w.ids[0])}">${txt(w)}</button>` : txt(w)}</li>`).join('')
+    const flipBtn = w => (w.code === 'flip_suggest' ? ` <button type="button" class="btn btn-sm" data-rk-flip="${esc(w.ids[0])}">${esc(tr('rk.flip_on'))}</button>` : '');
+    $('rk-ad-cross').innerHTML = cross.length ? cross.map(w => `<li class="${cls(w.level)}">${w.ids && w.ids.length ? `<button type="button" class="rk-ad-go" data-rk-ad-go="${esc(w.ids[0])}">${txt(w)}</button>` : txt(w)}${flipBtn(w)}</li>`).join('')
       : `<li class="hint">${esc(tr(M.cablesOf(R).length ? 'rk.ad_none' : 'rk.ad_no_cables'))}</li>`;
+    // 交換器埠使用（N4）：依類型列已用／總數與剩餘
+    const sws = R.items.filter(it => { const s = M.specOf(it.model); return s && (s.kind === 'switch' || s.kind === 'fcswitch'); });
+    $('rk-ad-ports').innerHTML = sws.length ? `<table class="rk-table"><thead><tr><th>${esc(tr('rk.f_name'))}</th><th>${esc(tr('rk.ad_ports_use'))}</th></tr></thead><tbody>`
+      + sws.map(it => { const u = M.portUsage(R, it.id); return `<tr><td><b>${esc(it.name)}</b> <span class="hint">${esc(M.posOf ? M.posOf(R, it) : '')}</span></td><td>${Object.keys(u).map(t => `<span class="${u[t].total && u[t].used / u[t].total >= 0.9 ? 'rk-warn-txt' : ''}">${esc(t.toUpperCase() + ' ' + u[t].used + '/' + u[t].total + tkParen(T('rk.ad_ports_free', { n: u[t].total - u[t].used })))}</span>`).join('<br>')}</td></tr>`; }).join('') + '</tbody></table>'
+      : `<p class="hint">${esc(tr('rk.ad_ports_none'))}</p>`;
     // 只看有接線的設備（預設；下載的 .txt 不受影響）
     const cabled = new Set(M.cablesOf(R).flatMap(c => [c.a.item, c.b.item])), only = $('rk-ad-only').checked;
     const shown = only ? devs.filter(d => cabled.has(d.id)) : devs;
@@ -706,8 +805,20 @@
     $('rk-link').addEventListener('click', e => { const b = e.target.closest('[data-rk-place-host]'); if (b) placeHosts([b.getAttribute('data-rk-place-host')]); else if (e.target.closest('[data-rk-place-all]')) placeHosts(M.pendingHosts(R, baseDevices()).map(p => p.host)); });
     $('rk-power-csv').addEventListener('click', exportPowerCsv);
     $('rk-cable-mode').addEventListener('click', toggleCableMode);
+    $('rk-cf-e2e').addEventListener('change', renderCables);
+    $('rk-cables-wo').addEventListener('click', exportWorkOrder);
+    // 轉向（RK7）：屬性面板與建議分頁的按鈕共用
+    document.addEventListener('click', e => { const b = e.target.closest('[data-rk-flip]'); if (b) { e.preventDefault(); e.stopPropagation(); toggleFlip(b.getAttribute('data-rk-flip')); } }, true);
+    // 故障影響：屬性面板（設備）、電力分頁（A／B 路）、結果列的清除
+    document.addEventListener('click', e => {
+      const b = e.target.closest('[data-rk-imp-item],[data-rk-imp-feed],[data-rk-imp-clear],[data-rk-cmp-close]'); if (!b) return;
+      e.preventDefault(); e.stopPropagation();
+      if (b.hasAttribute('data-rk-imp-clear')) { IMP = null; render(); return; }
+      if (b.hasAttribute('data-rk-cmp-close')) { ACT = null; render(); return; }
+      const id = b.getAttribute('data-rk-imp-item'); setImpact(id ? { item: id } : { feed: b.getAttribute('data-rk-imp-feed') === 'B' ? 'B' : 'A' });
+    }, true);
     $('rk-ad-dl').addEventListener('click', exportAdvice);
-    $('rk-ad-vlan').addEventListener('change', render);
+    $('rk-ad-vlan').addEventListener('change', () => { const n = parseInt($('rk-ad-vlan').value, 10); if (n >= 2 && n <= 4094 && n !== adVlan()) { push(); R.iscsiVlan = n; changed(); } else $('rk-ad-vlan').value = adVlan(); });
     $('rk-ad-only').addEventListener('change', renderAdvice);
     const adOpen = on => document.querySelectorAll('#rk-ad-devs details').forEach(d => { d.open = on; });
     $('rk-ad-exp').addEventListener('click', () => adOpen(true)); $('rk-ad-col').addEventListener('click', () => adOpen(false));
@@ -735,9 +846,12 @@
     // 拓樸設計頁或交換器分析交來的設計檔（一次性 key）優先於草稿
     const ho = typeof tkHandoffScan === 'function' ? tkHandoffScan()[RACK_KEY] : null;
     if (ho) { try { localStorage.removeItem(RACK_KEY); } catch (e) {} if (typeof ho.text === 'string' && ho.text.length <= MAX_FILE && loadText(ho.text, true)) { UNDO = []; return; } }
+    // 交換器分析交來的實際接線（RK7 N2）：不取代設計，照常還原草稿後比對；只存記憶體
+    if (ho && !ho.text) ACT = M.sanitizeActual(ho);
     // 草稿還原
     let d = null; try { d = localStorage.getItem(DRAFT_KEY); } catch (e) {}
     if (d) { try { restore(d); const o = JSON.parse(d); if (o.base && typeof o.base === 'object' && o.base.format === 'alpaca-design') { BASE = o.base; delete BASE.rack; } if (R.racks.length || BASE) { SEL_RACK = R.racks.length ? R.racks[0].id : null; say('rk.draft_restored'); } } catch (e) { R = { racks: [], items: [] }; BASE = null; } }
+    if (ACT) say(M.cablesOf(R).length ? 'rk.cmp_loaded' : 'rk.cmp_need_design', { n: ACT.actual.length }, !M.cablesOf(R).length);
     render();
   }
   window.RackApp = { redraw: () => { fillStatic(); render(); }, loadText, designText, state: () => R, select: id => { const it = R.items.find(x => x.id === id); SEL = it ? id : null; if (it) SEL_RACK = it.rack; render(); }, setView: v => { VIEW = v === 'rear' ? 'rear' : 'front'; render(); }, setTab, addBatt, toggleCableMode, adviceText, adToFwGen, cab: () => CAB, addCableFromForm, exportNut, exportPsuCsv, exportOutletCsv, addFromCatalog, addRack, undo, redo, exportCsvText: () => M.itemRows(R), allSvg };

@@ -6,7 +6,9 @@
   const M = () => window.RackModel;
   // 跨櫃串接建議代碼與等級
   const CODES = { fc_single: 'high', fc_same_rack: 'warn', iscsi_single: 'warn', iscsi_same_sw: 'warn', eth_same_sw: 'warn', fw_no_wan: 'warn',
-    no_egress: 'info', sw_one_rack: 'info', st_one_rack: 'info', cross_fiber: 'info', cross_fc: 'info', cross_patch: 'info', patch_no_pair: 'warn', patch_full: 'warn' };
+    no_egress: 'info', sw_one_rack: 'info', st_one_rack: 'info', cross_fiber: 'info', cross_fc: 'info', cross_patch: 'info', patch_no_pair: 'warn', patch_full: 'warn',
+    kind_fc_eth: 'high', kind_cu_sfp: 'warn', kind_breakout: 'warn', flip_suggest: 'warn', front_rear: 'info', cablemgr_need: 'warn', mgmt_type: 'warn', mgmt_shared: 'info',
+    fiber_polarity: 'info', path_open: 'info', len_copper: 'warn', len_om4: 'warn', len_dac: 'info', sw_ports_low: 'warn' };
   const ORDER = { high: 0, warn: 1, info: 2 };
   const DAC_M = 5; // 跨櫃乙太／iSCSI 線長超過此值建議用光纖或 AOC
   const kindOf = it => ((M().specOf(it.model) || {}).kind) || '';
@@ -113,6 +115,46 @@
         if (used / total >= 0.8) push('patch_full', pp.name + (sd === 'rear' ? '(R)' : '(F)'), used + '/' + total, [pp.id]);
       });
     });
+    // 施工檢查（RK7）：逐條判斷後同類合併成一筆，name 為第一條線，detail 為條數
+    const runOf = Object.create(null); M().itemCableRuns(R).forEach(r => { runOf[r.id] = r; });
+    const nm = id => (R.items.find(x => x.id === id) || {}).name || '', label = c => `${nm(c.a.item)} ${c.a.port} ↔ ${nm(c.b.item)} ${c.b.port}`;
+    const groups = Object.create(null), byRack = Object.create(null);
+    M().cablesOf(R).forEach(c => {
+      const r = runOf[c.id], chk = M().cableCheck(R, c, r ? r.raw : null, r ? r.cross : false);
+      chk.notes.forEach(n => {
+        if (n === 'lc_cross') return;
+        if (n === 'front_rear') { const rk = (R.items.find(x => x.id === c.a.item) || {}).rack; (byRack[rk] || (byRack[rk] = [])).push(c); return; }
+        (groups[n] || (groups[n] = [])).push(c);
+      });
+      // 管理埠（BMC／MGMT／NMC）用了非管理線類型
+      if (c.type !== 'mgmt' && (/^(BMC|MGMT|NMC)$/i.test(c.a.port) || /^(BMC|MGMT|NMC)$/i.test(c.b.port))) (groups.mgmt_type || (groups.mgmt_type = [])).push(c);
+    });
+    const CODE = { fc_eth: 'kind_fc_eth', cu_sfp: 'kind_cu_sfp', breakout: 'kind_breakout', len_copper: 'len_copper', len_om4: 'len_om4', len_dac: 'len_dac', mgmt_type: 'mgmt_type' };
+    Object.keys(CODE).forEach(n => { const g = groups[n]; if (g && g.length) push(CODE[n], label(g[0]), g.length, [...new Set(g.flatMap(c => [c.a.item, c.b.item]))]); });
+    Object.keys(byRack).forEach(rk => push('front_rear', rackName(R, rk), byRack[rk].length, [...new Set(byRack[rk].flatMap(c => [c.a.item, c.b.item]))]));
+    // 交換器：一半以上（至少 2 條）的同櫃接線接到背面埠 → 建議轉向；同時接管理線與資料線；埠快用完；接線多卻沒有相鄰理線器
+    R.items.filter(it => isSw(kindOf(it)) || kindOf(it) === 'patch').forEach(sw => {
+      const k = kindOf(sw), mine = M().cablesOf(R).filter(c => c.a.item === sw.id || c.b.item === sw.id);
+      if (k !== 'patch') {
+        const local = mine.filter(c => { const r = runOf[c.id]; return r && !r.cross; });
+        const peerRear = local.filter(c => { const me = c.a.item === sw.id ? c.a : c.b, peer = me === c.a ? c.b : c.a, pi = M().portInfo(R, peer), mi = M().portInfo(R, me); return pi && mi && pi.face === 'rear' && mi.face === 'front'; });
+        if (peerRear.length >= 2 && peerRear.length * 2 >= local.length) push('flip_suggest', sw.name, peerRear.length, [sw.id]);
+        if (k === 'switch' && mine.some(c => c.type === 'mgmt') && mine.some(c => c.type === 'eth' || c.type === 'iscsi')) push('mgmt_shared', sw.name, '', [sw.id]);
+        const u = M().portUsage(R, sw.id);
+        Object.keys(u).forEach(t => { if (u[t].total >= 4 && u[t].used / u[t].total >= 0.9) push('sw_ports_low', sw.name, t.toUpperCase() + ' ' + u[t].used + '/' + u[t].total, [sw.id]); });
+      }
+      if (mine.length >= 24) {
+        const h = M().heightOf(sw), near = R.items.some(x => x.rack === sw.rack && kindOf(x) === 'cablemgr' && (x.u + M().heightOf(x) === sw.u || x.u === sw.u + h));
+        if (!near) push('cablemgr_need', sw.name, mine.length, [sw.id]);
+      }
+    });
+    // 端到端（N6）：線接進已有主幹的配線架，但該埠另一面沒有接線 → 線停在配線架
+    const trunked = new Set(M().cablesOf(R).filter(c => c.type === 'trunk').flatMap(c => [c.a.item, c.b.item]));
+    const opens = M().paths(R).filter(p => p.open && trunked.has(p.b.item));
+    if (opens.length) push('path_open', `${nm(opens[0].a.item)} ${opens[0].a.port} → ${nm(opens[0].b.item)} ${opens[0].b.port}`, opens.length, [opens[0].b.item]);
+    // 兩片 LC 光纖配線架之間的主幹：確認極性
+    const lcTrunk = M().cablesOf(R).filter(c => c.type === 'trunk' && [c.a, c.b].every(e => { const it = R.items.find(x => x.id === e.item); return it && it.model === 'patch-lc24'; }));
+    if (lcTrunk.length) push('fiber_polarity', label(lcTrunk[0]), lcTrunk.length, [lcTrunk[0].a.item]);
     return out.sort((a, b) => ORDER[a.level] - ORDER[b.level]);
   }
   // 防火牆設定產生器交接（_netAnalyzer_fwParsedModel，from:'rack'）：主機名稱與介面說明

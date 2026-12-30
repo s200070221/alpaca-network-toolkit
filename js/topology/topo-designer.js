@@ -432,12 +432,17 @@
       if (l.a.dev === id) ends.set(lc(l.a.port), { cfg: l.a.cfg, peer: l.b });
       if (l.b.dev === id) ends.set(lc(l.b.port), { cfg: l.b.cfg, peer: l.a });
     });
-    const rackDesc = rackPeerDesc(d, dev.hostname);
+    const rackDesc = rackPeerDesc(d, dev.hostname), rv = d.rack && d.rack.iscsiVlan, iscVlan = String(Number.isInteger(rv) && rv >= 2 && rv <= 4094 ? rv : 100);
+    let usedIsc = false;
     const interfaces = portObjsOf(dev).filter(p => !p.mgmt).map(p => {
       const e = ends.get(lc(p.name)), c = e && e.cfg, peer = e && devById(d, e.peer.dev);
       // vlan 與 vlans 同值：產生器對 NX-OS 交接會以 vlan 欄位覆寫 vlans（normalizeNXOSInterfaceVlans）
-      return { name: p.name, type: 'physical', speed: p.speed, mode: c ? c.mode : 'access', vlans: c ? c.vlans : '', vlan: c ? c.vlans : '', nativeVlan: c && c.mode === 'trunk' ? c.nativeVlan : '',
+      // 機櫃 iSCSI 接線（RK7 N3）：設計沒有連線設定時設為 iSCSI VLAN access，並開 jumbo frame（mtu 9216）
+      const isc = !c && rackDesc.types.get(lc(p.name)) === 'iscsi';
+      const o = { name: p.name, type: 'physical', speed: p.speed, mode: c ? c.mode : 'access', vlans: c ? c.vlans : isc ? iscVlan : '', vlan: c ? c.vlans : isc ? iscVlan : '', nativeVlan: c && c.mode === 'trunk' ? c.nativeVlan : '',
         desc: peer ? ('to ' + peer.hostname + ' ' + e.peer.port).slice(0, 80) : rackDesc.get(lc(p.name)) || '', shutdown: !!(opts && opts.shutFree) && !e && !rackDesc.has(lc(p.name)) };
+      if (isc) { o.mtu = 9216; usedIsc = true; }
+      return o;
     });
     const sys = { hostname: dev.hostname };
     if (dev.vendor === 'h3c') sys.brand = 'h3c';
@@ -452,6 +457,7 @@
       return item;
     });
     const out = { vendor: GEN_VENDOR[dev.vendor] || dev.vendor, sys, vlans: d.vlans.map(v => ({ id: String(v.id), name: v.name })), interfaces, lacp };
+    if (usedIsc && !out.vlans.some(v => v.id === iscVlan)) out.vlans.push({ id: iscVlan, name: 'iSCSI' });
     // 跨機聚合 pair（XN212）：產生器 applyParsedConfigToForm 依廠牌讀入的形狀；peer link 為 peer 線所在的 port-channel（沒有聚合時為第一條 peer 線的埠）
     const pr = pairOfDev(d, id);
     if (pr) {
@@ -526,17 +532,19 @@
   // 機櫃接線（RK5，rack.wires）對端的介面說明：本機（item.host 或名稱）某埠接到機櫃裡的哪台設備；
   // 回傳 Map(小寫埠名 → 'to 對端名稱 對端埠')，欄位不合格的接線略過
   function rackPeerDesc(d, host) {
-    const out = new Map(), r = d && d.rack;
+    // out.types：埠 → 機櫃接線類型（RK7 N3，iSCSI 埠帶 VLAN 與 MTU）
+    const out = new Map(), r = d && d.rack; out.types = new Map();
     if (!r || !Array.isArray(r.items) || !Array.isArray(r.wires)) return out;
+    // 經配線架的端到端路徑（RK7 N6）先處理：描述寫遠端設備，不寫配線架
     const items = new Map();
     r.items.forEach(x => { if (x && okStr(x.id, 24) && okStr(x.name, 64)) items.set(x.id, x); });
     const me = x => x && lc(okStr(x.host, 32) && x.host ? x.host : x.name) === lc(host);
-    r.wires.slice(0, 2000).forEach(c => {
+    (Array.isArray(r.paths) ? r.paths.slice(0, 2000) : []).concat(r.wires.slice(0, 2000)).forEach(c => {
       if (!c || !c.a || !c.b || !okStr(c.a.port, 64) || !okStr(c.b.port, 64)) return;
       const A = items.get(c.a.item), B = items.get(c.b.item);
       if (!A || !B) return;
-      if (me(A) && !out.has(lc(c.a.port))) out.set(lc(c.a.port), ('to ' + B.name + ' ' + c.b.port).slice(0, 80));
-      if (me(B) && !out.has(lc(c.b.port))) out.set(lc(c.b.port), ('to ' + A.name + ' ' + c.a.port).slice(0, 80));
+      if (me(A) && !out.has(lc(c.a.port))) { out.set(lc(c.a.port), ('to ' + B.name + ' ' + c.b.port).slice(0, 80)); out.types.set(lc(c.a.port), c.type); }
+      if (me(B) && !out.has(lc(c.b.port))) { out.set(lc(c.b.port), ('to ' + A.name + ' ' + c.a.port).slice(0, 80)); out.types.set(lc(c.b.port), c.type); }
     });
     return out;
   }

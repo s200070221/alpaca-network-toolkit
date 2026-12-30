@@ -96,7 +96,8 @@
     // 機櫃接線（RK5）：fc 類型、一端是 FC 交換器。fabric 優先用有接線的交換器（依接線數），其餘依目錄順序
     const byId = Object.create(null);
     items.forEach(it => { if (it && typeof it.id === 'string' && typeof it.model === 'string' && typeof it.name === 'string') byId[it.id] = { name: safeName(it.name), k: kindOf(it.model), mds: /^cisco-mds/.test(it.model) }; });
-    const fc = (rack && Array.isArray(rack.wires) ? rack.wires : []).filter(c => c && c.type === 'fc' && c.a && c.b && byId[c.a.item] && byId[c.b.item]
+    // 經配線架的端到端路徑（RK7 N6）與直接接線一起看；路徑在前，同一個埠以先出現的為準
+    const fc = (rack && Array.isArray(rack.paths) ? rack.paths.slice(0, 2000) : []).concat(rack && Array.isArray(rack.wires) ? rack.wires : []).filter(c => c && c.type === 'fc' && c.a && c.b && byId[c.a.item] && byId[c.b.item]
       && typeof c.a.port === 'string' && typeof c.b.port === 'string').slice(0, 2000);
     const cnt = new Map(); fc.forEach(c => [c.a, c.b].forEach(e => { const n = byId[e.item]; if (n.k === 'fcswitch') cnt.set(n.name, (cnt.get(n.name) || 0) + 1); }));
     sws.sort((x, y) => (cnt.get(y.name) || 0) - (cnt.get(x.name) || 0));

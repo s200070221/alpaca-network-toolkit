@@ -410,6 +410,19 @@
     const vlans = !raw || p.all || /^1-4094$/.test(raw) || p.ids.length > 200 ? 'all' : p.invalid.length || !p.ids.length ? null : td.vlanText(p.ids);
     return vlans == null ? null : { mode: 'trunk', vlans, nativeVlan: /^\d+$/.test(String(pt.nativeVlan || '')) && String(pt.nativeVlan) !== '1' ? String(pt.nativeVlan) : '' };
   }
+  // 實際接線清單（RK7 N2）：{devices:[主機名稱], actual:[{a:{host,port}, b:{host,port}, src:'lldp'|'manual'|'desc'}]}，最多 2000 筆
+  function rackActual(cb) {
+    const out = [], devices = [];
+    if (!cb) return { devices, actual: out };
+    const nameOf = e => (e.ext != null ? ((cb.external || [])[e.ext] || {}).name : ((cb.devices.find(d => d.idx === e.dev) || {}).hostname)) || '';
+    cb.devices.forEach(d => { if (d.hostname) devices.push(String(d.hostname)); });
+    cb.links.forEach(l => { const a = nameOf(l.a), b = nameOf(l.b); if (a && b) out.push({ a: { host: a, port: String(l.a.port) }, b: { host: b, port: String(l.b.port) }, src: l.lldp ? 'lldp' : 'manual' }); });
+    cb.devices.forEach(d => ((d.parsed && d.parsed.interfaces) || []).forEach(i => {
+      const m = /^to\s+([\w.-]{1,64})\s+([\w./:-]{1,64})/i.exec(String((i && i.desc) || ''));
+      if (m && d.hostname) out.push({ a: { host: String(d.hostname), port: String(i.name) }, b: { host: m[1], port: m[2] }, src: 'desc' });
+    }));
+    return { devices: devices.slice(0, 500), actual: out.slice(0, 2000) };
+  }
   function cablingToDesign(cb) {
     const td = TDS();
     if (!td || !cb) return null;
@@ -609,6 +622,7 @@
     let h = `<div data-ptopo-design-box style="border:1px solid var(--border,#d0d7de);border-radius:6px;padding:6px 10px;margin-top:8px"><div style="font-size:13px;font-weight:600">${esc2(T('ptopo.design_box'))}</div>`
       + (cb.links.length ? `<div data-ptopo-analyze-hint>${row(`<button style="${btn}" data-ptopo-opendesign>${esc2(T('ptopo.open_designer'))}</button>`, 'ptopo.d_open')}</div>` : '')
       + row(`<button style="${btn}" data-ptopo-openrack>${esc2(T('ptopo.open_rack'))}</button>`, 'ptopo.d_rack')
+      + row(`<button style="${btn}" data-ptopo-rackcmp>${esc2(T('ptopo.rack_cmp'))}</button>`, 'ptopo.d_rack_cmp')
       + row(`<button style="${btn}" data-ptopo-todesign title="${xesc(T('ptopo.to_design_tip'))}">${esc2(T('ptopo.to_design'))}</button>`, 'ptopo.d_save')
       + row(`<label style="${btn}">${esc2(T('ptopo.cmp_load'))}<input type="file" accept=".json,application/json" data-ptopo-cmp-load></label>`, 'ptopo.d_cmp')
       + `<span style="font-size:11px" data-ptopo-design-msg>${esc2(_designMsg)}</span></div>`;
@@ -722,6 +736,16 @@
         try { localStorage.setItem(hoKey, JSON.stringify(ho)); } catch (e) { return; }
         const w = window.open(toRack ? 'rack-designer.html' : 'topology-designer.html', '_blank');
         if (!w) { try { localStorage.removeItem(hoKey); } catch (e) { /* 略過 */ } _designMsg = T('ptopo.open_blocked'); redraw(false); return; }
+        try { w.opener = null; } catch (e) { /* 略過 */ }
+        return;
+      }
+      // 比對機櫃接線（RK7 N2）：LLDP／CDP 與自訂串線（含外部鄰居）＋介面說明「to 主機 埠」交給機櫃設計器，不帶設定內容
+      if (t.closest('[data-ptopo-rackcmp]')) {
+        const r = rackActual(buildCabling(_all(), { linksText: _linksText, modelOf, lldpOf }));
+        if (!r.actual.length) { _designMsg = T('ptopo.rack_cmp_none'); redraw(false); return; }
+        try { localStorage.setItem('_netAnalyzer_rack', JSON.stringify({ ts: Date.now(), devices: r.devices, actual: r.actual })); } catch (e) { return; }
+        const w = window.open('rack-designer.html', '_blank');
+        if (!w) { try { localStorage.removeItem('_netAnalyzer_rack'); } catch (e) { /* 略過 */ } _designMsg = T('ptopo.open_blocked'); redraw(false); return; }
         try { w.opener = null; } catch (e) { /* 略過 */ }
         return;
       }

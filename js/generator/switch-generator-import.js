@@ -323,6 +323,9 @@ function applyParsedConfigToForm(parsed,fns,text,vendor,genVendor){
       row.querySelector('.i-hy-pvid').value=i.hybrid.pvid||'';
     }
     row.querySelector('.i-shutdown').checked=!!i.shutdown;
+    // jumbo frame（RK7 N3：機櫃 iSCSI 接線由拓樸設計頁帶 mtu）
+    const mtu=parseInt(i.mtu,10);
+    if(mtu>1500&&mtu<=16000){row.querySelector('.i-jumbo-en').checked=true;row.querySelector('.i-jumbo-mtu').value=String(mtu);}
   });
 
   // SONiC L3 介面 IP 回填（2026-08-08 新增，已知缺口修復）：parseSONiC() 早就把

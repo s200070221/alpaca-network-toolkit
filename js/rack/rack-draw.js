@@ -270,13 +270,17 @@
       s += `<g data-rk-item="${xe(it.id)}" class="rk-item${it.sel ? ' rk-sel' : ''}${it.bad ? ' rk-bad' : ''}" transform="translate(${n2(x0)},${n2(y)})">`;
       const pc = opt.ports && opt.ports[it.id];
       if (mine && pc) PORT_CTX = { names: (it.face === 'full' ? pc.names[view] : pc.names.front) || [], used: pc.used, pick: pc.pick, k: 0 };
-      if (mine) { s += deviceInner(Object.assign({}, it.spec, { u: it.h }), it.face === 'full' ? view : 'front'); PORT_CTX = null; }
+      // 轉向（RK7）：埠朝後安裝的設備在前視圖畫背面、後視圖畫正面
+      const fv = it.face === 'full' ? (it.flip ? (view === 'rear' ? 'front' : 'rear') : view) : 'front';
+      if (mine) { s += deviceInner(Object.assign({}, it.spec, { u: it.h }), fv); PORT_CTX = null; }
       else s += R(EAR, 0, BODY_W, heightMm(it.h), dark ? '#334155' : '#4b5563', { op: 0.35 }) + T(FACE_W / 2, heightMm(it.h) / 2 + 4, it.name, 11, '#cbd5e1', 'middle');
       if (mine && opt.names !== false) s += R(FACE_W - EAR - 150, 1.2, 148, 13, 'rgba(0,0,0,0.6)', { rx: 2 }) + T(FACE_W - EAR - 4, 11, it.name, 11, '#f9fafb', 'end', '600');
       if (it.bad) s += R(0.5, 0.5, FACE_W - 1, heightMm(it.h) - 1, 'none', { stroke: '#ef4444', sw: 2.2 });
       if (it.sel) s += R(-1, -1, FACE_W + 2, heightMm(it.h) + 2, 'none', { stroke: '#38bdf8', sw: 2 });
       // 與選取設備有接線的另一端（RK2）
       if (it.peer) s += R(0, 0, FACE_W, heightMm(it.h), 'none', { stroke: '#f59e0b', sw: 2 });
+      // 故障影響（RK7 N1）：故障項目紫色虛線、中斷紅框、剩單路橘框
+      if (it.imp) s += `<rect x="1.5" y="1.5" width="${n2(FACE_W - 3)}" height="${n2(heightMm(it.h) - 3)}" fill="none" stroke="${it.imp === 'target' ? '#a855f7' : it.imp === 'down' ? '#dc2626' : '#f97316'}" stroke-width="3"${it.imp === 'target' ? ' stroke-dasharray="8 4"' : ''} data-rk-imp="${it.imp}"/>`;
       if (it.heavy) s += `<rect x="1" y="1" width="${n2(FACE_W - 2)}" height="${n2(heightMm(it.h) - 2)}" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="6 4" data-rk-heavy="1"/>`;
       s += '</g>';
     });

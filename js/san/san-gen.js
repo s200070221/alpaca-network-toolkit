@@ -226,6 +226,23 @@
     const base = new Set(A.audit(F().parse(F().toScript(r))).map(key));
     return A.audit(F().parse(F().toScript(r) + inc.fos)).filter(x => !base.has(key(x)));
   }
-  const api = { plan, generate, fosText, mdsText, cleanName, roleOf, fromParsed, crossCheck, redundancy, islCheck, islText, incremental, incrementalReadback, ERR, MAX_ZONES };
+  // 機櫃接線對應現有 zoning（RK7 N7）：ex 為各 fabric 帶入的現有設定 {A: parsed, B: parsed}
+  //   wwpn_swapped（high）：主機的 Fabric A WWPN 出現在 Fabric B 的 zone（或反過來）→ 可能 A／B 對調
+  //   zone_no_cable（warn）：主機在某 fabric 有 zone，但機櫃只接到另一個 fabric（該 fabric 沒有交換器埠）
+  //   沒有任何機櫃接線資料（portA／portB 都空白）的主機不檢查
+  function cablingCheck(S, ex) {
+    const wwns = r => { const s = new Set(); if (!r || !r.defined) return s;
+      Object.keys(r.defined.zones).forEach(zn => { const z = r.defined.zones[zn]; if (!z || !F().okKey(zn)) return; (z.members || []).forEach(m => F().resolve(r, m).forEach(x => s.add(lc(F().normMember(String(x)))))); });
+      return s; };
+    const W = { A: wwns(ex && ex.A), B: wwns(ex && ex.B) }, out = [];
+    (S.hosts || []).forEach(h => {
+      const w = { A: lc(okW(h.wwpnA)), B: lc(okW(h.wwpnB)) }, port = { A: String(h.portA || '').trim(), B: String(h.portB || '').trim() };
+      if ((w.A && W.B.has(w.A)) || (w.B && W.A.has(w.B))) { out.push({ code: 'wwpn_swapped', level: 'high', name: h.name }); return; }
+      if (!port.A && !port.B) return;
+      ['A', 'B'].forEach(f => { if (w[f] && W[f].has(w[f]) && !port[f]) out.push({ code: 'zone_no_cable', level: 'warn', name: h.name, fab: f, other: f === 'A' ? 'B' : 'A' }); });
+    });
+    return out;
+  }
+  const api = { plan, generate, cablingCheck, fosText, mdsText, cleanName, roleOf, fromParsed, crossCheck, redundancy, islCheck, islText, incremental, incrementalReadback, ERR, MAX_ZONES };
   if (typeof window !== 'undefined') window.SanGen = api;
 })();

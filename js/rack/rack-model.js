@@ -138,8 +138,14 @@
   const cablesOf = R => (Array.isArray(R.cables) ? R.cables : (R.cables = []));
   // 機櫃圖每個埠排（ports 元素，依繪製的深度優先順序）對應的埠名，陣列索引＝繪製順序（RK6）
   // 交換器／FC 交換器兩排的埠群為奇數在上、偶數在下；單一 RJ45 視為管理埠（伺服器 BMC、儲存 MGMT、UPS／PDU NMC，交換器與防火牆不給名稱）
-  function faceNames(R, itemId, face) {
+  // 可轉向（埠朝後安裝）的設備：交換器、防火牆、FC 交換器（RK7）
+  const canFlip = s => !!s && (s.kind === 'switch' || s.kind === 'firewall' || s.kind === 'fcswitch');
+  const isFlipped = (it, s) => !!(it && it.flip && canFlip(s || specOf(it.model)));
+  // withKind 為真時回傳 [{kind, names}]（kind 為 ports 元素的類型）
+  function faceNames(R, itemId, face, withKind) {
     const it = R.items.find(x => x.id === itemId), s = it && specOf(it.model); if (!s) return [];
+    // face 是「看機櫃的面」：轉向的設備前後互換
+    if (isFlipped(it, s)) face = face === 'rear' ? 'front' : 'rear';
     // ctl：所在模組的控制器代號（儲存的 A／B 控制器模組以 label 標示）
     const els = [], walk = (list, ctl) => (list || []).forEach(e => {
       if (e.t === 'ports') els.push({ e, ctl });
@@ -153,7 +159,7 @@
     let seq = all.filter(p => !isMg(p)), si = 0;
     // 配線架前後兩面是同一組埠；伺服器網卡只有 NIC（HBA 沒有畫出）
     if (s.kind === 'server') seq = seq.filter(p => /^NIC/i.test(p));
-    return els.map(({ e, ctl }) => {
+    const names = els.map(({ e, ctl }) => {
       const n = e.n || 1;
       if (s.kind === 'shelf' && ctl) return new Array(n).fill('').map((x, i) => (i === 0 ? 'IOM-' + ctl : ''));
       // 儲存控制器：資料埠依控制器編 CTLA-P1…，RJ45 埠群只有 A 控制器第一個埠為 MGMT
@@ -173,6 +179,113 @@
       for (let r = 0; r < 2; r++) for (let c = 0; c < per; c++) { const i = r * per + c; if (i < n) out[i] = list[c * 2 + r] || ''; }
       return out;
     });
+    return withKind ? names.map((l, i) => ({ kind: els[i].e.kind || '', names: l })) : names;
+  }
+  // 埠所在的面與類型（RK7）：回傳 {face:'front'|'rear', kind:'rj45'|'sfp'|'qsfp'|'lc'|'fc'} 或 null（沒畫出的埠，如 HBA）
+  // 配線架兩面同名，依端點 side 決定面；FC 交換器的埠一律 fc
+  function portInfo(R, e) {
+    const it = R.items.find(x => x.id === e.item), s = it && specOf(it.model); if (!s) return null;
+    const p = lcs(e.port), faces = s.kind === 'patch' ? [e.side === 'rear' ? 'rear' : 'front'] : ['front', 'rear'];
+    for (const f of faces) {
+      const g = faceNames(R, it.id, f, true).find(x => x.names.some(n => n && lcs(n) === p));
+      if (g) return { face: f, kind: s.kind === 'fcswitch' ? 'fc' : g.kind };
+    }
+    return null;
+  }
+  // 端到端路徑（N6）：設備 → 配線架某面 Pn → 同片另一面 Pn → 下一條線 … → 設備
+  // 回傳 [{a:{item,port}, b:{item,port,side?}, via:[cable ids], type, open}]；open＝停在配線架（沒接到設備），最多 8 段
+  function paths(R) {
+    const cab = cablesOf(R), byEnd = new Map(), out = [], seen = new Set();
+    cab.forEach(c => { byEnd.set(endKey(R, c.a), { c, other: c.b }); byEnd.set(endKey(R, c.b), { c, other: c.a }); });
+    cab.forEach(c => [[c.a, c.b], [c.b, c.a]].forEach(([start, first]) => {
+      if (isPatch(R, start.item)) return;
+      const via = [c.id]; let cur = first, open = false, type = c.type === 'trunk' ? '' : c.type;
+      while (isPatch(R, cur.item)) {
+        const nx = byEnd.get(endKey(R, { item: cur.item, port: cur.port, side: sideOf(R, cur) === 'rear' ? 'front' : 'rear' }));
+        if (!nx || via.includes(nx.c.id) || via.length >= 8) { open = true; break; }
+        via.push(nx.c.id); if (!type && nx.c.type !== 'trunk') type = nx.c.type; cur = nx.other;
+      }
+      const key = via.slice().sort().join(',');
+      if (seen.has(key)) return; seen.add(key);
+      out.push({ a: { item: start.item, port: start.port }, b: Object.assign({ item: cur.item, port: cur.port }, sideOf(R, cur) === 'rear' ? { side: 'rear' } : {}), via, type: type || 'eth', open });
+    }));
+    return out;
+  }
+  // 單條接線的施工判斷（RK7 C1／C2／C5／C6／N4）：raw 為估算線長（公尺，可為 null）
+  // notes：cu_sfp（RJ45↔SFP 需 SFP-T）、breakout（QSFP↔SFP 需分支線）、fc_eth（FC 與乙太網路接錯）、front_rear（同櫃前後繞線）、
+  //        lc_cross（經 LC 光纖配線架，雙工收發交叉）、len_copper（銅線 >100 m）、len_om4（光纖 >100 m）、len_dac（SFP 對接 >5 m 不能用 DAC）
+  // mod：需要的模組 {dac, sfp, qsfp, fc}
+  const DAC_MAX = 5, CU_MAX = 100, OM4_MAX = 100;
+  function cableCheck(R, c, raw, cross) {
+    const ia = portInfo(R, c.a), ib = portInfo(R, c.b), ka = ia ? ia.kind : '', kb = ib ? ib.kind : '', ks = [ka, kb];
+    const kindAt = e => { const it = R.items.find(x => x.id === e.item), s = it && specOf(it.model); return s ? s.kind : ''; };
+    const opt = k => k === 'sfp' || k === 'qsfp', notes = [], mod = { dac: 0, sfp: 0, qsfp: 0, fc: 0 };
+    if (ks.includes('rj45') && (ks.includes('sfp') || ks.includes('qsfp'))) notes.push('cu_sfp');
+    if (ka !== kb && ks.includes('qsfp') && ks.includes('sfp')) notes.push('breakout');
+    const ethSw = kindAt(c.a) === 'switch' || kindAt(c.b) === 'switch';
+    if ((c.type === 'fc' && ethSw) || ((c.type === 'eth' || c.type === 'iscsi') && ks.includes('fc'))) notes.push('fc_eth');
+    if (!cross && ia && ib && ia.face !== ib.face) notes.push('front_rear');
+    if (ks.includes('lc')) notes.push('lc_cross');
+    const fiber = c.type === 'fc' || ks.includes('lc') || ks.includes('fc');
+    const dac = !fiber && opt(ka) && opt(kb) && !cross && (raw == null || raw <= DAC_MAX) && (c.type === 'eth' || c.type === 'iscsi');
+    if (raw != null) {
+      if (ka === 'rj45' && kb === 'rj45' && raw > CU_MAX) notes.push('len_copper');
+      else if (opt(ka) && opt(kb) && !fiber && !cross && raw > DAC_MAX) notes.push('len_dac');
+      if ((fiber || ((opt(ka) || opt(kb)) && !dac && !ks.includes('rj45'))) && raw > OM4_MAX) notes.push('len_om4');
+    }
+    if (dac) mod.dac = 1;
+    else ks.forEach(k => { if (k === 'fc' || (c.type === 'fc' && opt(k))) mod.fc++; else if (opt(k)) mod[k]++; });
+    return { notes, mod, ka, kb, fa: ia ? ia.face : '', fb: ib ? ib.face : '' };
+  }
+  // ── 實際接線比對（RK7 N2）：交換器分析交來的 LLDP／CDP 鄰居與介面說明 ──
+  // 埠名正規化：小寫、去空白，英文字首縮成 e（ethernet／eth）或前兩個字母（GigabitEthernet＝Gi、TenGig＝Te）
+  const normPort = p => { const m = /^([a-z-]*)(.*)$/.exec(lcs(p).replace(/\s+/g, '')); return m[1] ? (m[1][0] === 'e' ? 'e' : m[1].slice(0, 2)) + m[2] : m[2]; };
+  const ACT_HOST = /^[\w.-]{1,64}$/, ACT_PORT = /^[\w./:-]{1,64}$/, ACT_SRC = ['lldp', 'desc', 'manual'];
+  // 交接資料驗證：{devices:[主機名稱], actual:[{a:{host,port}, b:{host,port}, src}]}，不合格的筆數略過，最多 2000 筆
+  function sanitizeActual(o) {
+    const ok = e => e && typeof e.host === 'string' && ACT_HOST.test(e.host) && typeof e.port === 'string' && ACT_PORT.test(e.port);
+    const actual = (o && Array.isArray(o.actual) ? o.actual : []).slice(0, 2000).filter(x => x && ok(x.a) && ok(x.b))
+      .map(x => ({ a: { host: x.a.host, port: x.a.port }, b: { host: x.b.host, port: x.b.port }, src: ACT_SRC.includes(x.src) ? x.src : 'lldp' }));
+    const devices = (o && Array.isArray(o.devices) ? o.devices : []).slice(0, 500).filter(h => typeof h === 'string' && ACT_HOST.test(h));
+    return actual.length ? { actual, devices } : null;
+  }
+  // 比對：設計以端到端路徑（停在配線架的不算）為準，設備名稱用 host（沒有時用名稱）
+  // 回傳 {ok, wrong:[{d, a}], missing:[d], extra:[a], skipped}；兩端都不是交換器分析讀到的設備的設計線略過（無從比對）
+  function compareActual(R, act) {
+    const hostOf = id => { const it = R.items.find(x => x.id === id); return it ? (it.host || it.name) : ''; };
+    const seen = new Set((act.devices || []).map(lcs)), K = e => lcs(e.host) + '|' + normPort(e.port);
+    const design = paths(R).filter(p => !p.open).map(p => ({ a: { host: hostOf(p.a.item), port: p.a.port }, b: { host: hostOf(p.b.item), port: p.b.port }, type: p.type }));
+    const rackHosts = new Set(design.flatMap(d => [lcs(d.a.host), lcs(d.b.host)]));
+    const A = act.actual.slice(), used = new Set(), out = { ok: [], wrong: [], missing: [], extra: [], skipped: 0 };
+    // 同一條線兩個方向、LLDP 與介面說明重複：以兩端排序後的鍵去重
+    const pairKey = x => [K(x.a), K(x.b)].sort().join('#'), uniq = new Map();
+    A.forEach(x => { const k = pairKey(x); if (!uniq.has(k)) uniq.set(k, x); });
+    const acts = [...uniq.values()];
+    const todo = [];
+    design.forEach(d => {
+      if (!seen.has(lcs(d.a.host)) && !seen.has(lcs(d.b.host))) { out.skipped++; return; }
+      const i = acts.findIndex((x, j) => !used.has(j) && pairKey(x) === pairKey(d));
+      if (i >= 0) { used.add(i); out.ok.push(d); } else todo.push(d);
+    });
+    // 接錯埠：同一對設備、或其中一端（設備＋埠）相同
+    todo.forEach(d => {
+      const hp = [lcs(d.a.host), lcs(d.b.host)].sort().join('#');
+      let i = acts.findIndex((x, j) => !used.has(j) && [lcs(x.a.host), lcs(x.b.host)].sort().join('#') === hp);
+      if (i < 0) i = acts.findIndex((x, j) => !used.has(j) && [K(x.a), K(x.b)].some(k => k === K(d.a) || k === K(d.b)));
+      if (i >= 0) { used.add(i); out.wrong.push({ d, a: acts[i] }); } else out.missing.push(d);
+    });
+    acts.forEach((x, j) => { if (!used.has(j) && (rackHosts.has(lcs(x.a.host)) || rackHosts.has(lcs(x.b.host)))) out.extra.push(x); });
+    return out;
+  }
+  // 交換器埠使用量（N4）：依類型 {rj45:{used,total}, …}，只算面板上有名稱的埠
+  function portUsage(R, itemId) {
+    const it = R.items.find(x => x.id === itemId), s = it && specOf(it.model), out = Object.create(null); if (!s) return out;
+    const used = new Set(cablesOf(R).flatMap(c => [c.a, c.b]).filter(e => e.item === itemId).map(e => lcs(e.port)));
+    ['front', 'rear'].forEach(f => faceNames(R, itemId, f, true).forEach(g => {
+      const k = s.kind === 'fcswitch' ? 'fc' : g.kind || 'other';
+      g.names.forEach(n => { if (!n || /^(BMC|MGMT|NMC)$/i.test(n)) return; const o = out[k] || (out[k] = { used: 0, total: 0 }); o.total++; if (used.has(lcs(n))) o.used++; });
+    }));
+    return out;
   }
 
   // 配線架的接口分前端／後端（RK6）：端點 side 只對配線架有意義，預設 front；其他設備一律不帶 side
@@ -301,6 +414,7 @@
       items: R.items.map(it => {
         const o = { id: it.id, name: it.name, model: it.model, rack: it.rack, u: it.u, h: heightOf(it) };
         if (it.face === 'rear') o.face = 'rear';
+        if (isFlipped(it)) o.flip = true;
         if (isSide(it)) o.side = it.side;
         if (it.host) o.host = it.host;
         if (okWatt(it.watt)) o.watt = it.watt;
@@ -311,9 +425,14 @@
         return o;
       }),
       ...(R.cables && R.cables.length ? { wires: R.cables.map(c => ({ id: c.id, a: endOut(c.a), b: endOut(c.b), type: c.type })) } : {}),
+      // iSCSI VLAN（RK7 N3，建議設定分頁）：拓樸設計頁把 iSCSI 接線的交換器埠設成這個 VLAN
+      ...(okVlan(R.iscsiVlan) && R.iscsiVlan !== 100 ? { iscsiVlan: R.iscsiVlan } : {}),
+      // 經配線架的端到端路徑（N6，衍生欄位，parseRack 不讀）：拓樸設計頁的介面描述與 SAN 工具優先使用
+      ...((ps => (ps.length ? { paths: ps } : {}))(paths(R).filter(p => !p.open && p.via.length > 1).map(p => ({ a: { item: p.a.item, port: p.a.port }, b: { item: p.b.item, port: p.b.port }, type: p.type })))),
     };
   }
   // 讀入：格式不符的欄位整筆略過並計數（回傳 skipped），不信任任何鍵名
+  const okVlan = v => Number.isInteger(v) && v >= 2 && v <= 4094;
   function parseRack(o) {
     const R = { racks: [], items: [] }; let skipped = 0;
     if (!o || typeof o !== 'object' || Array.isArray(o)) return { R, skipped };
@@ -333,6 +452,7 @@
       const x = { id: it.id, name: it.name, model: it.model, rack: it.rack, u: side ? 0 : it.u, face: it.face === 'rear' ? 'rear' : 'front' };
       if (Number.isInteger(it.h) && it.h >= 1 && it.h <= 16) x.h = it.h;
       if (side) x.side = side;
+      if (it.flip === true && canFlip(specOf(it.model))) x.flip = true;
       if (typeof it.host === 'string' && HOST_RE.test(it.host)) x.host = it.host;
       if (okWatt(it.watt)) x.watt = it.watt;
       if (okSrc(it.src)) x.src = it.src;
@@ -349,6 +469,7 @@
       seenC[c.id] = 1; seenP[key(c.a)] = 1; seenP[key(c.b)] = 1;
       (R.cables || (R.cables = [])).push({ id: c.id, a: endIn(R, c.a), b: endIn(R, c.b), type: c.type });
     });
+    if (okVlan(o.iscsiVlan)) R.iscsiVlan = o.iscsiVlan;
     return { R, skipped };
   }
   // 設備清單（CSV 匯出用）：機櫃、U（上緣到下緣）、面向、名稱、廠牌、型號、高度、對應主機
@@ -512,6 +633,6 @@
     return R;
   }
 
-  const api = { MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, FEED_V, FEED_A, DERATE, KG_MIN, KG_MAX, WATT_MAX, HEAVY_KG, itemPower, rackPower, rackWeight, powerRows, pendingHosts, orphanItems, topoDevices, cableLinks, rackRoles, posOf, FEED_TYPES, TOPO_VENDORS, CABLE_TYPES, MAX_CABLES, PORT_RE, portChoices, suggestPort, sideOf, faceNames, runType, filterRuns, cableNo, cableLabel, defaultCableType, addCable, removeCable, itemCableRuns, cablesOf, okSrc, okOutlets, psuOf, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
+  const api = { MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, FEED_V, FEED_A, DERATE, KG_MIN, KG_MAX, WATT_MAX, HEAVY_KG, itemPower, rackPower, rackWeight, powerRows, pendingHosts, orphanItems, topoDevices, cableLinks, rackRoles, posOf, FEED_TYPES, TOPO_VENDORS, CABLE_TYPES, MAX_CABLES, PORT_RE, portChoices, suggestPort, sideOf, faceNames, portInfo, portUsage, paths, canFlip, cableCheck, DAC_MAX, sanitizeActual, compareActual, normPort, runType, filterRuns, cableNo, cableLabel, defaultCableType, addCable, removeCable, itemCableRuns, cablesOf, okSrc, okOutlets, psuOf, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
   if (typeof window !== 'undefined') window.RackModel = api;
 })();

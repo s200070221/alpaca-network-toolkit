@@ -16,6 +16,7 @@
 <link rel="preload" as="script" href="js/rack/rack-model.js">
 <link rel="preload" as="script" href="js/rack/rack-power.js">
 <link rel="preload" as="script" href="js/rack/rack-advice.js">
+<link rel="preload" as="script" href="js/rack/rack-impact.js">
 <link rel="preload" as="script" href="js/rack/rack-i18n.js">
 <link rel="preload" as="script" href="js/rack/rack-app.js">
 <!-- preload:end -->
@@ -148,6 +149,8 @@ a{color:var(--accent)}
           <button type="button" class="btn btn-sm" id="rk-pt-outlet-csv" data-rk-i18n="rk.pt_outlet_csv"></button>
           <label class="hint"><span data-rk-i18n="rk.pt_nut_host"></span> <input type="text" id="rk-pt-nut-host" value="nut-server" maxlength="63" style="width:130px"></label>
           <button type="button" class="btn btn-sm" id="rk-pt-nut" data-rk-i18n="rk.pt_nut"></button>
+          <button type="button" class="btn btn-sm" data-rk-imp-feed="A" data-rk-i18n="rk.imp_feed_a"></button>
+          <button type="button" class="btn btn-sm" data-rk-imp-feed="B" data-rk-i18n="rk.imp_feed_b"></button>
         </div>
         <ul id="rk-pt-warn"></ul>
         <div id="rk-pt-svg"></div>
@@ -165,6 +168,8 @@ a{color:var(--accent)}
         </div>
         <h2 data-rk-i18n="rk.ad_cross_title"></h2>
         <ul id="rk-ad-cross"></ul>
+        <h2 data-rk-i18n="rk.ad_ports_title"></h2>
+        <div id="rk-ad-ports"></div>
         <h2 data-rk-i18n="rk.ad_dev_title"></h2>
         <div class="row">
           <label class="hint"><input type="checkbox" id="rk-ad-only" checked> <span data-rk-i18n="rk.ad_only_cabled"></span></label>
@@ -175,6 +180,7 @@ a{color:var(--accent)}
         <div id="rk-ad-devs"></div>
       </div>
       <div id="rk-tab-rack">
+      <div id="rk-imp" class="row" hidden></div>
       <div id="rk-racks"></div>
       <div id="rk-rack-form" hidden>
         <h2 data-rk-i18n="rk.rack_title"></h2>
@@ -198,14 +204,16 @@ a{color:var(--accent)}
         <div class="row"><span class="hint" id="rk-power-note"></span><button type="button" class="btn btn-sm" id="rk-power-csv" data-rk-i18n="rk.power_csv"></button></div>
         <div id="rk-power"></div>
       </div>
+      <div id="rk-cmp" hidden></div>
       <div id="rk-cables-wrap" hidden>
         <h2 data-rk-i18n="rk.cables_title"></h2>
-        <div class="row"><span class="hint" id="rk-cables-sum"></span><button type="button" class="btn btn-sm" id="rk-cables-csv" data-rk-i18n="rk.cables_csv"></button></div>
+        <div class="row"><span class="hint" id="rk-cables-sum"></span><button type="button" class="btn btn-sm" id="rk-cables-csv" data-rk-i18n="rk.cables_csv"></button><button type="button" class="btn btn-sm" id="rk-cables-wo" data-rk-i18n="rk.wo_btn"></button></div>
         <p class="hint" data-rk-i18n="rk.cables_hint"></p>
         <div class="row rk-cab-filter">
           <label class="hint"><span data-rk-i18n="rk.cab_f_rack"></span> <select id="rk-cf-rack"></select></label>
           <label class="hint"><span data-rk-i18n="rk.cab_f_type"></span> <select id="rk-cf-type"></select></label>
           <input type="search" id="rk-cf-q" maxlength="64" data-rk-i18n-ph="rk.cab_f_search" aria-label="">
+          <label class="hint"><input type="checkbox" id="rk-cf-e2e"> <span data-rk-i18n="rk.cab_e2e"></span></label>
           <span class="hint" id="rk-cf-shown"></span>
         </div>
         <div id="rk-cables"></div>
@@ -251,6 +259,7 @@ a{color:var(--accent)}
 <script src="js/rack/rack-model.js"></script>
 <script src="js/rack/rack-power.js"></script>
 <script src="js/rack/rack-advice.js"></script>
+<script src="js/rack/rack-impact.js"></script>
 <script src="js/rack/rack-i18n.js"></script>
 <script src="js/rack/rack-app.js"></script>
 </body>

@@ -203,6 +203,8 @@
     const r = G.redundancy(S), items = [];
     // 機櫃設計器帶來的 ISL（RK5）
     isl.forEach(x => items.push([x.code === 'isl_cross' ? 'high' : 'info', T('sn.' + x.code, { a: x.a.switch, pa: x.a.port, b: x.b.switch, pb: x.b.port, fa: x.fa, fb: x.fb })]));
+    // 機櫃接線對應現有 zoning（RK7 N7）
+    G.cablingCheck(S, EXIST).forEach(x => items.push([x.level, T('sn.cc_' + x.code, { name: x.name, fab: x.fab || '', other: x.other || '' })]));
     // 完全沒填 WWPN 的主機／儲存（機櫃帶入後常見）合併成一條待填提示，不逐台列高風險（UX101）
     const noW = v => !String(v || '').trim(), emptyH = [], emptyT = [];
     S.hosts.forEach((h, i) => { if (noW(h.wwpnA) && noW(h.wwpnB)) emptyH.push(i); });
