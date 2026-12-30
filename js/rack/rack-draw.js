@@ -258,6 +258,14 @@
     }
     // 導軌方孔
     for (let i = 0; i < u * 3; i++) { const y = TOP + i * U_MM / 3 + 4; s += R(x0 - 12, y, 5, 5, '#0b0c0e') + R(x0 + FACE_W + 7, y, 5, 5, '#0b0c0e'); }
+    // 預留 U 位（RK9 N6）：斜線底紋＋名稱，畫在設備之下
+    (Array.isArray(rk.resv) ? rk.resv : []).forEach(v => {
+      const from = Math.max(1, v.from), to = Math.min(u, v.to); if (from > to) return;
+      const y = yOf(from, to - from + 1), h = (to - from + 1) * U_MM;
+      s += `<g data-rk-resv="${from}-${to}" pointer-events="none"><rect x="${n2(x0)}" y="${n2(y)}" width="${FACE_W}" height="${n2(h)}" fill="rgba(245,158,11,.12)" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="6 4"/>`;
+      for (let k = -h; k < FACE_W; k += 18) s += L(x0 + Math.max(0, k), y + (k < 0 ? -k : 0), x0 + Math.min(FACE_W, k + h), y + (k + h > FACE_W ? h - (k + h - FACE_W) : h), 'rgba(245,158,11,.35)', 0.8);
+      s += T(x0 + FACE_W / 2, y + Math.min(h, U_MM) / 2 + 5, (v.name ? v.name + ' · ' : '') + 'U' + from + (to > from ? '-' + to : ''), 12, '#f59e0b', 'middle', '600') + '</g>';
+    });
     (items || []).forEach(it => {
       if (it.side) {
         // 0U 側邊設備（直立 PDU）：只在背面視圖畫在機櫃兩側

@@ -64,7 +64,8 @@
       // 同名設備（例如每櫃都有 PDU-A）附上機櫃名稱，健檢報告才分得出是哪一台
       dup = n => R.items.filter(i => i.name === n).length > 1,
       spof = spofIt.map(it => { const rk = R.racks.find(r => r.id === it.rack); return (it.name || '') + (it.name && rk && dup(it.name) ? ' @' + rk.name : ''); }), feeds = ov.filter(x => x.t.feed).map(x => x.t.feed);
-    return { racks: R.racks.length, items: R.items.length, cables: M().cablesOf(R).length, nnBad: nnBad.slice(0, 10), kgBad: kgBad.slice(0, 10), upsHigh: upsHigh.slice(0, 10), single,
+    const W = M().cablesOf(R);
+    return { racks: R.racks.length, items: R.items.length, cables: W.length, cabDone: W.filter(c => c.done).length, cabTested: W.filter(c => c.tested).length, nnBad: nnBad.slice(0, 10), kgBad: kgBad.slice(0, 10), upsHigh: upsHigh.slice(0, 10), single,
       high: cross.filter(w => w.level === 'high').length, warn: cross.filter(w => w.level === 'warn').length, spof: spof.slice(0, 10), feeds, nSpof: ov.length };
   }
   const api = { impact, overview, health, KINDS };

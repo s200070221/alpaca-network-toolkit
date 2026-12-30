@@ -74,9 +74,30 @@
   // 自動找位置：由下往上第一個放得下的 U（伺服器、儲存從底部疊；配線、交換器、理線從上方往下找）
   function findSlot(R, rackId, h, face, fromTop) {
     const rk = R.racks.find(r => r.id === rackId); if (!rk) return 0;
-    if (fromTop) { for (let u = rk.u - h + 1; u >= 1; u--) if (fits(R, rackId, u, h, face)) return u; return 0; }
-    for (let u = 1; u + h - 1 <= rk.u; u++) if (fits(R, rackId, u, h, face)) return u;
+    // 預留 U 位（RK9 N6）：自動找位置時跳過，手動指定或拖曳不受限
+    const ok = u => fits(R, rackId, u, h, face) && !inResv(rk, u, u + h - 1);
+    if (fromTop) { for (let u = rk.u - h + 1; u >= 1; u--) if (ok(u)) return u; return 0; }
+    for (let u = 1; u + h - 1 <= rk.u; u++) if (ok(u)) return u;
     return 0;
+  }
+  // ── 預留 U 位（RK9 N6）：rk.resv = [{from, to, name}]，每櫃最多 MAX_RESV 段 ──
+  const MAX_RESV = 8;
+  const inResv = (rk, from, to) => (Array.isArray(rk.resv) ? rk.resv : []).some(v => from <= v.to && v.from <= to);
+  function cleanResv(list, maxU) {
+    const out = [];
+    (Array.isArray(list) ? list : []).forEach(v => {
+      if (out.length >= MAX_RESV || !v || typeof v !== 'object') return;
+      const ok = Number.isInteger(v.from) && Number.isInteger(v.to) && v.from >= 1 && v.from <= v.to && v.to <= maxU;
+      const name = typeof v.name === 'string' && v.name !== '' ? (NAME_RE.test(v.name) ? v.name.slice(0, 32) : null) : '';
+      if (ok && name !== null) out.push({ from: v.from, to: v.to, name });
+    });
+    return out;
+  }
+  // 壓到預留段的設備（提示用，不算錯誤）
+  function resvClash(R) {
+    const out = [];
+    R.racks.forEach(rk => occupancy(R, rk.id).forEach(o => { if (inResv(rk, o.from, o.to)) out.push({ id: o.it.id, name: o.it.name, rack: rk.name }); }));
+    return out;
   }
   const TOP_KINDS = ['patch', 'cablemgr', 'switch', 'firewall', 'fcswitch', 'kvm'];
   // 加入設備：u 未指定時自動找位置；放不下回傳 null
@@ -392,7 +413,8 @@
     }
     if (run) free.push(run);
     const nUsed = used.filter(Boolean).length;
-    return { total: rk.u, used: nUsed, free: rk.u - nUsed, pct: Math.round(nUsed * 100 / rk.u), blocks: free.map(b => ({ from: b.from, to: b.to, n: b.to - b.from + 1 })), maxFree: free.reduce((m, b) => Math.max(m, b.to - b.from + 1), 0) };
+    let resv = 0; for (let u = 1; u <= rk.u; u++) if (inResv(rk, u, u)) resv++;
+    return { total: rk.u, used: nUsed, resv, free: rk.u - nUsed, pct: Math.round(nUsed * 100 / rk.u), blocks: free.map(b => ({ from: b.from, to: b.to, n: b.to - b.from + 1 })), maxFree: free.reduce((m, b) => Math.max(m, b.to - b.from + 1), 0) };
   }
 
   // ── 電力與承重（RK3）──
@@ -459,7 +481,7 @@
   // ── 設計檔 rack 區段 ──
   function buildRack(R) {
     return {
-      racks: R.racks.map(r => ({ id: r.id, name: r.name, u: r.u, width: r.width, depth: r.depth, row: r.row, pos: r.pos, feedV: r.feedV || 230, feedA: r.feedA || 16, maxKg: r.maxKg || 1000, ...(r.feedAType && r.feedAType !== 'utility' ? { feedAType: r.feedAType } : {}), ...(r.feedBType && r.feedBType !== 'utility' ? { feedBType: r.feedBType } : {}) })),
+      racks: R.racks.map(r => ({ id: r.id, name: r.name, u: r.u, width: r.width, depth: r.depth, row: r.row, pos: r.pos, feedV: r.feedV || 230, feedA: r.feedA || 16, maxKg: r.maxKg || 1000, ...(r.feedAType && r.feedAType !== 'utility' ? { feedAType: r.feedAType } : {}), ...(r.feedBType && r.feedBType !== 'utility' ? { feedBType: r.feedBType } : {}), ...((v => (v.length ? { resv: v } : {}))(cleanResv(r.resv, r.u))) })),
       items: R.items.map(it => {
         const o = { id: it.id, name: it.name, model: it.model, rack: it.rack, u: it.u, h: heightOf(it) };
         if (it.face === 'rear') o.face = 'rear';
@@ -492,6 +514,7 @@
       const int = (v, lo, hi, d) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d);
       R.racks.push({ id: r.id, name: r.name, u: RACK_U.includes(r.u) ? r.u : 42, width: RACK_W.includes(r.width) ? r.width : 600, depth: RACK_D.includes(r.depth) ? r.depth : 1200, row: int(r.row, 1, 99, 1), pos: int(r.pos, 1, 99, R.racks.length + 1),
         feedV: FEED_V.includes(r.feedV) ? r.feedV : 230, feedA: FEED_A.includes(r.feedA) ? r.feedA : 16, maxKg: okKg(r.maxKg) ? r.maxKg : 1000, feedAType: okFtype(r.feedAType) ? r.feedAType : 'utility', feedBType: okFtype(r.feedBType) ? r.feedBType : 'utility' });
+      { const rk = R.racks[R.racks.length - 1], v = cleanResv(r.resv, rk.u); if (v.length) rk.resv = v; skipped += (Array.isArray(r.resv) ? Math.min(r.resv.length, 64) : 0) - v.length; }
     });
     (Array.isArray(o.items) ? o.items : []).slice(0, MAX_ITEMS).forEach(it => {
       if (!it || typeof it !== 'object' || !ID_RE.test(it.id) || seenI[it.id] || !seenR[it.rack] || typeof it.model !== 'string' || !MODEL_RE.test(it.model) || typeof it.name !== 'string' || !NAME_RE.test(it.name)) { skipped++; return; }
@@ -630,6 +653,33 @@
     const h = heightOf(it);
     return rk.name + ' U' + (h > 1 ? it.u + '-' + (it.u + h - 1) : it.u);
   }
+  // ── 設計版本比較（RK9 N1）──
+  // 設備先以 id 配對，再以「名稱＋型號」配對（重新建立的設計 id 可能不同）；接線以兩端「設備名稱＋埠」的無方向鍵比對。
+  // 只回傳名稱與位置文字，各類最多 LIM 筆
+  function diffDesign(oldR, R) {
+    const LIM = 500, cut = a => a.slice(0, LIM);
+    const loc = (X, it) => ({ rack: (X.racks.find(r => r.id === it.rack) || {}).name || '', pos: posOf(X, it) });
+    const nk = it => it.name + '\u0000' + it.model;
+    const oldById = new Map(oldR.items.map(it => [it.id, it])), used = new Set(), pair = new Map();
+    R.items.forEach(it => { const o = oldById.get(it.id); if (o && o.name === it.name) { pair.set(it, o); used.add(o); } });
+    const byNk = new Map(); oldR.items.forEach(o => { if (!used.has(o)) { const k = nk(o); if (!byNk.has(k)) byNk.set(k, []); byNk.get(k).push(o); } });
+    R.items.forEach(it => { if (pair.has(it)) return; const l = byNk.get(nk(it)); if (l && l.length) { const o = l.shift(); pair.set(it, o); used.add(o); } });
+    const added = [], moved = [], changed = [];
+    R.items.forEach(it => {
+      const o = pair.get(it), now = loc(R, it);
+      if (!o) { added.push({ name: it.name, model: it.model, ...now }); return; }
+      const was = loc(oldR, o);
+      if (was.rack !== now.rack || (it.side || it.u) !== (o.side || o.u) || (it.face || 'front') !== (o.face || 'front')) moved.push({ name: it.name, from: was.pos, to: now.pos });
+      if (o.model !== it.model) changed.push({ name: it.name, from: o.model, to: it.model, pos: now.pos });
+    });
+    const removed = oldR.items.filter(o => !used.has(o)).map(o => ({ name: o.name, model: o.model, ...loc(oldR, o) }));
+    const ck = (X, c) => { const e = x => ((X.items.find(i => i.id === x.item) || {}).name || '') + '\u0000' + x.port; return [e(c.a), e(c.b)].sort().join('\u0001'); };
+    const cd = (X, c) => { const nm = x => (X.items.find(i => i.id === x.item) || {}).name || ''; return { a: { host: nm(c.a), port: c.a.port }, b: { host: nm(c.b), port: c.b.port }, type: c.type }; };
+    const oc = new Map(cablesOf(oldR).map(c => [ck(oldR, c), c])), nc = new Map(cablesOf(R).map(c => [ck(R, c), c]));
+    const cabAdded = [...nc].filter(([k]) => !oc.has(k)).map(([, c]) => cd(R, c)), cabRemoved = [...oc].filter(([k]) => !nc.has(k)).map(([, c]) => cd(oldR, c));
+    return { added: cut(added), removed: cut(removed), moved: cut(moved), changed: cut(changed), cabAdded: cut(cabAdded), cabRemoved: cut(cabRemoved),
+      total: added.length + removed.length + moved.length + changed.length + cabAdded.length + cabRemoved.length };
+  }
   // opt.names：除了對應主機，也以設備名稱對應（FC SAN 的主機、儲存與 FC 交換器沒有拓樸主機名稱）
   function cableRuns(R, links, opt) {
     const byHost = new Map(R.items.filter(x => x.host).map(x => [lcs(x.host), x])), xy = rackXY(R), rkName = id => (R.racks.find(r => r.id === id) || {}).name || '';
@@ -684,6 +734,6 @@
     return R;
   }
 
-  const api = { MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, autoPlace, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, FEED_V, FEED_A, DERATE, KG_MIN, KG_MAX, WATT_MAX, HEAVY_KG, itemPower, rackPower, rackWeight, powerRows, pendingHosts, orphanItems, topoDevices, cableLinks, rackRoles, posOf, FEED_TYPES, TOPO_VENDORS, CABLE_TYPES, MAX_CABLES, PORT_RE, portChoices, suggestPort, sideOf, faceNames, portInfo, portUsage, paths, canFlip, cableCheck, DAC_MAX, sanitizeActual, compareActual, applyActual, normPort, runType, filterRuns, cableNo, cableLabel, defaultCableType, addCable, removeCable, itemCableRuns, cablesOf, okSrc, okOutlets, psuOf, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
+  const api = { diffDesign, MAX_RESV, cleanResv, resvClash, MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, autoPlace, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, FEED_V, FEED_A, DERATE, KG_MIN, KG_MAX, WATT_MAX, HEAVY_KG, itemPower, rackPower, rackWeight, powerRows, pendingHosts, orphanItems, topoDevices, cableLinks, rackRoles, posOf, FEED_TYPES, TOPO_VENDORS, CABLE_TYPES, MAX_CABLES, PORT_RE, portChoices, suggestPort, sideOf, faceNames, portInfo, portUsage, paths, canFlip, cableCheck, DAC_MAX, sanitizeActual, compareActual, applyActual, normPort, runType, filterRuns, cableNo, cableLabel, defaultCableType, addCable, removeCable, itemCableRuns, cablesOf, okSrc, okOutlets, psuOf, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
   if (typeof window !== 'undefined') window.RackModel = api;
 })();

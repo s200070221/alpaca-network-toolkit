@@ -236,7 +236,28 @@
       L.push('end', 'copy running-config startup-config');
       mds = L.join('\n') + '\n';
     }
-    return { cfgName, mode, aliases, zones, reused, skippedZones, fos, text: vendor === 'mds' ? mds : fos };
+    // 回復指令（RK9 N2）：增量套用後要還原時，依相反順序移除新增的 zone 與 alias，再恢復原本的生效設定
+    const zn = zones.map(z => z.name), rbF = [];
+    if (zones.length) rbF.push(mode === 'add' ? `cfgremove ${q(cfgName)}, ${q(zn.join('; '))}` : `cfgdelete ${q(cfgName)}`);
+    zn.forEach(n => rbF.push(`zonedelete ${q(n)}`));
+    aliases.forEach(a => rbF.push(`alidelete ${q(a.name)}`));
+    if (rbF.length) rbF.push('cfgsave');
+    if (zones.length) rbF.push(eff ? `cfgenable ${q(eff)}` : 'cfgdisable');
+    let rbM = '';
+    if (zones.length || aliases.length) {
+      const L = ['configure terminal'];
+      if (zones.length && mode === 'add') { L.push(`zoneset name ${cfgName} vsan ${vsan}`); zn.forEach(n => L.push(`  no member ${n}`)); }
+      if (zones.length && !eff) L.push(`no zoneset activate name ${cfgName} vsan ${vsan}`);
+      if (zones.length && mode === 'create') L.push(`no zoneset name ${cfgName} vsan ${vsan}`);
+      zn.forEach(n => L.push(`no zone name ${n} vsan ${vsan}`));
+      if (zones.length && eff) L.push(`zoneset activate name ${eff} vsan ${vsan}`);
+      if (zones.length) L.push(`zone commit vsan ${vsan}`);
+      if (aliases.length) { L.push('device-alias database'); aliases.forEach(a => L.push(`  no device-alias name ${a.name}`)); L.push('device-alias commit'); }
+      L.push('end', 'copy running-config startup-config');
+      rbM = L.join('\n') + '\n';
+    }
+    const rbFos = rbF.length ? rbF.join('\n') + '\n' : '';
+    return { cfgName, mode, aliases, zones, reused, skippedZones, fos, text: vendor === 'mds' ? mds : fos, rollbackFos: rbFos, rollback: vendor === 'mds' ? rbM : rbFos };
   }
   // 增量讀回：既有設定轉成指令稿後接上增量 FOS 指令一起解析，只回傳比既有設定多出來的稽核項目
   function incrementalReadback(r, inc) {

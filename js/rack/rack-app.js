@@ -127,13 +127,14 @@
       const svg = D.rack(rk, items, VIEW, { dark: dark(), width: 440, title: tr(VIEW === 'rear' ? 'rk.view_rear' : 'rk.view_front') + (roles[rk.id] && roles[rk.id].egress ? ' · 🌐 ' + tr('rk.egress') : ''), cables: rackCables(rk), ports: CAB.on ? rackPorts(rk) : null });
       const sw = Number((/width="([\d.]+)"/.exec(svg) || [])[1]) || 440;
       return `<figure class="rk-rack${rk.id === SEL_RACK ? ' rk-rack-on' : ''}" data-rk-rack-wrap="${esc(rk.id)}" style="max-width:${Math.round(sw) + 12}px">` + svg
-        + `<figcaption class="hint">${esc(T('rk.usage', { used: us.used, total: us.total, pct: us.pct, max: us.maxFree }))}<br>${powerLine(rk)}</figcaption></figure>`;
+        + `<figcaption class="hint">${esc(T('rk.usage', { used: us.used, total: us.total, pct: us.pct, max: us.maxFree }) + (us.resv ? tkSep() + T('rk.resv_n', { n: us.resv }) : ''))}<br>${powerLine(rk)}</figcaption></figure>`;
     }).join('');
     const warn = [];
     if (coll.ids.size) warn.push(T('rk.warn_collide', { n: coll.ids.size }));
     if (oor.size) warn.push(T('rk.warn_range', { n: oor.size }));
     if (heavy.size) warn.push(T('rk.warn_heavy', { n: heavy.size, kg: M.HEAVY_KG }));
     if (cogHigh.length) warn.push(T('rk.warn_cog', { list: tkJoin(cogHigh) }));
+    const rc = M.resvClash(R); if (rc.length) warn.push(T('rk.resv_clash', { n: rc.length, list: tkJoin(rc.slice(0, 5).map(x => x.name)) }));
     $('rk-warn').hidden = !warn.length; $('rk-warn').textContent = tkJoin(warn);
     $('rk-undo').disabled = !UNDO.length; $('rk-redo').disabled = !REDO.length;
     document.querySelectorAll('[data-rk-view]').forEach(b => { const on = b.getAttribute('data-rk-view') === VIEW; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
@@ -211,6 +212,12 @@
     $('rk-r-feedv').innerHTML = M.FEED_V.map(v => `<option value="${v}"${v === rk.feedV ? ' selected' : ''}>${v} V</option>`).join('');
     $('rk-r-feeda').innerHTML = M.FEED_A.map(v => `<option value="${v}"${v === rk.feedA ? ' selected' : ''}>${v} A</option>`).join('');
     $('rk-r-maxkg').value = rk.maxKg;
+    // 預留 U 位（RK9 N6）：每段起、迄、名稱與刪除；改動經 cleanResv 驗證
+    const rv = Array.isArray(rk.resv) ? rk.resv : [];
+    $('rk-resv').innerHTML = `<b class="hint">${esc(tr('rk.resv_title'))}</b>`
+      + rv.map((v, i) => `<span class="rk-resv-row"><input type="number" min="1" max="${rk.u}" data-rk-resv-f="${i}:from" value="${v.from}" aria-label="${esc(tr('rk.resv_from'))}" style="width:56px">–<input type="number" min="1" max="${rk.u}" data-rk-resv-f="${i}:to" value="${v.to}" aria-label="${esc(tr('rk.resv_to'))}" style="width:56px">`
+        + `<input type="text" maxlength="32" data-rk-resv-f="${i}:name" value="${esc(v.name)}" placeholder="${esc(tr('rk.resv_name'))}" aria-label="${esc(tr('rk.resv_name'))}" style="width:120px"><button type="button" class="btn btn-sm" data-rk-resv-del="${i}" aria-label="${esc(tr('rk.delete'))}">✕</button></span>`).join('')
+      + (rv.length < M.MAX_RESV ? `<button type="button" class="btn btn-sm" data-rk-resv-add>${esc(tr('rk.resv_add'))}</button>` : '');
     ['A', 'B'].forEach(x => { $('rk-r-ft' + x.toLowerCase()).innerHTML = M.FEED_TYPES.map(v => `<option value="${v}"${v === rk['feed' + x + 'Type'] ? ' selected' : ''}>${esc(tr('rk.ft_' + v))}</option>`).join(''); });
   }
   function toggleFlip(id) {
@@ -295,13 +302,24 @@
     else if (k === 'u') {
       const nu = parseInt(v, 10), top = M.occupancy(R, rk.id).reduce((m, o) => Math.max(m, o.to), 0);
       if (nu < top) { say('rk.r_shrink', { u: top }, true); renderRackForm(); return; }
-      push(); rk.u = nu;
+      push(); rk.u = nu; if (rk.resv) { rk.resv = M.cleanResv(rk.resv, nu); if (!rk.resv.length) delete rk.resv; }
     } else if (k === 'width' || k === 'depth') { push(); rk[k] = parseInt(v, 10); }
     else if (k === 'row' || k === 'pos') { const n = parseInt(v, 10); if (!(n >= 1 && n <= 99)) { renderRackForm(); return; } push(); rk[k] = n; }
     else if (k === 'feedV' || k === 'feedA') { const n = parseInt(v, 10); if (!(k === 'feedV' ? M.FEED_V : M.FEED_A).includes(n)) { renderRackForm(); return; } push(); rk[k] = n; }
     else if (k === 'feedAType' || k === 'feedBType') { if (!M.FEED_TYPES.includes(v)) { renderRackForm(); return; } push(); rk[k] = v; }
     else if (k === 'maxKg') { const n = Number(v); if (!(Number.isInteger(n) && n >= M.KG_MIN && n <= M.KG_MAX)) { say('rk.r_bad_kg', { lo: M.KG_MIN, hi: M.KG_MAX }, true); renderRackForm(); return; } push(); rk.maxKg = n; }
     changed();
+  }
+  // 預留 U 位（RK9 N6）：新增時取最上方連續空位中的 1U（沒有空位時取最上面 1U）
+  function editResv(op, i, k, v) {
+    const rk = R.racks.find(r => r.id === SEL_RACK); if (!rk) return;
+    const list = (rk.resv || []).map(x => Object.assign({}, x));
+    if (op === 'add') { if (list.length >= M.MAX_RESV) return; const b = (M.rackUsage(R, rk.id).blocks || [])[0]; const u = b ? b.to : rk.u; list.push({ from: u, to: u, name: '' }); }
+    else if (op === 'del') list.splice(i, 1);
+    else if (list[i]) { if (k === 'name') list[i].name = String(v).trim(); else list[i][k] = parseInt(v, 10); }
+    const ok = M.cleanResv(list, rk.u);
+    if (ok.length !== list.length) { say('rk.resv_bad', { u: rk.u }, true); renderRackForm(); return; }
+    push(); if (ok.length) rk.resv = ok; else delete rk.resv; changed();
   }
   function addRack() { push(); const rk = M.newRack(R); R.racks.push(rk); SEL_RACK = rk.id; changed(); }
   function delRack() {
@@ -474,7 +492,7 @@
     changed();
   }
   function renderCables() {
-    renderCompare();
+    renderCompare(); renderVersion();
     const rs = runs(), wrap = $('rk-cables-wrap');
     const total = baseLinks().length + sanLinks().length + M.cablesOf(R).length;
     wrap.hidden = !total;
@@ -542,6 +560,54 @@
       + (r.skipped ? esc(tkSep() + T('rk.cmp_skipped', { n: r.skipped })) : '')
       + (r.wrong.some(w => w.d.via.length === 1) ? ` <button type="button" class="btn btn-sm primary" data-rk-cmp-apply="all">${esc(tr('rk.cmp_apply_all'))}</button>` : '') + ` <button type="button" class="btn btn-sm" data-rk-cmp-close="1">${esc(tr('rk.imp_clear'))}</button></p>`
       + (rows.length ? `<table class="rk-table"><thead><tr><th></th><th>${esc(tr('rk.cmp_design'))}</th><th>${esc(tr('rk.cmp_actual'))}</th></tr></thead><tbody>${rows.slice(0, 500).join('')}</tbody></table>` : `<p class="hint">${esc(tr('rk.cmp_all_ok'))}</p>`);
+  }
+  // 設計版本比較（RK9 N1）：舊版設計只存記憶體 VER（R 物件），比較結果每次重算
+  let VER = null;
+  function loadVersion(file) {
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) { say('rk.load_fail', { e: 'size' }, true); return; }
+    const fr = new FileReader();
+    fr.onload = () => {
+      let o; try { o = JSON.parse(fr.result); } catch (e) { say('rk.load_fail', { e: 'JSON' }, true); return; }
+      if (!o || typeof o !== 'object' || o.format !== 'alpaca-design' || !o.rack) { say('rk.ver_bad', null, true); return; }
+      VER = { R: M.parseRack(o.rack).R, name: String(file.name || '').slice(0, 80) }; render();
+      const b = $('rk-ver'); if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest' });
+    };
+    fr.readAsText(file);
+  }
+  function renderVersion() {
+    const box = $('rk-ver'); if (!VER) { box.hidden = true; return; }
+    box.hidden = false;
+    const d = M.diffDesign(VER.R, R), b = x => `<b>${esc(x)}</b>`, ce = e => `${b(e.host)} ${esc(e.port)}`;
+    const rows = [].concat(
+      d.removed.map(x => [tr('rk.ver_removed'), 'rk-bad-txt', `${b(x.name)} ${esc(x.pos)}`]),
+      d.moved.map(x => [tr('rk.ver_moved'), 'rk-warn-txt', `${b(x.name)} ${esc(x.from)} → ${esc(x.to)}`]),
+      d.changed.map(x => [tr('rk.ver_changed'), 'rk-warn-txt', `${b(x.name)} ${esc(x.from)} → ${esc(x.to)}`]),
+      d.added.map(x => [tr('rk.ver_added'), 'rk-lv-info', `${b(x.name)} ${esc(x.pos)}`]),
+      d.cabRemoved.map(c => [tr('rk.ver_cab_removed'), 'rk-bad-txt', `${ce(c.a)} ↔ ${ce(c.b)}`]),
+      d.cabAdded.map(c => [tr('rk.ver_cab_added'), 'rk-lv-info', `${ce(c.a)} ↔ ${ce(c.b)}`]));
+    box.innerHTML = `<h2>${esc(tr('rk.ver_title'))}</h2><p>${esc(T('rk.ver_sum', { file: VER.name, added: d.added.length, removed: d.removed.length, moved: d.moved.length, changed: d.changed.length, ca: d.cabAdded.length, cr: d.cabRemoved.length }))}`
+      + (d.total ? ` <button type="button" class="btn btn-sm primary" data-rk-ver-wo>${esc(tr('rk.ver_wo'))}</button>` : '') + ` <button type="button" class="btn btn-sm" data-rk-ver-close>${esc(tr('rk.imp_clear'))}</button></p>`
+      + (rows.length ? `<table class="rk-table"><tbody>${rows.map(r => `<tr><td class="${r[1]}">${esc(r[0])}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>` : `<p class="hint">${esc(tr('rk.ver_same'))}</p>`);
+  }
+  // 異動工單：先拆（移除設備、拆線）→ 搬移與換型號 → 新增設備 → 新接線
+  function exportChangeOrder() {
+    if (!VER) return;
+    const d = M.diffDesign(VER.R, R), ce = e => `<b>${esc(e.host)}</b> ${esc(e.port)}`;
+    const sec = (title, list) => (list.length ? `<h2>${esc(title + tkParen(String(list.length)))}</h2><table><tbody>${list.map((x, i) => `<tr><td class="no">${i + 1}</td><td>${x}</td><td class="ck">☐</td></tr>`).join('')}</tbody></table>` : '');
+    const body = sec(tr('rk.ver_cab_removed'), d.cabRemoved.map(c => `${ce(c.a)} ↔ ${ce(c.b)}`))
+      + sec(tr('rk.ver_removed'), d.removed.map(x => `<b>${esc(x.name)}</b> ${esc(x.pos)} <small>${esc(x.model)}</small>`))
+      + sec(tr('rk.ver_moved'), d.moved.map(x => `<b>${esc(x.name)}</b> ${esc(x.from)} → ${esc(x.to)}`))
+      + sec(tr('rk.ver_changed'), d.changed.map(x => `<b>${esc(x.name)}</b> ${esc(x.pos + tkColon())}${esc(x.from)} → ${esc(x.to)}`))
+      + sec(tr('rk.ver_added'), d.added.map(x => `<b>${esc(x.name)}</b> ${esc(x.pos)} <small>${esc(x.model)}</small>`))
+      + sec(tr('rk.ver_cab_added'), d.cabAdded.map(c => `${ce(c.a)} ↔ ${ce(c.b)}`));
+    const ttl = tr('rk.ver_wo_title');
+    const html = `<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'en')}"><head><meta charset="utf-8"><title>${esc(ttl)}</title><style>`
+      + `body{font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:12px;margin:16px;color:#111}h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:14px 0 4px}`
+      + `table{border-collapse:collapse;width:100%}td{border:1px solid #999;padding:4px 6px;vertical-align:top}td.no{width:2.5em;text-align:right;font-family:ui-monospace,Consolas,monospace}td.ck{width:2em;text-align:center;font-size:16px}`
+      + `small{color:#555}.meta{color:#555}.sign{margin-top:16px}@media print{body{margin:0}tr{break-inside:avoid}}</style></head><body>`
+      + `<h1>${esc(ttl)}</h1><div class="meta">${esc(tkDateTime(new Date()) + tkSep() + T('rk.ver_wo_from', { file: VER.name }))}</div>${body}<p class="sign">${esc(tr('rk.wo_sign'))}</p></body></html>`;
+    dl(new Blob([html], { type: 'text/html;charset=utf-8' }), `rack-change-order_${stamp()}.html`);
   }
   function renderPaths() {
     const nm = id => (R.items.find(x => x.id === id) || {}).name || '', it = id => R.items.find(x => x.id === id);
@@ -627,6 +693,57 @@
       + `<th>${esc(tr('rk.cab_mod'))}</th><th>${esc(tr('rk.cab_note'))}</th><th>${esc(tr('rk.wo_done'))}</th><th>${esc(tr('rk.wo_tested'))}</th></tr></thead><tbody>${rows}</tbody></table>`
       + `<p class="sign">${esc(tr('rk.wo_sign'))}</p></body></html>`;
     dl(new Blob([html], { type: 'text/html;charset=utf-8' }), `rack-work-order_${stamp()}.html`);
+  }
+  // 獨立 HTML 報表共用的頁首與樣式（RK9）
+  const RPT_CSS = `body{font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:12px;margin:16px;color:#111}h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:16px 0 4px}`
+    + `table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px;vertical-align:top;text-align:left}th{background:#eee}td.no{font-family:ui-monospace,Consolas,monospace}td.ck{text-align:center;font-size:16px}`
+    + `small{color:#555}.meta{color:#555;margin-bottom:8px}.bad{color:#b91c1c;font-weight:600}.warn{color:#b45309}.ok{color:#047857}.fig svg{width:100%;height:auto;max-height:70vh}`
+    + `.sign td{height:40px}@media print{body{margin:0}tr{break-inside:avoid}h2{break-after:avoid}}`;
+  const rptHtml = (ttl, body) => `<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'en')}"><head><meta charset="utf-8"><title>${esc(ttl)}</title><style>${RPT_CSS}</style></head><body>`
+    + `<h1>${esc(ttl)}</h1><div class="meta">${esc(tkDateTime(new Date()))}</div>${body}</body></html>`;
+  // 驗收報告（RK9 N3）：機櫃前視圖、電力與承重、UPS、單點故障、配線與施工狀態、簽核欄
+  function exportAcceptance() {
+    if (!R.racks.length) return;
+    const th = a => `<tr>${a.map(k => `<th>${esc(tr(k))}</th>`).join('')}</tr>`;
+    const pw = M.powerRows(R), pT = P.topo(R), ov = window.RackImpact ? window.RackImpact.overview(R).slice(0, 10) : [];
+    const nm = id => { const it = R.items.find(x => x.id === id); return it ? it.name + tkParen(M.posOf(R, it)) : ''; };
+    const rs = runs(), idx = new Map(rs.map((r, i) => [r, i])), W = M.cablesOf(R);
+    const open = rs.filter(r => r.rk && !(wireOf(r) || {}).tested).length;
+    const yes = v => (v ? '☑' : '☐');
+    let body = `<h2>${esc(tr('rk.acc_racks'))}</h2><div class="fig">${allSvg(true, 'front')}</div>`;
+    body += `<h2>${esc(tr('rk.power_title'))}</h2><table>${th(['rk.pw_rack', 'rk.pw_feed', 'rk.pw_max', 'rk.pw_cap', 'rk.pw_pct', 'rk.pw_nn', 'rk.pw_single', 'rk.pw_kg', 'rk.pw_kgpct'])}`
+      + pw.map(r => `<tr><td>${esc(r.rack)}</td><td>${esc(r.feed)}</td><td>${r.max} W</td><td>${r.capW} W</td><td class="${r.pct > 100 ? 'bad' : ''}">${r.pct}%</td><td class="${r.nn ? 'ok' : 'bad'}">${esc(tr(r.nn ? 'rk.yes' : 'rk.no'))}</td><td>${r.single}</td><td>${esc(String(r.kg))} / ${esc(String(r.maxKg))} kg</td><td class="${r.kgPct > 100 ? 'bad' : ''}">${r.kgPct}%</td></tr>`).join('') + '</table>';
+    const ups = pT.racks.flatMap(r => r.ups.map(u => ({ rack: r.name, u })));
+    if (ups.length) body += `<h2>${esc(tr('rk.acc_ups'))}</h2><table>${th(['rk.pw_rack', 'rk.acc_ups_name', 'rk.acc_ups_rated', 'rk.acc_ups_pct'])}`
+      + ups.map(x => `<tr><td>${esc(x.rack)}</td><td>${esc(x.u.name)}</td><td>${x.u.rated} W</td><td class="${x.u.pct > 100 ? 'bad' : x.u.pct > 80 ? 'warn' : 'ok'}">${x.u.pct}%</td></tr>`).join('') + '</table>';
+    body += `<h2>${esc(tr('rk.spof_title'))}</h2>` + (ov.length ? `<table>${th(['rk.spof_item', 'rk.spof_down', 'rk.spof_deg'])}`
+      + ov.map(x => `<tr><td>${esc(x.t.item ? nm(x.t.item) : T('rk.spof_feed', { f: x.t.feed }))}</td><td class="${x.down ? 'bad' : ''}">${x.down}</td><td class="${x.degraded ? 'warn' : ''}">${x.degraded}</td></tr>`).join('') + '</table>' : `<p>${esc(tr('rk.spof_none'))}</p>`);
+    body += `<h2>${esc(tr('rk.cables_title'))}</h2><p class="${open ? 'warn' : 'ok'}">${esc(W.length ? T('rk.prog_sum', { done: W.filter(c => c.done).length, tested: W.filter(c => c.tested).length, n: W.length }) + tkSep() + T('rk.acc_open', { n: open }) : tr('rk.cables_none'))}</p>`;
+    if (rs.length) body += `<table>${th(['rk.cab_no', 'rk.cab_a', 'rk.cab_b', 'rk.cab_type', 'rk.wo_done', 'rk.wo_tested'])}`
+      + woList(rs, '').map(r => { const w = wireOf(r) || {}; return `<tr><td class="no">${M.cableNo(idx.get(r))}</td><td><b>${esc(r.a.host)}</b> ${esc(r.a.port)}<br><small>${esc(r.a.pos)}</small></td><td><b>${esc(r.b.host)}</b> ${esc(r.b.port)}<br><small>${esc(r.b.pos)}</small></td>`
+        + `<td>${esc(tr('rk.ct_' + M.runType(r)))}</td><td class="ck">${r.rk ? yes(w.done) : '—'}</td><td class="ck">${r.rk ? yes(w.tested) : '—'}</td></tr>`; }).join('') + '</table>';
+    body += `<h2>${esc(tr('rk.acc_sign'))}</h2><table class="sign">${th(['rk.acc_role', 'rk.acc_signer', 'rk.acc_date'])}${['rk.acc_builder', 'rk.acc_checker'].map(k => `<tr><td>${esc(tr(k))}</td><td></td><td></td></tr>`).join('')}</table>`;
+    dl(new Blob([rptHtml(tr('rk.acc_title'), body)], { type: 'text/html;charset=utf-8' }), `rack-acceptance_${stamp()}.html`);
+  }
+  // 電源線標籤（RK9 N4）：每台設備每個 PSU 一張；A 路藍、B 路橘，經過 UPS 時標出 UPS
+  function exportPowerLabels() {
+    const T2 = P.topo(R), cards = [];
+    T2.racks.forEach(r => r.devices.forEach(d => {
+      const it = R.items.find(x => x.id === d.id), pos = it ? M.posOf(R, it) : r.name;
+      d.psus.forEach(q => {
+        const col = q.feed === 'B' ? '#f97316' : q.feed === 'A' ? '#3b82f6' : '#94a3b8', up = q.ups ? ((r.ups.find(u => u.id === q.ups) || {}).name || '') : '';
+        cards.push(`<div class="lb" style="border-left-color:${col}"><div class="no">${esc(d.name)} PSU${q.n}</div><div><small>${esc(pos)}</small></div>`
+          + `<div>→ <b>${esc(q.pduName || '—')}</b>${q.outlet ? ' #' + q.outlet : ''} <small>${esc(q.feed ? T('rk.spof_feed', { f: q.feed }) : '')}${up ? esc(tkSep() + 'UPS ' + up) : ''}</small></div></div>`);
+      });
+    }));
+    if (!cards.length) { say('rk.plbl_none', null, true); return; }
+    const ttl = tr('rk.plbl_title');
+    const html = `<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'en')}"><head><meta charset="utf-8"><title>${esc(ttl)}</title><style>`
+      + `body{font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:11px;margin:12px;color:#111}h1{font-size:16px;margin:0 0 8px}`
+      + `.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.lb{border:1px dashed #888;border-left:6px solid #94a3b8;padding:4px 6px;break-inside:avoid}`
+      + `.no{font-size:13px;font-weight:700}small{color:#555;font-weight:400}@media print{body{margin:0}h1{display:none}}</style></head><body>`
+      + `<h1>${esc(ttl)} · ${esc(T('rk.lbl_count', { n: cards.length }))}</h1><div class="g">${cards.join('')}</div></body></html>`;
+    dl(new Blob([html], { type: 'text/html;charset=utf-8' }), `rack-power-labels_${stamp()}.html`);
   }
   function exportCablesCsv() {
     // 編號、實際類型與標籤文字（UX101，可直接給標籤機）；不受畫面篩選影響
@@ -886,6 +1003,8 @@
     document.querySelectorAll('[data-rk-view]').forEach(b => b.addEventListener('click', () => { VIEW = b.getAttribute('data-rk-view'); render(); }));
     $('rk-save').addEventListener('click', saveFile);
     $('rk-load').addEventListener('change', e => { loadFile(e.target.files[0]); e.target.value = ''; });
+    $('rk-ver-load').addEventListener('change', e => { loadVersion(e.target.files[0]); e.target.value = ''; });
+    $('rk-ver').addEventListener('click', e => { if (e.target.closest('[data-rk-ver-close]')) { VER = null; render(); } else if (e.target.closest('[data-rk-ver-wo]')) exportChangeOrder(); });
     $('rk-exp-svg').addEventListener('click', exportSvg); $('rk-exp-png').addEventListener('click', exportPng);
     $('rk-exp-csv').addEventListener('click', exportCsv); $('rk-exp-print').addEventListener('click', printAll);
     $('rk-demo').addEventListener('click', loadDemo); $('rk-clear').addEventListener('click', clearAll);
@@ -896,7 +1015,10 @@
     $('rk-cat').addEventListener('click', e => { const b = e.target.closest('[data-rk-add]'); if (b) addFromCatalog(b.getAttribute('data-rk-add')); });
     $('rk-sel').addEventListener('change', e => { const f = e.target.getAttribute('data-rk-f'); if (f) editSel(f, e.target.value); });
     $('rk-sel').addEventListener('click', e => { const b = e.target.closest('[data-rk-del]'); if (b) delItem(b.getAttribute('data-rk-del')); });
-    $('rk-rack-form').addEventListener('change', e => { const f = e.target.getAttribute('data-rk-rf'); if (f) editRack(f, e.target.value); });
+    $('rk-rack-form').addEventListener('change', e => { const f = e.target.getAttribute('data-rk-rf'); if (f) editRack(f, e.target.value);
+      const rf = e.target.getAttribute('data-rk-resv-f'); if (rf) { const [i, k] = rf.split(':'); if (['from', 'to', 'name'].includes(k)) editResv('set', +i, k, e.target.value); } });
+    $('rk-rack-form').addEventListener('click', e => { const b = e.target.closest('[data-rk-resv-add],[data-rk-resv-del]'); if (!b) return;
+      if (b.hasAttribute('data-rk-resv-add')) editResv('add'); else editResv('del', +b.getAttribute('data-rk-resv-del')); });
     $('rk-r-delete').addEventListener('click', delRack);
     $('rk-link').addEventListener('click', e => { const b = e.target.closest('[data-rk-place-host]'); if (b) placeHosts([b.getAttribute('data-rk-place-host')]); else if (e.target.closest('[data-rk-place-auto]')) placeAuto(); else if (e.target.closest('[data-rk-place-all]')) placeHosts(M.pendingHosts(R, baseDevices()).map(p => p.host)); });
     $('rk-power-csv').addEventListener('click', exportPowerCsv);
@@ -933,7 +1055,7 @@
     $('rk-cables-lbl').addEventListener('click', exportLabels);
     $('rk-cmp').addEventListener('click', e => { const b = e.target.closest('[data-rk-cmp-apply]'); if (b && !b.disabled) applyCompare(b.getAttribute('data-rk-cmp-apply')); });
     document.querySelectorAll('[data-rk-tab]').forEach(b => b.addEventListener('click', () => setTab(b.getAttribute('data-rk-tab'))));
-    $('rk-pt-psu-csv').addEventListener('click', exportPsuCsv); $('rk-pt-outlet-csv').addEventListener('click', exportOutletCsv); $('rk-pt-nut').addEventListener('click', exportNut);
+    $('rk-pt-psu-csv').addEventListener('click', exportPsuCsv); $('rk-pt-lbl').addEventListener('click', exportPowerLabels); $('rk-exp-acc').addEventListener('click', exportAcceptance); $('rk-pt-outlet-csv').addEventListener('click', exportOutletCsv); $('rk-pt-nut').addEventListener('click', exportNut);
     $('rk-tab-power').addEventListener('click', e => { const g = e.target.closest('[data-rk-pt-sel]'); if (!g) return; e.preventDefault(); const it = R.items.find(x => x.id === g.getAttribute('data-rk-pt-sel')); if (it) { SEL = it.id; SEL_RACK = it.rack; render(); } });
     $('rk-sel').addEventListener('click', e => { const b = e.target.closest('[data-rk-addbatt]'); if (b) addBatt(b.getAttribute('data-rk-addbatt')); });
     $('rk-cables-csv').addEventListener('click', exportCablesCsv);

@@ -256,7 +256,10 @@
       return `<div>${head}${incBox}<p class="hint">${esc(sum)}</p>${skip}
         <pre class="sn-out" data-sn-out="${i}">${esc(o.text)}</pre>
         <div class="row"><button type="button" class="btn btn-sm" data-sn-copy="${i}">${esc(tr('sn.copy'))}</button><button type="button" class="btn btn-sm" data-sn-dl="${i}">${esc(tr('sn.dl_txt'))}</button></div>
-        <p class="${ok ? 'sn-ok' : 'sn-err'}" data-sn-rb="${i}">${esc(ok ? tr('sn.rb_ok') : T('sn.rb_bad', { n: au.filter(x => x.level !== 'info').length }))}</p>${mds}</div>`;
+        <p class="${ok ? 'sn-ok' : 'sn-err'}" data-sn-rb="${i}">${esc(ok ? tr('sn.rb_ok') : T('sn.rb_bad', { n: au.filter(x => x.level !== 'info').length }))}</p>${mds}`
+        // 回復指令（RK9 N2）：只有增量模式且有新增項目時顯示
+        + (o.inc && o.inc.rollback ? `<details class="sn-undo"><summary>${esc(tr('sn.undo_title'))}</summary><p class="hint">${esc(tr('sn.undo_hint'))}</p><pre class="sn-undo-out" data-sn-undo="${i}">${esc(o.inc.rollback)}</pre>`
+          + `<div class="row"><button type="button" class="btn btn-sm" data-sn-copy="${i}" data-sn-which="undo">${esc(tr('sn.copy'))}</button><button type="button" class="btn btn-sm" data-sn-dl="${i}" data-sn-which="undo">${esc(tr('sn.dl_txt'))}</button></div></details>` : '') + '</div>';
     }).join('');
   }
   function editFab(key, v) {
@@ -324,13 +327,13 @@
     if (rows.length === 1) { say('sn.csv_none', null, true); return; }
     dl(new Blob(['\ufeff' + rows.map(r => r.map(tkCsvCell).join(',')).join('\r\n')], { type: 'text/csv' }), `san-zones_${stamp()}.csv`);
   }
-  function outText(i) { const f = S.fabrics[i]; return f ? outFor(f).text : ''; }
-  function copyOut(i) {
-    const t = outText(i); if (!t) return;
+  function outText(i, undo) { const f = S.fabrics[i]; if (!f) return ''; const o = outFor(f); return undo ? (o.inc && o.inc.rollback) || '' : o.text; }
+  function copyOut(i, undo) {
+    const t = outText(i, undo); if (!t) return;
     const done = () => say('sn.copied');
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, () => say('sn.copy_fail', null, true)); else say('sn.copy_fail', null, true);
   }
-  function dlOut(i) { const t = outText(i), f = S.fabrics[i]; if (t) dl(new Blob([t], { type: 'text/plain' }), `san-zoning_${f.id}_${f.vendor}_${stamp()}.txt`); }
+  function dlOut(i, undo) { const t = outText(i, undo), f = S.fabrics[i]; if (t) dl(new Blob([t], { type: 'text/plain' }), `san-zoning${undo ? '-rollback' : ''}_${f.id}_${f.vendor}_${stamp()}.txt`); }
   function loadText(txt, handoff) {
     let o;
     try { o = JSON.parse(txt); } catch (e) { say('sn.load_fail', { e: 'JSON' }, true); return false; }
@@ -411,7 +414,7 @@
     $('sn-out').addEventListener('change', e => { const k = e.target.getAttribute('data-sn-inc'); if (k === 'A' || k === 'B') { INC[k] = e.target.checked; renderOut(); } });
     $('sn-q').addEventListener('input', applyQuery);
     $('sn-cmp-run').addEventListener('click', runCompare); $('sn-cmp-csv').addEventListener('click', exportDiffCsv);
-    $('sn-out').addEventListener('click', e => { const c = e.target.closest('[data-sn-copy]'), d = e.target.closest('[data-sn-dl]'); if (c) copyOut(+c.getAttribute('data-sn-copy')); if (d) dlOut(+d.getAttribute('data-sn-dl')); });
+    $('sn-out').addEventListener('click', e => { const c = e.target.closest('[data-sn-copy]'), d = e.target.closest('[data-sn-dl]'); if (c) copyOut(+c.getAttribute('data-sn-copy'), c.getAttribute('data-sn-which') === 'undo'); if (d) dlOut(+d.getAttribute('data-sn-dl'), d.getAttribute('data-sn-which') === 'undo'); });
     $('sn-add-host').addEventListener('click', addHost); $('sn-add-target').addEventListener('click', addTarget);
     $('sn-csv-import').addEventListener('click', importCsv);
     $('sn-save').addEventListener('click', saveFile); $('sn-exp-csv').addEventListener('click', exportCsv);

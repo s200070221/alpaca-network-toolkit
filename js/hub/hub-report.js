@@ -119,8 +119,9 @@ function _readRackSummary() {
   const int = v => (Number.isInteger(v) && v >= 0 ? v : 0), str = v => typeof v === 'string' && v.length > 0 && v.length <= 64;
   const names = v => (Array.isArray(v) ? v.slice(0, 10).filter(str) : []);
   const racks = int(o.racks); if (!racks) return null;
+  const cables = int(o.cables), prog = v => Math.min(int(v), cables);
   const upsHigh = (Array.isArray(o.upsHigh) ? o.upsHigh.slice(0, 10) : []).filter(u => u && str(u.name) && Number.isInteger(u.pct) && u.pct > 0 && u.pct <= 1000).map(u => ({ name: u.name, pct: u.pct }));
-  return { ts: Number.isFinite(o.ts) ? o.ts : 0, racks, items: int(o.items), cables: int(o.cables), single: int(o.single), high: int(o.high), warn: int(o.warn),
+  return { ts: Number.isFinite(o.ts) ? o.ts : 0, racks, items: int(o.items), cables, cabDone: prog(o.cabDone), cabTested: prog(o.cabTested), single: int(o.single), high: int(o.high), warn: int(o.warn),
     nnBad: names(o.nnBad), kgBad: names(o.kgBad), upsHigh, spof: names(o.spof), feeds: (Array.isArray(o.feeds) ? o.feeds : []).filter(f => f === 'A' || f === 'B').slice(0, 2),
     nSpof: Math.max(int(o.nSpof), names(o.spof).length) };
 }
@@ -132,6 +133,8 @@ function _hsRackLines(k) {
   if (k.kgBad.length) L.push('- ' + tr('hs.rack_kg').replace('{list}', k.kgBad.join(tr('hs.sep'))));
   if (k.upsHigh.length) L.push('- ' + tr('hs.rack_ups').replace('{list}', k.upsHigh.map(u => `${u.name} ${u.pct}%`).join(tr('hs.sep'))));
   if (k.single) L.push('- ' + tr('hs.rack_single').replace('{n}', k.single));
+  // 施工進度（RK9 N5）：有接線且尚未全部測完才列
+  if (k.cables && k.cabTested < k.cables) L.push('- ' + tr('hs.rack_prog').replace('{d}', k.cabDone).replace('{t}', k.cabTested).replaceAll('{n}', k.cables));
   const sp = k.feeds.map(f => tr('hs.rack_feed').replace('{f}', f)).concat(k.spof.map(n => n.replace(/^(.+) @(.+)$/, (m, a, b) => a + tkParen(b))));
   if (sp.length) L.push('- ' + tr('hs.rack_spof').replace('{list}', sp.join(tr('hs.sep'))));
   L.push('', tr('hs.rack_note').replace('{time}', k.ts ? tkDateTime(k.ts, true) : '—'));

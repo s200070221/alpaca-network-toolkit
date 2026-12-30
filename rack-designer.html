@@ -84,6 +84,7 @@ input[type=text],input[type=number],input[type=search],select{border:1px solid v
 [data-rk-pt-sel]{cursor:pointer}
 .rk-tag{display:inline-block;font-size:.8em;padding:0 6px;border-radius:8px;background:rgba(245,158,11,.2)}
 #rk-cables{max-height:50vh;overflow:auto}
+.rk-resv-row{display:inline-flex;align-items:center;gap:4px}
 /* 施工進度條（UX104 O1）：已佈線綠、已測試藍 */
 .rk-progbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:4px 0 8px}.rk-progbar[hidden]{display:none}.rk-progbar progress{width:140px;height:8px;accent-color:var(--green)}.rk-progbar #rk-prog-tested{accent-color:var(--accent)}
 #rk-power{overflow-x:auto}
@@ -137,9 +138,11 @@ a{color:var(--accent)}
           <button type="button" id="rk-exp-png"><b data-rk-i18n="rk.exp_png"></b><small data-rk-i18n="rk.d_png"></small></button>
           <button type="button" id="rk-exp-csv"><b data-rk-i18n="rk.exp_csv"></b><small data-rk-i18n="rk.d_csv"></small></button>
           <button type="button" id="rk-exp-print"><b data-rk-i18n="rk.exp_print"></b><small data-rk-i18n="rk.d_print"></small></button>
+          <button type="button" id="rk-exp-acc"><b data-rk-i18n="rk.acc_btn"></b><small data-rk-i18n="rk.d_acc"></small></button>
         </div></details>
         <details class="tb-menu" id="rk-more-menu"><summary class="btn" data-rk-i18n="rk.menu_more"></summary><div class="tb-menu-panel">
           <label><b data-rk-i18n="rk.load"></b><input type="file" id="rk-load" accept=".json,application/json" hidden></label>
+          <label><b data-rk-i18n="rk.ver_load"></b><small data-rk-i18n="rk.d_ver_load"></small><input type="file" id="rk-ver-load" accept=".json,application/json" hidden></label>
           <button type="button" id="rk-demo"><b data-rk-i18n="rk.demo"></b></button>
           <button type="button" id="rk-clear"><b data-rk-i18n="rk.clear"></b></button>
         </div></details>
@@ -153,6 +156,7 @@ a{color:var(--accent)}
         <div class="row">
           <button type="button" class="btn btn-sm" id="rk-pt-psu-csv" data-rk-i18n="rk.pt_psu_csv"></button>
           <button type="button" class="btn btn-sm" id="rk-pt-outlet-csv" data-rk-i18n="rk.pt_outlet_csv"></button>
+          <button type="button" class="btn btn-sm" id="rk-pt-lbl" data-rk-i18n="rk.plbl_btn"></button>
           <label class="hint"><span data-rk-i18n="rk.pt_nut_host"></span> <input type="text" id="rk-pt-nut-host" value="nut-server" maxlength="63" style="width:130px"></label>
           <button type="button" class="btn btn-sm" id="rk-pt-nut" data-rk-i18n="rk.pt_nut"></button>
           <button type="button" class="btn btn-sm" data-rk-imp-feed="A" data-rk-i18n="rk.imp_feed_a"></button>
@@ -207,6 +211,7 @@ a{color:var(--accent)}
           <label class="hint"><span data-rk-i18n="rk.r_maxkg"></span> <input type="number" id="rk-r-maxkg" data-rk-rf="maxKg" min="100" max="3000" step="50" style="width:80px"></label>
           <button type="button" class="btn btn-sm bad" id="rk-r-delete" data-rk-i18n="rk.r_delete"></button>
         </div>
+        <div class="row rk-resv" id="rk-resv"></div>
       </div>
       <div id="rk-power-wrap" hidden>
         <h2 data-rk-i18n="rk.power_title"></h2>
@@ -214,6 +219,7 @@ a{color:var(--accent)}
         <div id="rk-power"></div>
       </div>
       <div id="rk-cmp" hidden></div>
+      <div id="rk-ver" hidden></div>
       <div id="rk-cables-wrap" hidden>
         <h2 data-rk-i18n="rk.cables_title"></h2>
         <p class="hint" id="rk-cables-sum"></p>
