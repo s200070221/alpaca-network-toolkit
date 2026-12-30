@@ -53,8 +53,8 @@ input[type=text],input[type=number],input[type=search],select{border:1px solid v
 .rk-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
 @media (max-width:980px){.rk-grid{grid-template-columns:1fr}}
 .rk-seg{display:inline-flex;gap:0}.rk-seg .btn{border-radius:0}.rk-seg .btn:first-child{border-radius:6px 0 0 6px}.rk-seg .btn:last-child{border-radius:0 6px 6px 0}
-#rk-racks{display:flex;gap:16px;overflow-x:auto;padding:4px 2px 8px;align-items:flex-start}
-.rk-rack{margin:0;flex:0 0 auto;border:2px solid transparent;border-radius:8px;padding:4px}
+#rk-racks{display:flex;flex-wrap:wrap;gap:16px;overflow-x:auto;padding:4px 2px 8px;align-items:flex-start}
+.rk-rack{margin:0;flex:1 1 300px;min-width:0;border:2px solid transparent;border-radius:8px;padding:4px}
 .rk-rack-on{border-color:var(--accent)}
 .rk-rack svg{display:block;touch-action:none;max-width:100%;height:auto}
 .rk-rack figcaption{text-align:center;max-width:440px;margin:4px auto 0}
@@ -78,7 +78,7 @@ input[type=text],input[type=number],input[type=search],select{border:1px solid v
 .rk-tabs{margin:8px 0;max-width:100%;overflow-x:auto}
 #rk-pt-svg{overflow-x:auto}#rk-pt-svg svg{display:block}
 #rk-pt-warn li{margin:2px 0}#rk-pt-warn .rk-lv-info{color:var(--dim)}
-.rk-port{cursor:crosshair}.rk-port:hover{stroke:#38bdf8;stroke-width:1.2}.rk-mono{font-family:var(--tk-mono);font-size:12px}#rk-ad-cross li{margin:2px 0}#rk-ad-cross .rk-ad-go{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline dotted}#rk-ad-cross .rk-lv-info{color:var(--dim)}.rk-ad-dev{margin:4px 0;border:1px solid var(--border);border-radius:6px;padding:4px 8px}.rk-ad-pre{white-space:pre-wrap;font-family:var(--tk-mono);font-size:12px;margin:6px 0}
+.rk-port{cursor:crosshair}.rk-port:hover{stroke:#38bdf8;stroke-width:1.2}.rk-mono{font-family:var(--tk-mono);font-size:12px}#rk-ad-cross li{margin:2px 0}.rk-lv{font-size:11px;font-weight:600;margin-right:6px}#rk-ad-cross .rk-ad-go{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline dotted}#rk-ad-cross .rk-lv-info{color:var(--dim)}.rk-ad-dev{margin:4px 0;border:1px solid var(--border);border-radius:6px;padding:4px 8px}.rk-ad-pre{white-space:pre-wrap;font-family:var(--tk-mono);font-size:12px;margin:6px 0}
 [data-rk-pt-sel]{cursor:pointer}
 .rk-tag{display:inline-block;font-size:.8em;padding:0 6px;border-radius:8px;background:rgba(245,158,11,.2)}
 #rk-cables{max-height:50vh;overflow:auto}
@@ -123,8 +123,10 @@ a{color:var(--accent)}
         <button type="button" class="btn" id="rk-undo" data-rk-i18n="rk.undo"></button>
         <button type="button" class="btn" id="rk-redo" data-rk-i18n="rk.redo"></button>
         <button type="button" class="btn" id="rk-cable-mode" aria-pressed="false" data-rk-i18n="rk.cab_mode"></button>
-        <button type="button" class="btn" id="rk-to-topo" data-rk-i18n="rk.to_topo"></button>
-        <button type="button" class="btn" id="rk-to-san" data-rk-i18n="rk.to_san"></button>
+        <details class="tb-menu" id="rk-send-menu"><summary class="btn" data-rk-i18n="rk.menu_send"></summary><div class="tb-menu-panel">
+          <button type="button" id="rk-to-topo"><b data-rk-i18n="rk.to_topo"></b><small data-rk-i18n="rk.d_to_topo"></small></button>
+          <button type="button" id="rk-to-san"><b data-rk-i18n="rk.to_san"></b><small data-rk-i18n="rk.d_to_san"></small></button>
+        </div></details>
         <details class="tb-menu" id="rk-exp-menu"><summary class="btn" data-rk-i18n="rk.menu_export"></summary><div class="tb-menu-panel">
           <button type="button" id="rk-save"><b data-rk-i18n="rk.save"></b><small data-rk-i18n="rk.d_save"></small></button>
           <button type="button" id="rk-exp-svg"><b data-rk-i18n="rk.exp_svg"></b><small data-rk-i18n="rk.d_svg"></small></button>
@@ -166,7 +168,7 @@ a{color:var(--accent)}
           <label class="hint"><span data-rk-i18n="rk.ad_vlan"></span> <input type="number" id="rk-ad-vlan" value="100" min="2" max="4094" style="width:80px"></label>
           <button type="button" class="btn btn-sm" id="rk-ad-dl" data-rk-i18n="rk.ad_dl"></button>
         </div>
-        <h2 data-rk-i18n="rk.ad_cross_title"></h2>
+        <h2><span data-rk-i18n="rk.ad_cross_title"></span><span id="rk-ad-cross-n" class="hint"></span></h2>
         <ul id="rk-ad-cross"></ul>
         <h2 data-rk-i18n="rk.ad_ports_title"></h2>
         <div id="rk-ad-ports"></div>
