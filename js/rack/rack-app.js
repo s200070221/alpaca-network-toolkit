@@ -149,13 +149,13 @@
     const rkName = id => (R.racks.find(r => r.id === id) || {}).name || '';
     const opts = cur => '<option value="">—</option>' + R.items.map(x => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(x.name + ' · ' + rkName(x.rack))}</option>`).join('');
     const dl = (id, item) => `<datalist id="${id}">${item ? M.portChoices(R, item, true).slice(0, 400).map(p => `<option value="${esc(p)}">`).join('') : ''}</datalist>`;
-    const first = item => (item ? (M.portChoices(R, item, true)[0] || '') : '');
+    const first = (item, peer) => (item ? M.suggestPort(R, item, peer) : '');
     const types = M.CABLE_TYPES.map(t => `<option value="${t}">${esc(tr('rk.ct_' + t))}</option>`).join('');
     $('rk-cable-form').innerHTML = `<p class="hint">${esc(tr(CAB.on ? 'rk.cab_mode_hint' : 'rk.cab_form_hint'))}</p><div class="rk-form">`
       + `<label>${esc(tr('rk.cab_a'))}<select data-rk-cf="a">${opts(CAB.a)}</select></label>`
-      + `<label>${esc(tr('rk.cab_port'))}<input type="text" maxlength="64" list="rk-cab-pa" data-rk-cf="pa" value="${esc(CAB.pa || first(CAB.a))}">${dl('rk-cab-pa', CAB.a)}</label>`
+      + `<label>${esc(tr('rk.cab_port'))}<input type="text" maxlength="64" list="rk-cab-pa" data-rk-cf="pa" value="${esc(CAB.pa || first(CAB.a, CAB.b))}">${dl('rk-cab-pa', CAB.a)}</label>`
       + `<label>${esc(tr('rk.cab_b'))}<select data-rk-cf="b">${opts(CAB.b)}</select></label>`
-      + `<label>${esc(tr('rk.cab_port'))}<input type="text" maxlength="64" list="rk-cab-pb" data-rk-cf="pb" value="${esc(CAB.pb || first(CAB.b))}">${dl('rk-cab-pb', CAB.b)}</label>`
+      + `<label>${esc(tr('rk.cab_port'))}<input type="text" maxlength="64" list="rk-cab-pb" data-rk-cf="pb" value="${esc(CAB.pb || first(CAB.b, CAB.a))}">${dl('rk-cab-pb', CAB.b)}</label>`
       + `<label>${esc(tr('rk.cab_type'))}<select data-rk-cf="type"><option value="">${esc(tr('rk.pdu_auto'))}</option>${types}</select></label>`
       + `</div><button type="button" class="btn btn-sm primary" id="rk-cab-add"${CAB.a && CAB.b ? '' : ' disabled'}>${esc(tr('rk.cab_add'))}</button>`;
   }
@@ -439,7 +439,9 @@
     const cl = M.cableLinks(R, baseDevices(), baseLinks());
     if (cl.links.length) { if (!Array.isArray(BASE.links)) BASE.links = []; BASE.links = BASE.links.concat(cl.links); saveDraft(); }
     if (cl.links.length || cl.skipped) say('rk.topo_links', { n: cl.links.length, skip: cl.skipped, dev: t.devices.length });
-    else if (t.devices.length || t.fw || t.skipped) say('rk.topo_added', { n: t.devices.length, fw: t.fw, skip: t.skipped });
+    // 沒有新增交換器時不顯示「已加入 0 台」，改說明設計檔已包含（B4）
+    else if (t.devices.length || t.skipped) say('rk.topo_added', { n: t.devices.length, fw: t.fw, skip: t.skipped });
+    else say('rk.topo_none');
     try { localStorage.setItem(DESIGN_KEY, JSON.stringify({ ts: Date.now(), text: designText() })); } catch (e) { say('rk.handoff_fail', null, true); return; }
     const w = window.open('topology-designer.html', '_blank');
     if (!w) { try { localStorage.removeItem(DESIGN_KEY); } catch (e) {} say('rk.open_blocked', null, true); return; }

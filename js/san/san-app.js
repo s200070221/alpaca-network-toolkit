@@ -158,10 +158,13 @@
       <label><span>${esc(tr('sn.f_vendor'))}</span><select data-sn-fab="${i}:vendor"><option value="fos"${f.vendor === 'fos' ? ' selected' : ''}>Brocade FOS</option><option value="mds"${f.vendor === 'mds' ? ' selected' : ''}>Cisco MDS</option></select></label>
       ${inp('cfgName', f.cfgName, 'maxlength="64"')}${f.vendor === 'mds' ? `<label><span>${esc(tr('sn.f_vsan'))}</span><input type="number" data-sn-fab="${i}:vsan" value="${esc(f.vsan)}" min="1" max="4093"></label>` : ''}</div>`;
   };
-  const portsText = list => list.map(x => x.wwpn + (x.port ? ' ' + x.port : '')).join('\n');
+  // 每行「WWPN 交換器埠」；還沒填 WWPN 時只寫埠號（parsePorts 會讀回成埠號）
+  const portsText = list => list.map(x => (x.wwpn ? x.wwpn + (x.port ? ' ' + x.port : '') : x.port)).join('\n');
   function parsePorts(txt) {
     return String(txt || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, M.MAX_PORTS).map(l => {
       const [w, p] = l.split(/[\s,;]+/);
+      // 只有一個欄位、不含冒號且符合埠名格式 → 只有交換器埠（機櫃帶入時尚未填 WWPN）
+      if (!p && !/:/.test(w) && M.PORT_RE.test(w)) return { wwpn: '', port: w };
       return { wwpn: F.normMember(w || ''), port: p && M.PORT_RE.test(p) ? p : '' };
     });
   }

@@ -161,16 +161,17 @@
     });
   }
   // ISL 埠名稱（RK5）：本 fabric 交換器上的 ISL 埠標上對端，FOS 用 portname、MDS 用 switchport description；
-  // 只寫說明，不改 zoning。埠名只收數字或 slot/port（PORT_RE 驗過的值），其他略過
+  // 只寫說明，不改 zoning。埠名只收數字、slot/port 或 MDS 的 fc1/N，其他略過
   function islText(S, f) {
     if (!f || !f.switch) return '';
     const me = n => String(n).toLowerCase() === f.switch.toLowerCase(), L = [];
     (S.isl || []).forEach(x => {
       const [mine, peer] = me(x.a.switch) ? [x.a, x.b] : me(x.b.switch) ? [x.b, x.a] : [];
-      if (!mine || !/^\d{1,3}(?:\/\d{1,3})?$/.test(mine.port)) return;
+      const pm = mine && /^(?:fc)?(\d{1,3}(?:\/\d{1,3})?)$/i.exec(mine.port); if (!pm) return;
+      const port = pm[1];
       const name = cleanName(('ISL_' + peer.switch + '_' + peer.port).replace(/\//g, '_')).slice(0, 32);
-      if (f.vendor === 'mds') L.push(`interface fc${mine.port.includes('/') ? mine.port : '1/' + mine.port}`, `  switchport description ${name}`);
-      else L.push(`portname ${mine.port} -n ${q(name)}`);
+      if (f.vendor === 'mds') L.push(`interface fc${port.includes('/') ? port : '1/' + port}`, `  switchport description ${name}`);
+      else L.push(`portname ${port} -n ${q(name)}`);
     });
     if (!L.length) return '';
     return (f.vendor === 'mds' ? ['! ISL', 'configure terminal'].concat(L, ['end']) : ['# ISL'].concat(L)).join('\n') + '\n';

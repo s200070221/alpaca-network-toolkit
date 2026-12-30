@@ -110,7 +110,8 @@
     if (!s) return [];
     let list;
     if (Array.isArray(s.pnames) && s.pnames.length) list = s.pnames.slice();
-    else if (s.kind === 'fcswitch') list = range('', s.nPorts || 48, 0);
+    // FC 交換器：Brocade 埠號 0～N-1、Cisco MDS 為 fc1/1～fc1/N
+    else if (s.kind === 'fcswitch') list = /^cisco-mds/.test(it.model) ? range('fc1/', s.nPorts || 48) : range('', s.nPorts || 48, 0);
     else if (s.kind === 'server') list = range('NIC', 4).concat(range('HBA', 2), ['BMC']);
     else if (s.kind === 'storage') list = range('CTLA-P', 4).concat(range('CTLB-P', 4), ['MGMT']);
     else if (s.kind === 'shelf') list = ['IOM-A', 'IOM-B'];
@@ -122,6 +123,16 @@
     if (!skipUsed) return list;
     const used = new Set(cablesOf(R).flatMap(c => [c.a, c.b]).filter(e => e.item === itemId).map(e => lcs(e.port)));
     return list.filter(p => !used.has(lcs(p)));
+  }
+  // 依對端建議第一個埠：防火牆接對外線路設備時優先 wan 類埠名，接其他設備時避開 wan／管理／HA 埠；其餘取第一個未用的埠
+  function suggestPort(R, itemId, peerId) {
+    const list = portChoices(R, itemId, true);
+    const it = R.items.find(x => x.id === itemId), s = it && specOf(it.model);
+    if (!s || s.kind !== 'firewall' || !list.length) return list[0] || '';
+    const peer = R.items.find(x => x.id === peerId), ps = peer && specOf(peer.model);
+    const isWan = p => /wan|outside|untrust/i.test(p), isMgmt = p => /^(mgmt|management|ha\d*|fxp0|console)/i.test(p);
+    if (ps && ps.kind === 'wan') return list.find(isWan) || list.find(p => !isMgmt(p)) || list[0];
+    return list.find(p => !isWan(p) && !isMgmt(p)) || list[0];
   }
   const cablesOf = R => (Array.isArray(R.cables) ? R.cables : (R.cables = []));
   // 預設類型：一端是 FC 交換器→fc、一端是對外線路設備→wan、任一端埠名為 BMC／MGMT／NMC→mgmt，其餘 eth
@@ -436,11 +447,11 @@
     const id = n => (R.items.find(x => x.name === n) || {}).id, cab = (a, pa, b, pb) => { if (id(a) && id(b)) addCable(R, { a: { item: id(a), port: pa }, b: { item: id(b), port: pb } }); };
     const p0 = n => (portChoices(R, id(n), true)[0] || 'P1');
     cab('esx01', 'NIC1', 'core-sw1', p0('core-sw1')); cab('esx01', 'NIC2', 'leaf-1', p0('leaf-1'));
-    cab('esx01', 'HBA1', 'fab-a', '0'); cab('esx01', 'HBA2', 'fab-b', '0');
-    cab('aff-a400', 'CTLA-P1', 'fab-a', '40'); cab('aff-a400', 'CTLB-P1', 'fab-b', '40');
+    cab('esx01', 'HBA1', 'fab-a', '0'); cab('esx01', 'HBA2', 'fab-b', 'fc1/1');
+    cab('aff-a400', 'CTLA-P1', 'fab-a', '40'); cab('aff-a400', 'CTLB-P1', 'fab-b', 'fc1/41');
     return R;
   }
 
-  const api = { MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, FEED_V, FEED_A, DERATE, KG_MIN, KG_MAX, WATT_MAX, HEAVY_KG, itemPower, rackPower, rackWeight, powerRows, pendingHosts, orphanItems, topoDevices, cableLinks, rackRoles, posOf, FEED_TYPES, TOPO_VENDORS, CABLE_TYPES, MAX_CABLES, PORT_RE, portChoices, defaultCableType, addCable, removeCable, itemCableRuns, cablesOf, okSrc, okOutlets, psuOf, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
+  const api = { MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, FEED_V, FEED_A, DERATE, KG_MIN, KG_MAX, WATT_MAX, HEAVY_KG, itemPower, rackPower, rackWeight, powerRows, pendingHosts, orphanItems, topoDevices, cableLinks, rackRoles, posOf, FEED_TYPES, TOPO_VENDORS, CABLE_TYPES, MAX_CABLES, PORT_RE, portChoices, suggestPort, defaultCableType, addCable, removeCable, itemCableRuns, cablesOf, okSrc, okOutlets, psuOf, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
   if (typeof window !== 'undefined') window.RackModel = api;
 })();
