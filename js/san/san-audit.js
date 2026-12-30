@@ -68,6 +68,16 @@
     list.forEach(x => { s[x.level]++; });
     return s;
   }
-  const api = { audit, summary, CODES, LEVEL };
+  // 入口頁健檢摘要（R10 N1）：只有數量、生效 cfg 名稱與單邊 fabric 的主機名稱，不含 WWN 與原文；兩者皆無時回 null
+  function hubSummary(r, list, S) {
+    const c = r ? F().counts(r) : null, s = summary(list || []);
+    const red = S && window.SanGen ? window.SanGen.redundancy(S).hosts : [];
+    const single = red.filter(h => h.a !== h.b).map(h => String(h.name || '').slice(0, 64)).filter(Boolean);
+    const parsed = !!c && c.cfgs + c.zones + c.aliases > 0;
+    if (!parsed && !red.length) return null;
+    return { parsed, cfg: parsed && r.effective && r.effective.cfg ? String(r.effective.cfg).slice(0, 64) : '', zones: parsed ? c.zones : 0, aliases: parsed ? c.aliases : 0,
+      high: parsed ? s.high : 0, warn: parsed ? s.warn : 0, info: parsed ? s.info : 0, hosts: red.length, nSingle: single.length, single: single.slice(0, 10) };
+  }
+  const api = { audit, summary, hubSummary, CODES, LEVEL };
   if (typeof window !== 'undefined') window.SanAudit = api;
 })();

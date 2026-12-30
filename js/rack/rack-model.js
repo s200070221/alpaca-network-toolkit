@@ -656,6 +656,13 @@
   // ── 設計版本比較（RK9 N1）──
   // 設備先以 id 配對，再以「名稱＋型號」配對（重新建立的設計 id 可能不同）；接線以兩端「設備名稱＋埠」的無方向鍵比對。
   // 只回傳名稱與位置文字，各類最多 LIM 筆
+  // 兩個版本的機櫃配對（R10）：先以 id、再以名稱；回傳 Map(新機櫃 → 舊機櫃)
+  function pairRacks(oldR, R) {
+    const rUsed = new Set(), rPair = new Map();
+    R.racks.forEach(r => { const o = oldR.racks.find(x => x.id === r.id && !rUsed.has(x)); if (o) { rPair.set(r, o); rUsed.add(o); } });
+    R.racks.forEach(r => { if (rPair.has(r)) return; const o = oldR.racks.find(x => x.name === r.name && !rUsed.has(x)); if (o) { rPair.set(r, o); rUsed.add(o); } });
+    return rPair;
+  }
   function diffDesign(oldR, R) {
     const LIM = 500, cut = a => a.slice(0, LIM);
     const loc = (X, it) => ({ rack: (X.racks.find(r => r.id === it.rack) || {}).name || '', pos: posOf(X, it) });
@@ -669,20 +676,26 @@
       const o = pair.get(it), now = loc(R, it);
       if (!o) { added.push({ name: it.name, model: it.model, ...now }); return; }
       const was = loc(oldR, o);
-      if (was.rack !== now.rack || (it.side || it.u) !== (o.side || o.u) || (it.face || 'front') !== (o.face || 'front')) moved.push({ name: it.name, from: was.pos, to: now.pos });
-      if (o.model !== it.model) changed.push({ name: it.name, from: o.model, to: it.model, pos: now.pos });
+      const mv = was.rack !== now.rack || (it.side || it.u) !== (o.side || o.u) || (it.face || 'front') !== (o.face || 'front');
+      if (mv) moved.push({ name: it.name, from: was.pos, to: now.pos, item: it.id });
+      // 同時搬移又換型號時，重插的線只列在搬移項目
+      if (o.model !== it.model) changed.push({ name: it.name, from: o.model, to: it.model, pos: now.pos, item: mv ? '' : it.id });
     });
     const removed = oldR.items.filter(o => !used.has(o)).map(o => ({ name: o.name, model: o.model, ...loc(oldR, o) }));
     const ck = (X, c) => { const e = x => ((X.items.find(i => i.id === x.item) || {}).name || '') + '\u0000' + x.port; return [e(c.a), e(c.b)].sort().join('\u0001'); };
     const cd = (X, c) => { const nm = x => (X.items.find(i => i.id === x.item) || {}).name || ''; return { a: { host: nm(c.a), port: c.a.port }, b: { host: nm(c.b), port: c.b.port }, type: c.type }; };
     const oc = new Map(cablesOf(oldR).map(c => [ck(oldR, c), c])), nc = new Map(cablesOf(R).map(c => [ck(R, c), c]));
     const cabAdded = [...nc].filter(([k]) => !oc.has(k)).map(([, c]) => cd(R, c)), cabRemoved = [...oc].filter(([k]) => !nc.has(k)).map(([, c]) => cd(oldR, c));
+    // 需重插的線（R10 N3）：搬移或換型號的設備上，兩版都存在的接線（新增與拆除的線另列），每台最多 50 條
+    const replug = id => (id ? [...nc].filter(([k, c]) => oc.has(k) && (c.a.item === id || c.b.item === id)).slice(0, 50).map(([, c]) => {
+      const mine = c.a.item === id ? c.a : c.b, peer = mine === c.a ? c.b : c.a;
+      return { id: String(c.id || ''), port: mine.port, peer: (R.items.find(i => i.id === peer.item) || {}).name || '', peerPort: peer.port };
+    }) : []);
+    moved.concat(changed).forEach(x => { x.cables = replug(x.item); delete x.item; });
     // 機櫃本身（R10 B3）：先以 id、再以名稱配對；設定欄位與預留 U 位的變動列為 changed
     const resvTxt = r => (Array.isArray(r.resv) ? r.resv : []).map(v => 'U' + v.from + (v.to > v.from ? '-' + v.to : '') + (v.name ? ' ' + v.name : '')).join(', ');
     const RF = ['u', 'width', 'depth', 'row', 'pos', 'feedV', 'feedA', 'feedAType', 'feedBType', 'maxKg'];
-    const rUsed = new Set(), rPair = new Map();
-    R.racks.forEach(r => { const o = oldR.racks.find(x => x.id === r.id && !rUsed.has(x)); if (o) { rPair.set(r, o); rUsed.add(o); } });
-    R.racks.forEach(r => { if (rPair.has(r)) return; const o = oldR.racks.find(x => x.name === r.name && !rUsed.has(x)); if (o) { rPair.set(r, o); rUsed.add(o); } });
+    const rPair = pairRacks(oldR, R), rUsed = new Set(rPair.values());
     const rkAdded = R.racks.filter(r => !rPair.has(r)).map(r => r.name), rkRemoved = oldR.racks.filter(o => !rUsed.has(o)).map(o => o.name), rkChanged = [];
     R.racks.forEach(r => {
       const o = rPair.get(r); if (!o) return;
@@ -694,6 +707,33 @@
     return { added: cut(added), removed: cut(removed), moved: cut(moved), changed: cut(changed), cabAdded: cut(cabAdded), cabRemoved: cut(cabRemoved),
       racks: { added: cut(rkAdded), removed: cut(rkRemoved), changed: cut(rkChanged) },
       total: added.length + removed.length + moved.length + changed.length + cabAdded.length + cabRemoved.length + rkAdded.length + rkRemoved.length + rkChanged.length };
+  }
+  // 版本間每櫃電力與承重（R10 N4）：只回有變化的機櫃；新增的機櫃舊值為 0；nnBad／kgBad 為新版超過 N+N 容量或承重
+  function loadDiff(oldR, R) {
+    const rPair = pairRacks(oldR, R), out = [];
+    R.racks.forEach(r => {
+      const o = rPair.get(r), pn = rackPower(R, r.id), wn = rackWeight(R, r.id);
+      const po = o ? rackPower(oldR, o.id) : { max: 0, pct: 0 }, wo = o ? rackWeight(oldR, o.id) : { kg: 0, pct: 0 };
+      if (po.max === pn.max && wo.kg === wn.kg) return;
+      out.push({ name: r.name, w: [po.max, pn.max], pct: [po.pct, pn.pct], kg: [wo.kg, wn.kg], kgPct: [wo.pct, wn.pct], nnBad: !pn.nnOk, kgBad: wn.over });
+    });
+    return out.slice(0, 64);
+  }
+  // 容量試算（R10 N2）：每櫃在複本上反覆自動放入同一型號，直到放不下（u）、超過 N+N 容量（power）或承重（kg）；
+  // 放入前已超過電力或承重的機櫃為 0 台；每櫃最多試 FIT_MAX 台（limit 'max'）
+  const FIT_MAX = 99;
+  function fitCount(R, model) {
+    if (!specOf(model)) return [];
+    return R.racks.map(rk => {
+      const X = JSON.parse(JSON.stringify({ racks: R.racks, items: R.items, cables: [] }));
+      const over = () => (!rackPower(X, rk.id).nnOk ? 'power' : rackWeight(X, rk.id).over ? 'kg' : '');
+      let n = 0, limit = over();
+      while (!limit && n < FIT_MAX) {
+        if (!placeItem(X, { rack: rk.id, model })) { limit = 'u'; break; }
+        limit = over(); if (!limit) n++;
+      }
+      return { rack: rk.id, name: rk.name, n, limit: limit || 'max' };
+    });
   }
   // opt.names：除了對應主機，也以設備名稱對應（FC SAN 的主機、儲存與 FC 交換器沒有拓樸主機名稱）
   function cableRuns(R, links, opt) {
@@ -749,6 +789,6 @@
     return R;
   }
 
-  const api = { diffDesign, MAX_RESV, cleanResv, resvClash, MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, autoPlace, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, FEED_V, FEED_A, DERATE, KG_MIN, KG_MAX, WATT_MAX, HEAVY_KG, itemPower, rackPower, rackWeight, powerRows, pendingHosts, orphanItems, topoDevices, cableLinks, rackRoles, posOf, FEED_TYPES, TOPO_VENDORS, CABLE_TYPES, MAX_CABLES, PORT_RE, portChoices, suggestPort, sideOf, faceNames, portInfo, portUsage, paths, canFlip, cableCheck, DAC_MAX, sanitizeActual, compareActual, applyActual, normPort, runType, filterRuns, cableNo, cableLabel, defaultCableType, addCable, removeCable, itemCableRuns, cablesOf, okSrc, okOutlets, psuOf, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
+  const api = { diffDesign, pairRacks, loadDiff, fitCount, FIT_MAX, MAX_RESV, cleanResv, resvClash, MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, autoPlace, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, FEED_V, FEED_A, DERATE, KG_MIN, KG_MAX, WATT_MAX, HEAVY_KG, itemPower, rackPower, rackWeight, powerRows, pendingHosts, orphanItems, topoDevices, cableLinks, rackRoles, posOf, FEED_TYPES, TOPO_VENDORS, CABLE_TYPES, MAX_CABLES, PORT_RE, portChoices, suggestPort, sideOf, faceNames, portInfo, portUsage, paths, canFlip, cableCheck, DAC_MAX, sanitizeActual, compareActual, applyActual, normPort, runType, filterRuns, cableNo, cableLabel, defaultCableType, addCable, removeCable, itemCableRuns, cablesOf, okSrc, okOutlets, psuOf, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
   if (typeof window !== 'undefined') window.RackModel = api;
 })();

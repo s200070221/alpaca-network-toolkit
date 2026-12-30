@@ -19,7 +19,14 @@
   // 訊息存 key 與參數（parts＝[[key, 參數], …]），切換語言時依新語言重組
   const say = (k, p, bad) => { MSG = { parts: [[k, p]], bad: !!bad }; renderMsg(); };
   const sayParts = (parts, bad) => { MSG = { parts: parts.filter(Boolean), bad: !!bad }; };
-  function saveDraft() { try { if (S.hosts.length || S.targets.length || BASE) localStorage.setItem(DRAFT_KEY, JSON.stringify(Object.assign({ san: M.buildSan(S) }, BASE ? { base: BASE } : {}))); else localStorage.removeItem(DRAFT_KEY); } catch (e) {} }
+  // 入口頁健檢摘要（R10 N1）：內容沒變不重寫，沒有解析結果也沒有主機時移除
+  const SUM_KEY = '_netAnalyzer_sanSummary'; let sumLast = null;
+  function saveSummary() {
+    const v = A.hubSummary(PARSED, AUDIT, S), body = v ? JSON.stringify(v) : '';
+    if (body === sumLast) return; sumLast = body;
+    try { if (v) localStorage.setItem('_netAnalyzer_sanSummary', JSON.stringify(Object.assign({ ts: Date.now() }, v))); else localStorage.removeItem(SUM_KEY); } catch (e) { /* 略過 */ }
+  }
+  function saveDraft() { saveSummary(); try { if (S.hosts.length || S.targets.length || BASE) localStorage.setItem(DRAFT_KEY, JSON.stringify(Object.assign({ san: M.buildSan(S) }, BASE ? { base: BASE } : {}))); else localStorage.removeItem(DRAFT_KEY); } catch (e) {} }
   const dark = () => { const t = document.documentElement.getAttribute('data-theme'); return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
 
   // ── 靜態文字 ──
@@ -48,6 +55,7 @@
     renderParse(); renderMsg();
   }
   function renderParse() {
+    saveSummary();
     $('sn-result').hidden = !PARSED;
     if (!PARSED) return;
     const c = F.counts(PARSED), sm = A.summary(AUDIT), D = PARSED.defined;

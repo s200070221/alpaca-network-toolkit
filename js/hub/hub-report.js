@@ -125,6 +125,28 @@ function _readRackSummary() {
     nnBad: names(o.nnBad), kgBad: names(o.kgBad), upsHigh, spof: names(o.spof), feeds: (Array.isArray(o.feeds) ? o.feeds : []).filter(f => f === 'A' || f === 'B').slice(0, 2),
     nSpof: Math.max(int(o.nSpof), names(o.spof).length) };
 }
+// FC SAN 健檢摘要（R10 N1）：FC SAN zoning 工具寫入 `_netAnalyzer_sanSummary`，只有數量、生效 cfg 名稱與單邊 fabric 主機名稱；逐欄驗證
+const HS_SAN_KEY = '_netAnalyzer_sanSummary';
+function _readSanSummary() {
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(HS_SAN_KEY) || 'null'); } catch (e) { o = null; }
+  if (!o || typeof o !== 'object') return null;
+  const int = v => (Number.isInteger(v) && v >= 0 && v <= 1e6 ? v : 0), str = v => typeof v === 'string' && v.length > 0 && v.length <= 64;
+  const parsed = o.parsed === true, hosts = int(o.hosts);
+  if (!parsed && !hosts) return null;
+  const single = (Array.isArray(o.single) ? o.single.slice(0, 10) : []).filter(str);
+  return { ts: Number.isFinite(o.ts) ? o.ts : 0, parsed, cfg: str(o.cfg) ? o.cfg : '', zones: int(o.zones), aliases: int(o.aliases), high: int(o.high), warn: int(o.warn), info: int(o.info),
+    hosts, single, nSingle: Math.max(int(o.nSingle), single.length) };
+}
+const _hsSanOver = n => [n.parsed ? tr('hs.san').replace('{cfg}', n.cfg || '—').replace('{z}', n.zones).replace('{a}', n.aliases).replace('{h}', n.high).replace('{w}', n.warn) : '',
+  n.hosts ? tr('hs.san_design').replace('{n}', n.hosts).replace('{s}', n.nSingle) : ''].filter(Boolean).join(tr('hs.sep'));
+function _hsSanLines(n) {
+  if (!n) return [];
+  const L = ['', `## ${tr('hs.san_title')}`, '', '- ' + _hsSanOver(n)];
+  if (n.single.length) L.push('- ' + tr('hs.san_single').replace('{list}', n.single.join(tr('hs.sep'))));
+  L.push('', tr('hs.san_note').replace('{time}', n.ts ? tkDateTime(n.ts, true) : '—'));
+  return L.map(_hsMdLine);
+}
 const _hsRackOver = k => tr('hs.rack').replace('{r}', k.racks).replace('{d}', k.items).replace('{c}', k.cables).replace('{s}', k.nSpof).replace('{h}', k.high).replace('{w}', k.warn);
 function _hsRackLines(k) {
   if (!k) return [];
@@ -211,7 +233,7 @@ function _readIntelFreshness(now) {
   return days > HS_INTEL_STALE_DAYS ? { at, days } : null;
 }
 const _hsIntelText = i => tr('hs.intel_stale').replace('{d}', i.days).replace('{date}', i.at);
-function buildHubHealthReport(list, now, unstable, design, intel, rack) {
+function buildHubHealthReport(list, now, unstable, design, intel, rack, san) {
   const devs = list.filter(x => x.tool !== 'log_analyzer');
   const logs = list.filter(x => x.tool === 'log_analyzer');
   const L = [`# ${tr('hs.report_title')}`, '', `- ${tr('hs.generated')}: ${(now || new Date()).toISOString()}`, ''];
@@ -220,7 +242,8 @@ function buildHubHealthReport(list, now, unstable, design, intel, rack) {
   const dOver = design ? '- ' + _hsDesignOver(design) : '';
   const iOver = intel ? '- ' + _hsIntelText(intel) : '';
   const kOver = rack ? '- ' + _hsRackOver(rack) : '';
-  if (!list.length) { L.push(...[uOver, dOver, kOver, iOver].filter(Boolean)); if (!unstable && !design && !intel && !rack) L.push(tr('hs.empty')); return L.concat(_hsUnstableLines(unstable), _hsDesignLines(design), _hsRackLines(rack), ['']).join('\n'); }
+  const nOver = san ? '- ' + _hsSanOver(san) : '';
+  if (!list.length) { L.push(...[uOver, dOver, kOver, nOver, iOver].filter(Boolean)); if (!unstable && !design && !intel && !rack && !san) L.push(tr('hs.empty')); return L.concat(_hsUnstableLines(unstable), _hsDesignLines(design), _hsRackLines(rack), _hsSanLines(san), ['']).join('\n'); }
   L.push('- ' + tr('hs.count').replace('{sw}', devs.filter(x => x.tool === 'switch_analyzer').length).replace('{fw}', devs.filter(x => x.tool === 'firewall_analyzer').length).replace('{log}', logs.length));
   if (devs.length) {
     const dist = HS_GRADE_ORDER.slice().reverse().map(g => `${g} ${devs.filter(x => x.grade === g).length}`).join(tr('hs.sep'));
@@ -250,6 +273,7 @@ function buildHubHealthReport(list, now, unstable, design, intel, rack) {
   if (uOver) L.push(uOver);
   if (dOver) L.push(dOver);
   if (kOver) L.push(kOver);
+  if (nOver) L.push(nOver);
   if (iOver) L.push(iOver);
   if (common.length) L.push('- ' + tr('hs.common').replace('{list}', common.slice(0, 5).map(k => `${k} (${freq[k].length})`).join(tr('hs.sep'))));
   L.push('', `## ${tr('hs.detail')}`, '',
@@ -268,13 +292,14 @@ function buildHubHealthReport(list, now, unstable, design, intel, rack) {
   L.push(..._hsUnstableLines(unstable));
   L.push(..._hsDesignLines(design));
   L.push(..._hsRackLines(rack));
+  L.push(..._hsSanLines(san));
   L.push('', `> ${tr('hs.source_note')}`, '');
   return L.join('\n');
 }
 // 入口頁卡片徽章文字（UX58）：摘要筆數與不穩定接線條數，兩者皆無時回空字串
 function _hsBadgeText() {
-  const n = _readToolSummaries().length, u = _readUnstableLinks(), g = _readDesignSummary(), k = _readRackSummary();
-  return [n ? tr('hs.badge_sum').replace('{n}', n) : '', u ? tr('hs.badge_unstable').replace('{n}', u.links.length) : '', g ? tr('hs.badge_design').replace('{d}', g.devices) : '', k ? tr('hs.badge_rack').replace('{r}', k.racks) : ''].filter(Boolean).join(' · ');
+  const n = _readToolSummaries().length, u = _readUnstableLinks(), g = _readDesignSummary(), k = _readRackSummary(), sn = _readSanSummary();
+  return [n ? tr('hs.badge_sum').replace('{n}', n) : '', u ? tr('hs.badge_unstable').replace('{n}', u.links.length) : '', g ? tr('hs.badge_design').replace('{d}', g.devices) : '', k ? tr('hs.badge_rack').replace('{r}', k.racks) : '', sn ? tr('hs.badge_san') : ''].filter(Boolean).join(' · ');
 }
 function renderHealthSummary() {
   const t = document.getElementById('health-summary-title');
@@ -284,9 +309,9 @@ function renderHealthSummary() {
   if (cl) cl.textContent = tr('hub.activity_clear');
   const box = document.getElementById('health-summary-list');
   if (!box) return;
-  const list = _readToolSummaries(), u = _readUnstableLinks(), g = _readDesignSummary(), k = _readRackSummary();
-  if (dl) dl.style.display = list.length || u || g || k ? '' : 'none';
-  if (cl) cl.style.display = list.length || u || g || k ? '' : 'none';
+  const list = _readToolSummaries(), u = _readUnstableLinks(), g = _readDesignSummary(), k = _readRackSummary(), sn = _readSanSummary();
+  if (dl) dl.style.display = list.length || u || g || k || sn ? '' : 'none';
+  if (cl) cl.style.display = list.length || u || g || k || sn ? '' : 'none';
   box.innerHTML = '';
   // 不穩定接線（XN231）放第一列，名稱來自設定檔與 log，用 textContent
   if (u) {
@@ -309,6 +334,13 @@ function renderHealthSummary() {
     row.textContent = '🗄️ ' + _hsRackOver(k);
     box.appendChild(row);
   }
+  // FC SAN 健檢摘要（R10 N1），cfg 與主機名稱來自設定檔，用 textContent
+  if (sn) {
+    const row = document.createElement('div');
+    row.className = 'recent-anon-item'; row.setAttribute('data-hs-san', String(sn.zones));
+    row.textContent = '🧵 ' + _hsSanOver(sn);
+    box.appendChild(row);
+  }
   // 情資清單過期（XN258）：只是提醒，不影響下載／清除按鈕
   const it = _readIntelFreshness();
   if (it) {
@@ -317,7 +349,7 @@ function renderHealthSummary() {
     row.textContent = '🛰 ' + _hsIntelText(it);
     box.appendChild(row);
   }
-  if (!list.length && !u && !g) {
+  if (!list.length && !u && !g && !k && !sn) {
     if (it) return;
     const e = document.createElement('div'); e.className = 'recent-anon-empty'; e.textContent = tr('hs.empty'); box.appendChild(e); return;
   }
@@ -339,7 +371,7 @@ function renderHealthSummary() {
   _hsEggs(list);
 }
 function downloadHubHealthReport() {
-  const blob = new Blob([buildHubHealthReport(_readToolSummaries(), null, _readUnstableLinks(), _readDesignSummary(), _readIntelFreshness(), _readRackSummary())], { type: 'text/markdown;charset=utf-8' });
+  const blob = new Blob([buildHubHealthReport(_readToolSummaries(), null, _readUnstableLinks(), _readDesignSummary(), _readIntelFreshness(), _readRackSummary(), _readSanSummary())], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = 'network_health_report_' + Date.now() + '.md';
@@ -347,7 +379,7 @@ function downloadHubHealthReport() {
 }
 function clearHealthSummary() {
   if (!confirm(tr('hs.clear_confirm'))) return;
-  try { localStorage.removeItem('_netAnalyzer_summaries'); localStorage.removeItem(HS_UNSTABLE_KEY); localStorage.removeItem(HS_DESIGN_KEY); localStorage.removeItem(HS_RACK_KEY); } catch (e) {}
+  try { localStorage.removeItem('_netAnalyzer_summaries'); localStorage.removeItem(HS_UNSTABLE_KEY); localStorage.removeItem(HS_DESIGN_KEY); localStorage.removeItem(HS_RACK_KEY); localStorage.removeItem(HS_SAN_KEY); } catch (e) {}
   renderHealthSummary();
   if (typeof renderCards === 'function') renderCards();   // 卡片徽章（UX58）
 }
