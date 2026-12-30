@@ -8,7 +8,9 @@
   'use strict';
   const M = () => window.RackModel, C = () => window.RackCatalog;
   const OUTLETS = 24, OVER = 0.8;
-  const LEVEL = { ups_full: 'high', pdu_full: 'high', ups_over: 'warn', single_path: 'warn', no_pdu: 'warn', batt_nomatch: 'warn', batt_far: 'info', ups_idle: 'info' };
+  const LEVEL = { ups_full: 'high', pdu_full: 'high', ups_over: 'warn', single_path: 'warn', no_pdu: 'warn', batt_nomatch: 'warn', batt_far: 'info', ups_idle: 'info', no_backup: 'warn', same_type: 'info' };
+  // 停電時仍需供電的設備類別（RK5 no_backup）
+  const CRIT = ['server', 'storage', 'switch', 'fcswitch', 'firewall', 'wan'];
   const specOf = it => M().specOf(it.model);
   const isUps = sp => !!sp && sp.kind === 'ups' && !sp.battery;
 
@@ -63,6 +65,11 @@
     // UPS 沒有接到任何 PDU（電力路徑上用不到）
     ups.forEach(u => { if (!pdus.some(p => p.ups === u.id)) push('ups_idle', u.name); });
     pdus.forEach(p => { if (p.used.length > p.outlets) push('pdu_full', p.name, p.used.length + '/' + p.outlets); });
+    // 電源類型（RK5）：重要設備沒有任何一顆 PSU 走 UPS、緊急用電或發電機；A／B 都是同一種非市電來源（同一台發電機中斷時兩路一起斷）
+    const ftype = { A: rk.feedAType || 'utility', B: rk.feedBType || 'utility' };
+    const bare = devices.filter(d => CRIT.includes(d.kind) && d.psus.every(q => !q.ups && ftype[q.feed] !== 'emergency' && ftype[q.feed] !== 'generator') && d.psus.some(q => q.feed));
+    if (bare.length) push('no_backup', rk.name, bare.length);
+    if (ftype.A === ftype.B && ftype.A !== 'utility') push('same_type', rk.name, ftype.A);
     // 外接電池箱：同櫃要有 for 列出的 UPS；建議放在該 UPS 正上方或正下方
     items.filter(x => (specOf(x) || {}).battery).forEach(b => {
       const sp = specOf(b), mates = upsList.filter(u => (sp.for || []).includes(u.model));
@@ -70,7 +77,7 @@
       const bh = M().heightOf(b), near = mates.some(u => b.u + bh === u.u || u.u + M().heightOf(u) === b.u);
       if (!near) push('batt_far', b.name, mates[0].name);
     });
-    return { id: rk.id, name: rk.name, ups, pdus, devices, warns, batteries: items.filter(x => (specOf(x) || {}).battery).length };
+    return { id: rk.id, name: rk.name, ftype, ups, pdus, devices, warns, batteries: items.filter(x => (specOf(x) || {}).battery).length };
   }
   const tkJoinSafe = a => (typeof tkJoin === 'function' ? tkJoin(a) : a.join(', '));
   const ORDER = { high: 0, warn: 1, info: 2 };

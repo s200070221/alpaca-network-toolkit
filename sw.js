@@ -42,7 +42,7 @@ const FILES = [
   'js/rack/rack-draw.js',
   'js/rack/rack-catalog.js',
   'js/rack/rack-model.js',
-  'js/rack/rack-power.js',
+  'js/rack/rack-power.js', 'js/rack/rack-advice.js',
   'js/rack/rack-i18n.js',
   'js/rack/rack-i18n-eggs.js',
   'js/rack/rack-app.js',

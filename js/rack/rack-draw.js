@@ -266,8 +266,22 @@
       if (it.heavy) s += `<rect x="1" y="1" width="${n2(FACE_W - 2)}" height="${n2(heightMm(it.h) - 2)}" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="6 4" data-rk-heavy="1"/>`;
       s += '</g>';
     });
+    // 機櫃接線（RK5）：opt.cables [{a:{u,h}, b:{u,h}|null, type, label, hl}]；同櫃畫在機櫃右側導軌外的彎線（依序分道），
+    // 跨櫃（b 為 null）在設備左側畫短線與「→ 對端」標籤
+    const lanes = Math.max(1, Math.floor((SIDE + RACK_RAIL - 6) / 5));
+    (opt.cables || []).forEach((c, i) => {
+      const col = CABLE_COLOR[c.type] || CABLE_COLOR.eth, wdt = c.hl ? 2.6 : 1.4, mid = e => yOf(e.u, e.h) + heightMm(e.h) / 2;
+      if (c.b) {
+        const xa = x0 + FACE_W - EAR, xl = x0 + FACE_W + 4 + (i % lanes) * 5, ya = mid(c.a), yb = mid(c.b);
+        s += `<path d="M${n2(xa)} ${n2(ya)} H${n2(xl)} V${n2(yb)} H${n2(xa)}" fill="none" stroke="${col}" stroke-width="${wdt}" opacity=".9" data-rk-cable="${xe(c.id || '')}"/>`;
+      } else {
+        const y = yOf(c.a.u, c.a.h) + 2, xs = x0 + EAR + 2;
+        s += `<g data-rk-cable="${xe(c.id || '')}">${R(xs, y, 4, heightMm(c.a.h) - 4, col)}${R(xs + 6, y, Math.min(240, 8 + String(c.label || '').length * 7.4), 15, 'rgba(0,0,0,0.7)', { rx: 2 })}${T(xs + 10, y + 11.5, c.label || '', 12, col, 'start', '700')}</g>`;
+      }
+    });
     return s + '</svg>';
   }
+  const CABLE_COLOR = { eth: '#60a5fa', iscsi: '#22c55e', fc: '#f97316', wan: '#c084fc', mgmt: '#facc15' };
   // 直立 PDU：長條、插座（C13 為主、每 8 個一組 C19）與上方液晶
   function pduV(x, y, w, h, it) {
     let s = R(x, y, w, h, '#1f2226', { rx: 2, stroke: '#0b0c0e', sw: 0.6 }) + R(x + 3, y + 6, w - 6, 16, '#0f766e', { rx: 1 }) + T(x + w / 2, y + 17, it.label || 'PDU', 6, '#ecfeff', 'middle', '700');
@@ -282,7 +296,7 @@
 
   // SVG 座標 y 對應的 U（拖曳用）；超出範圍時夾在 1～u
   const uAt = (rk, y) => Math.max(1, Math.min(rk.u || 42, (rk.u || 42) - Math.floor((y - TOP) / U_MM)));
-  const api = { device, deviceInner, rack, rackSize, uAt, heightMm, THEMES, U_MM, FACE_W, EAR, BODY_W };
+  const api = { device, deviceInner, rack, rackSize, uAt, heightMm, CABLE_COLOR, THEMES, U_MM, FACE_W, EAR, BODY_W };
   if (typeof window !== 'undefined') window.RackDraw = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

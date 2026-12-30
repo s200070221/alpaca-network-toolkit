@@ -152,6 +152,29 @@
       targets: (S.targets || []).map(t => ({ name: t.name, a: portList(t.portsA).some(okW), b: portList(t.portsB).some(okW) })),
     };
   }
+  // ISL 檢查（RK5）：兩端屬於不同 fabric 會把 A、B 合併成一個 fabric（high）；有一端不是任何 fabric 的交換器（info）
+  function islCheck(S) {
+    const fab = n => { const f = (S.fabrics || []).find(x => x.switch && x.switch.toLowerCase() === String(n).toLowerCase()); return f ? f.id : ''; };
+    return (S.isl || []).map(x => {
+      const fa = fab(x.a.switch), fb = fab(x.b.switch);
+      return { a: x.a, b: x.b, fa, fb, code: fa && fb && fa !== fb ? 'isl_cross' : !fa || !fb ? 'isl_nofab' : 'isl_ok' };
+    });
+  }
+  // ISL 埠名稱（RK5）：本 fabric 交換器上的 ISL 埠標上對端，FOS 用 portname、MDS 用 switchport description；
+  // 只寫說明，不改 zoning。埠名只收數字或 slot/port（PORT_RE 驗過的值），其他略過
+  function islText(S, f) {
+    if (!f || !f.switch) return '';
+    const me = n => String(n).toLowerCase() === f.switch.toLowerCase(), L = [];
+    (S.isl || []).forEach(x => {
+      const [mine, peer] = me(x.a.switch) ? [x.a, x.b] : me(x.b.switch) ? [x.b, x.a] : [];
+      if (!mine || !/^\d{1,3}(?:\/\d{1,3})?$/.test(mine.port)) return;
+      const name = cleanName(('ISL_' + peer.switch + '_' + peer.port).replace(/\//g, '_')).slice(0, 32);
+      if (f.vendor === 'mds') L.push(`interface fc${mine.port.includes('/') ? mine.port : '1/' + mine.port}`, `  switchport description ${name}`);
+      else L.push(`portname ${mine.port} -n ${q(name)}`);
+    });
+    if (!L.length) return '';
+    return (f.vendor === 'mds' ? ['! ISL', 'configure terminal'].concat(L, ['end']) : ['# ISL'].concat(L)).join('\n') + '\n';
+  }
   // 增量指令：以解析到的現有設定 r 為基礎，只新增缺的 alias／zone。
   // 同 WWPN 的既有 alias（只含這一個 WWN）沿用；展開成 WWN 後與既有 zone 相同的 zone 略過；
   // cfg 優先加入生效中的 cfg，其次同名的已定義 cfg（cfgadd），都沒有才 cfgcreate。
@@ -202,6 +225,6 @@
     const base = new Set(A.audit(F().parse(F().toScript(r))).map(key));
     return A.audit(F().parse(F().toScript(r) + inc.fos)).filter(x => !base.has(key(x)));
   }
-  const api = { plan, generate, fosText, mdsText, cleanName, roleOf, fromParsed, crossCheck, redundancy, incremental, incrementalReadback, ERR, MAX_ZONES };
+  const api = { plan, generate, fosText, mdsText, cleanName, roleOf, fromParsed, crossCheck, redundancy, islCheck, islText, incremental, incrementalReadback, ERR, MAX_ZONES };
   if (typeof window !== 'undefined') window.SanGen = api;
 })();

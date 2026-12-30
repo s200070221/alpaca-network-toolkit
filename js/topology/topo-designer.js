@@ -432,11 +432,12 @@
       if (l.a.dev === id) ends.set(lc(l.a.port), { cfg: l.a.cfg, peer: l.b });
       if (l.b.dev === id) ends.set(lc(l.b.port), { cfg: l.b.cfg, peer: l.a });
     });
+    const rackDesc = rackPeerDesc(d, dev.hostname);
     const interfaces = portObjsOf(dev).filter(p => !p.mgmt).map(p => {
       const e = ends.get(lc(p.name)), c = e && e.cfg, peer = e && devById(d, e.peer.dev);
       // vlan 與 vlans 同值：產生器對 NX-OS 交接會以 vlan 欄位覆寫 vlans（normalizeNXOSInterfaceVlans）
       return { name: p.name, type: 'physical', speed: p.speed, mode: c ? c.mode : 'access', vlans: c ? c.vlans : '', vlan: c ? c.vlans : '', nativeVlan: c && c.mode === 'trunk' ? c.nativeVlan : '',
-        desc: peer ? ('to ' + peer.hostname + ' ' + e.peer.port).slice(0, 80) : '', shutdown: !!(opts && opts.shutFree) && !e };
+        desc: peer ? ('to ' + peer.hostname + ' ' + e.peer.port).slice(0, 80) : rackDesc.get(lc(p.name)) || '', shutdown: !!(opts && opts.shutFree) && !e && !rackDesc.has(lc(p.name)) };
     });
     const sys = { hostname: dev.hostname };
     if (dev.vendor === 'h3c') sys.brand = 'h3c';
@@ -521,6 +522,23 @@
     if (!it.u) return rk.name;
     const h = okInt(it.h) && it.h > 1 ? it.h : 1;
     return rk.name + ' U' + (h > 1 ? it.u + '-' + (it.u + h - 1) : it.u);
+  }
+  // 機櫃接線（RK5，rack.wires）對端的介面說明：本機（item.host 或名稱）某埠接到機櫃裡的哪台設備；
+  // 回傳 Map(小寫埠名 → 'to 對端名稱 對端埠')，欄位不合格的接線略過
+  function rackPeerDesc(d, host) {
+    const out = new Map(), r = d && d.rack;
+    if (!r || !Array.isArray(r.items) || !Array.isArray(r.wires)) return out;
+    const items = new Map();
+    r.items.forEach(x => { if (x && okStr(x.id, 24) && okStr(x.name, 64)) items.set(x.id, x); });
+    const me = x => x && lc(okStr(x.host, 32) && x.host ? x.host : x.name) === lc(host);
+    r.wires.slice(0, 2000).forEach(c => {
+      if (!c || !c.a || !c.b || !okStr(c.a.port, 64) || !okStr(c.b.port, 64)) return;
+      const A = items.get(c.a.item), B = items.get(c.b.item);
+      if (!A || !B) return;
+      if (me(A) && !out.has(lc(c.a.port))) out.set(lc(c.a.port), ('to ' + B.name + ' ' + c.b.port).slice(0, 80));
+      if (me(B) && !out.has(lc(c.b.port))) out.set(lc(c.b.port), ('to ' + A.name + ' ' + c.a.port).slice(0, 80));
+    });
+    return out;
   }
   // 機櫃設計器估的線長：key 為兩端「主機|埠」（兩個方向都存），值為公尺數或 null（需現場量測）
   function rackLens(d) {
@@ -1797,7 +1815,7 @@
   }
   const FW_GEN_KEY = '_netAnalyzer_fwParsedModel';
   const api = {
-    fwGenHandoff, FW_PORT, rackPosOf, rackLens, lenKey, RACK_MAX,
+    fwGenHandoff, FW_PORT, rackPosOf, rackPeerDesc, rackLens, lenKey, RACK_MAX,
     cleanEvents, linkEvents, EV_KINDS, designEol, unstableOf,
     addPair, removePair, setPeer, pairIssues, PAIR_VENDORS, PAIR_ISSUE_TYPES, unitOf,
     readDesignRaw, changeDevice, canStack, devPortObjs, normMemberModels, isMixedStack, STACK_VENDORS, MAX_MEMBERS, parallelOffsets, l2Graph, carries, edgeCarries, l2Analyze, l2Path, L2P_REASONS, failureImpact, designFailures, FAIL_KINDS, setStpPri, stpTree, designStp, stpAdvice, STP_DEFAULTS, STP_MODES, stpModeMix, designSummary, vlanFixPlan, applyVlanFix, secondUplinkPlan, joinLag, applySecondUplink, demoDesign, demoDesignMulti, stpCost, speedBps, STP_PRI_DEFAULT, autoLayout, makeHistory, designToSvg, designToDrawio, designToMermaid,

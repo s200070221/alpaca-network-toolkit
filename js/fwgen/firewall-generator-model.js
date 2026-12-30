@@ -370,16 +370,17 @@
         rows.push(Object.assign({ port: ms[0], vlan: '', name, sw: true }, base)); return;
       }
       const port = u && (u.unit === '0' || !vid) ? u.base : name;
-      rows.push(Object.assign({ port, vlan: '', name: dash(i.nameif) || (port !== name ? name : ''), mode: s(i.mode).toLowerCase() }, base));
+      // keep（RK5）：機櫃設計器帶來的介面都有接線，沒有 IP 也保留
+      rows.push(Object.assign({ port, vlan: '', name: dash(i.nameif) || (port !== name ? name : ''), mode: s(i.mode).toLowerCase(), keep: i.keep === true }, base));
     });
     const vlanParents = new Set(rows.filter(r => r.vlan).map(r => r.port));
     const swPorts = new Set(rows.filter(r => r.sw).map(r => r.port));
     rows.forEach(r => {
-      const sw = r.sw, mode = r.mode; delete r.sw;
+      const sw = r.sw, mode = r.mode, keep = r.keep; delete r.sw; delete r.keep;
       r.mode = /^(dhcp|pppoe)$/.test(mode || '') ? mode : 'static';
       if (r.mode !== 'static') r.ip = '';
       if (!r.vlan && !sw && swPorts.has(r.port) && !r.ip) return;   // 交換器成員本身另列一筆時略過，避免同埠重複
-      const used = r.vlan || sw || r.ip || /^(dhcp|pppoe)$/.test(mode || '') || vlanParents.has(r.port)
+      const used = keep || r.vlan || sw || r.ip || /^(dhcp|pppoe)$/.test(mode || '') || vlanParents.has(r.port)
         || [r.port, r.name].some(x => x && refTok.has(x.toLowerCase()));
       if (!used) { L('intf_unused', r.port); return; }
       f.interfaces.push(r);

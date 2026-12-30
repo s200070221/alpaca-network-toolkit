@@ -272,7 +272,7 @@
       el.innerHTML = `<b>${esc(T('fg.blk_sum', p))}</b><ul>${li.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${skHtml}<button type="button" class="btn btn-sm" style="margin-top:6px" data-fg-gogen>${esc(tr('fg.go_gen'))}</button>`;
       return;
     }
-    const head = LOST.src === 'design' ? T('fg.from_design', { n: F.interfaces.length }) : LOST.src === 'switch' ? T('fg.from_switch', { host: LOST.host, n: F.interfaces.length }) : T('fg.from_fw', { host: LOST.host, vendor: LOST.vendor });
+    const head = LOST.src === 'design' ? T('fg.from_design', { n: F.interfaces.length }) : LOST.src === 'rack' ? T('fg.from_rack', { host: LOST.host, n: F.interfaces.length }) : LOST.src === 'switch' ? T('fg.from_switch', { host: LOST.host, n: F.interfaces.length }) : T('fg.from_fw', { host: LOST.host, vendor: LOST.vendor });
     el.innerHTML = `${esc(head)}`
       + (LOST.items.length ? `<br><b>${esc(tr('fg.lost_title'))}</b><ul>${LOST.items.map(x => `<li>${esc(T('fg.lost_' + x.k, { n: x.n, names: x.names.join(', ') + (x.n > x.names.length ? ' …' : '') }))}</li>`).join('')}</ul>` : '');
   }
@@ -568,7 +568,7 @@
     const r = G.parsedToForm(d.parsed, String(d.target || ''), String(d.model || ''), { keepModel: d.pickModel === true });
     loadForm(r.form);
     ORIG = JSON.parse(JSON.stringify(r.form));
-    LOST = { host: r.form.hostname, vendor: G.targetInfo(r.form.target)[1], items: r.lost, src: d.from === 'design' || d.from === 'switch' ? d.from : '' };
+    LOST = { host: r.form.hostname, vendor: G.targetInfo(r.form.target)[1], items: r.lost, src: d.from === 'design' || d.from === 'switch' || d.from === 'rack' ? d.from : '' };
     renderLost();
     return true;
   }

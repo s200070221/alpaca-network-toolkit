@@ -144,6 +144,7 @@ Every feature view has a "Back to start" button and can be opened directly by UR
 - Each rack shows U used, utilization and the largest free block; undo and redo are available.
 - The design file uses the same JSON format as the topology designer (rack data in a `rack` section); you can also export SVG, PNG, a device list CSV, or print.
 - Power topology tab: draws utility feeds A/B through UPS and PDUs to each device power supply, checks UPS load (normal and with the other feed down, flagged above 80%), devices on a single feed, PDU outlet shortage and battery-pack/UPS pairing; exports a PSU map and PDU outlet table (CSV) and a UPS shutdown config template (Network UPS Tools). A supported UPS can get its external battery pack in one click, and switches in the racks that are not yet in the design become devices when you go back to the Topology Designer.
+- Device cabling: in Cabling mode click two devices to draw a cable (cross-rack too; Ethernet, iSCSI, FC, WAN or management). Switch-to-switch cables go to the Topology Designer, and FC cables and ISLs go to the FC SAN zoning tool. A Suggested config tab lists per-device settings and cross-rack cabling advice (single fabric, single iSCSI path, run length, patch panels), and firewalls can be sent to the firewall config generator. Racks can mark feed A/B as utility, emergency or generator, racks holding WAN gear such as an ATU-R or ONT are marked as the network egress, and the heavy-device warning now uses the centre of gravity.
 
 ## 🧵 FC SAN Zoning Tool (experimental)
 

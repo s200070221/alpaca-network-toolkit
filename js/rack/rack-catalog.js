@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const W = 450.6, H = u => u * 44.45 - 0.8;
-  const KINDS = ['server', 'storage', 'shelf', 'switch', 'firewall', 'fcswitch', 'patch', 'cablemgr', 'blank', 'kvm', 'ups', 'pdu', 'tray'];
+  const KINDS = ['server', 'storage', 'shelf', 'switch', 'firewall', 'fcswitch', 'patch', 'cablemgr', 'blank', 'kvm', 'ups', 'pdu', 'tray', 'wan'];
 
   // ── 掛耳：各家前面板控制區 ──
   const EARS = {
@@ -105,7 +105,8 @@
   }
   const grp = (n, kind, rows, group) => ({ n, kind, rows: rows || 2, group: group || 0, w: Math.ceil(n / (rows || 2)) * (kind === 'qsfp' ? 18 : kind === 'rj45' ? 13.5 : 13.2) });
   function sw(id, vendor, name, u, theme, kind, groups, w, kg, nPsu, nFan) {
-    return { id, kind, vendor, name, u, depth: 'full', w, psu: nPsu || 2, kg, theme, front: switchFront(u, groups, {}), rear: switchRear(u, nPsu || 2, nFan || 4) };
+    // nPorts：機櫃接線的埠名建議用（FC 交換器 0～N-1）
+    return { id, kind, vendor, name, u, depth: 'full', w, psu: nPsu || 2, kg, theme, nPorts: groups.reduce((a, g) => a + g.n, 0), front: switchFront(u, groups, {}), rear: switchRear(u, nPsu || 2, nFan || 4) };
   }
 
   // ── UPS（機架型）：前面為格柵＋控制面板（LCD、按鍵），背面為輸出插座、輸入、電池接頭與通訊卡槽 ──
@@ -235,6 +236,10 @@
     battery('vertiv-gxt5-ebc72', 'Vertiv', 'Liebert GXT5 battery cabinet 72V (GXT5-EBC72VRT2U)', 'vertiv', { pat: 'mesh', model: 'GXT5 EBC 72V' }, 31, ['vertiv-gxt5-3000']),
     battery('cyberpower-bp72v-2u', 'CyberPower', 'External battery pack 72V 2U (OL3000ERTXL2U)', 'cyberpower', { pat: 'dot', model: 'BP 72V' }, 33, ['cyberpower-ol3000']),
     { id: 'tray-1u', kind: 'tray', vendor: '', name: 'Shelf 1U', u: 1, depth: 'full', w: [0, 0], psu: 0, kg: 3, theme: 'generic', front: [{ t: 'rect', x: 0, y: 34, w: W, h: 9, color: '#1f2328' }], rear: [{ t: 'rect', x: 0, y: 34, w: W, h: 9, color: '#1f2328' }] },
+    // 對外線路設備（RK5）：桌上型 ATU-R／光纖數據機放在 1U 層板上，電信商路由器為 1U；放了這類設備的機櫃標為網路出口
+    { id: 'atur-shelf', kind: 'wan', vendor: '', name: 'ATU-R / xDSL modem (on 1U shelf)', u: 1, depth: 'half', w: [8, 15], psu: 1, kg: 3.6, theme: 'generic', front: [{ t: 'rect', x: 0, y: 34, w: W, h: 9, color: '#1f2328' }, { t: 'rect', x: 40, y: 6, w: 120, h: 28, color: '#e5e7eb', rx: 3 }, { t: 'led', x: 56, y: 14 }, { t: 'led', x: 70, y: 14 }, { t: 'led', x: 84, y: 14 }], rear: [{ t: 'rect', x: 0, y: 34, w: W, h: 9, color: '#1f2328' }, { t: 'ports', x: 50, y: 14, w: 60, h: 11, n: 4, kind: 'rj45' }] },
+    { id: 'ont-shelf', kind: 'wan', vendor: '', name: 'Fiber ONT (on 1U shelf)', u: 1, depth: 'half', w: [6, 12], psu: 1, kg: 3.4, theme: 'generic', front: [{ t: 'rect', x: 0, y: 34, w: W, h: 9, color: '#1f2328' }, { t: 'rect', x: 40, y: 8, w: 100, h: 26, color: '#f3f4f6', rx: 3 }, { t: 'led', x: 56, y: 16 }, { t: 'led', x: 70, y: 16 }], rear: [{ t: 'rect', x: 0, y: 34, w: W, h: 9, color: '#1f2328' }, { t: 'ports', x: 50, y: 14, w: 46, h: 11, n: 3, kind: 'rj45' }] },
+    { id: 'carrier-rtr-1u', kind: 'wan', vendor: '', name: 'Carrier edge router 1U', u: 1, depth: 'half', w: [25, 60], psu: 1, kg: 4, theme: 'generic', front: [{ t: 'ports', x: 30, y: 14, w: 120, h: 12, n: 6, kind: 'rj45' }, { t: 'ports', x: 170, y: 14, w: 40, h: 12, n: 2, kind: 'sfp' }, { t: 'led', x: W - 30, y: 20 }], rear: [{ t: 'psu', x: W - 80, y: 3, w: 74, h: 38 }] },
     { id: 'pdu-v', kind: 'pdu', vendor: '', name: 'Vertical PDU (0U)', u: 0, side: true, outlets: 24, depth: 'full', w: [10, 20], psu: 0, kg: 6, theme: 'generic', front: [], rear: [] },
   ];
 
@@ -370,7 +375,7 @@
     const big = data.length > 48 || pg.byKind.qsfp > 4;
     // PoE 機型：最大功耗加上每個 RJ45 埠 15 W（上限 1500 W），推定值
     const poe = m.poe === true, wMax = (big ? 650 : 350) + (poe ? Math.min(1500, pg.byKind.rj45 * 15) : 0);
-    return { id: 'sw:' + vendor + ':' + m.value, kind: 'switch', vendor: vendorName(vendor), vkey: vendor, name: label || m.label || m.value, u, depth: 'full', w: [big ? 250 : 80, wMax], poe, psu: big || poe ? 2 : 1, kg: u * 7, theme: f.theme, family: fam,
+    return { id: 'sw:' + vendor + ':' + m.value, kind: 'switch', vendor: vendorName(vendor), vkey: vendor, name: label || m.label || m.value, u, depth: 'full', w: [big ? 250 : 80, wMax], poe, psu: big || poe ? 2 : 1, kg: u * 7, theme: f.theme, family: fam, pnames: (ports || []).map(p => p.name).filter(Boolean).slice(0, 600),
       front: famFront(u, groups, f), rear: famRear(u, f, big ? 2 : 1, big ? 5 : 2), est: true };
   }
 
@@ -411,7 +416,7 @@
     const f = FW_FAMILY[vendor] || SW_FAMILY.generic, ports = m.ports || [];
     const special = ports.filter(p => FW_SPECIAL.test(p.name)), data = ports.filter(p => !FW_SPECIAL.test(p.name));
     const pg = portGroups(data, false), form = fwForm(vendor, m.id, ports.length);
-    const base = { id: 'fw:' + vendor + ':' + m.id, kind: 'firewall', vendor: vendorName(vendor), vkey: vendor, name: m.label || m.id, depth: 'full', theme: f.theme, family: vendor, est: true };
+    const base = { id: 'fw:' + vendor + ':' + m.id, kind: 'firewall', vendor: vendorName(vendor), vkey: vendor, name: m.label || m.id, depth: 'full', theme: f.theme, family: vendor, est: true, pnames: ports.map(p => p.name).filter(Boolean).slice(0, 600) };
     if (form === 0) {
       // 桌上型：1U 層板＋置中的設備外殼（前為埠面、後為電源孔與散熱孔）
       const n = ports.length, bw = Math.max(170, Math.min(360, 110 + n * 16)), bx = (W - bw) / 2, by = 9, bh = 25;

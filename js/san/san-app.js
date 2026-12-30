@@ -194,9 +194,12 @@
   // 路徑冗餘（SanGen.redundancy）：只列單路徑或沒有路徑的主機與儲存
   function renderRedund() {
     const card = $('sn-redund-card');
-    card.hidden = !S.hosts.length || !S.targets.length;
+    const isl = G.islCheck(S);
+    card.hidden = (!S.hosts.length || !S.targets.length) && !isl.length;
     if (card.hidden) return;
     const r = G.redundancy(S), items = [];
+    // 機櫃設計器帶來的 ISL（RK5）
+    isl.forEach(x => items.push([x.code === 'isl_cross' ? 'high' : 'info', T('sn.' + x.code, { a: x.a.switch, pa: x.a.port, b: x.b.switch, pb: x.b.port, fa: x.fa, fb: x.fb })]));
     r.hosts.forEach(h => { if (!h.a && !h.b) items.push(['high', T('sn.rd_host_none', { name: h.name })]); else if (!h.a || !h.b) items.push(['warn', T('sn.rd_host', { name: h.name, fab: h.a ? 'A' : 'B' })]); });
     r.targets.forEach(t => { if (!t.a && !t.b) items.push(['high', T('sn.rd_tgt_none', { name: t.name })]); else if (!t.a || !t.b) items.push(['warn', T('sn.rd_tgt', { name: t.name, fab: t.a ? 'A' : 'B' })]); });
     $('sn-redund').innerHTML = items.length ? items.slice(0, 500).map(x => `<li class="${x[0]}"><span class="sn-lv">${esc(tr('sn.lv_' + x[0]))}</span>${esc(x[1])}</li>`).join('') : `<li class="sn-ok">${esc(tr('sn.rd_ok'))}</li>`;
@@ -205,9 +208,10 @@
   // 單一 fabric 的輸出：有帶入的現有設定且勾選時改為增量指令（SanGen.incremental）
   function outFor(f) {
     const g = G.generate(genInput(f)), ex = EXIST[f.id];
-    if (g.errors.length || !ex || !INC[f.id]) return { g, inc: null, text: g.text };
+    const isl = G.islText(S, f);
+    if (g.errors.length || !ex || !INC[f.id]) return { g, inc: null, text: g.errors.length ? g.text : isl + g.text };
     const inc = G.incremental(g.plan, ex, f.vendor, f.vsan);
-    return { g, inc, text: inc.text };
+    return { g, inc, text: isl + inc.text };
   }
   function renderOut() {
     const cross = G.crossCheck(S);
@@ -230,7 +234,7 @@
         // 讀回驗證：產生計畫的 FOS 版本解析後再稽核（MDS 輸出用同一份計畫）
         au = A.audit(F.parse(G.fosText(g.plan)));
       }
-      if (o.inc && !o.text) return `<div>${head}${incBox}<p class="hint">${esc(sum)}</p><p class="sn-ok">${esc(tr('sn.inc_none'))}</p></div>`;
+      if (o.inc && !o.inc.text && !o.text.trim()) return `<div>${head}${incBox}<p class="hint">${esc(sum)}</p><p class="sn-ok">${esc(tr('sn.inc_none'))}</p></div>`;
       const ok = au.every(x => x.level === 'info');
       return `<div>${head}${incBox}<p class="hint">${esc(sum)}</p>${skip}
         <pre class="sn-out" data-sn-out="${i}">${esc(o.text)}</pre>
@@ -320,10 +324,10 @@
       const p = M.parseSan(o.san); S = p.S;
       // 機櫃後來新增的伺服器、儲存也帶進來
       const add = o.rack ? M.fromRack(o.rack, S) : { hosts: 0, targets: 0 };
-      sayParts([['sn.loaded', { h: S.hosts.length, t: S.targets.length }], add.hosts + add.targets && ['sn.rack_added', { h: add.hosts, t: add.targets }], p.skipped && ['sn.parsed_skip', { n: p.skipped }]]);
+      sayParts([['sn.loaded', { h: S.hosts.length, t: S.targets.length }], add.hosts + add.targets && ['sn.rack_added', { h: add.hosts, t: add.targets }], (add.ports || add.isl) && ['sn.rack_cables', { p: add.ports, i: add.isl }], p.skipped && ['sn.parsed_skip', { n: p.skipped }]]);
     } else if (o.rack) {
       const r = M.fromRack(o.rack); S = r.S;
-      sayParts([['sn.from_rack', { h: r.hosts, t: r.targets, s: r.switches }]]);
+      sayParts([['sn.from_rack', { h: r.hosts, t: r.targets, s: r.switches }], (r.ports || r.isl) && ['sn.rack_cables', { p: r.ports, i: r.isl }]]);
     } else { S = M.fresh(); say(handoff ? 'sn.from_rack_none' : 'sn.load_none'); }
     saveDraft(); setTab('gen'); renderMsg();
     return true;
