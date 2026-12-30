@@ -12,6 +12,8 @@
   const FEED_V = [120, 208, 230], FEED_A = [10, 16, 20, 30, 32, 63], DERATE = 0.8, KG_MIN = 100, KG_MAX = 3000, WATT_MAX = 20000, HEAVY_KG = 25;
   const NAME_RE = /^[^\x00-\x1f\x7f<>]{1,40}$/, ID_RE = /^(?!(?:__proto__|constructor|prototype)$)[A-Za-z0-9_-]{1,24}$/, MODEL_RE = /^[A-Za-z0-9:_./ ()+-]{1,220}$/;
   const HOST_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$/;
+  // 拓樸設計頁支援的廠牌鍵（與 topo-designer.js VENDOR_IDS 相同，test_topo_designer RK4-T1 比對）
+  const TOPO_VENDORS = ['comware', 'h3c', 'fortiswitch', 'aruba', 'cisco', 'cisco_nxos', 'juniper', 'dell-os10', 'arista', 'brocade', 'alcatel', 'extreme', 'procurve', 'routeros', 'ruijie', 'netgear', 'edgeswitch', 'sonic', 'planet'];
   const cat = () => (typeof window !== 'undefined' && window.RackCatalog) || null;
   const specOf = model => { const c = cat(); return c ? c.get(model) : null; };
   // 設備高度：目錄找不到（例如交換器型號資料未載入）時，用設計檔記錄的 h
@@ -21,6 +23,9 @@
 
   const okKg = v => Number.isInteger(v) && v >= KG_MIN && v <= KG_MAX;
   const okWatt = v => Number.isInteger(v) && v >= 1 && v <= WATT_MAX;
+  // 電力上游：市電 A／B 或設備 id（是否為同櫃 UPS 由 RackPower 判斷）；PDU 插座數 8～48
+  const okSrc = v => v === 'A' || v === 'B' || (typeof v === 'string' && ID_RE.test(v));
+  const okOutlets = v => Number.isInteger(v) && v >= 8 && v <= 48;
   function newRack(R, o) {
     const n = R.racks.length + 1, opt = o || {};
     let id = 'R' + n; while (R.racks.some(r => r.id === id)) id += 'x';
@@ -147,7 +152,10 @@
   function powerRows(R) {
     return R.racks.map(rk => {
       const p = rackPower(R, rk.id), w = rackWeight(R, rk.id);
-      return { rack: rk.name, feed: `${rk.feedV}V ${rk.feedA}A`, typ: p.typ, max: p.max, capW: p.capW, pct: p.pct, nn: p.nnOk, single: p.single.length, kg: w.kg, maxKg: w.max, kgPct: w.pct, heavy: w.heavyHigh.length };
+      // UPS 台數與額定輸出合計、外接電池箱台數（RK4）
+      let ups = 0, upsW = 0, batt = 0;
+      R.items.forEach(it => { if (it.rack !== rk.id) return; const s = specOf(it.model); if (!s || s.kind !== 'ups') return; if (s.battery) batt++; else { ups++; upsW += Array.isArray(s.w) ? s.w[1] : 0; } });
+      return { ups, upsW, batt, rack: rk.name, feed: `${rk.feedV}V ${rk.feedA}A`, typ: p.typ, max: p.max, capW: p.capW, pct: p.pct, nn: p.nnOk, single: p.single.length, kg: w.kg, maxKg: w.max, kgPct: w.pct, heavy: w.heavyHigh.length };
     });
   }
 
@@ -161,6 +169,10 @@
         if (isSide(it)) o.side = it.side;
         if (it.host) o.host = it.host;
         if (okWatt(it.watt)) o.watt = it.watt;
+        // 電力拓樸（RK4）：上游（A／B 或同櫃 UPS 的 id）、PDU 插座數、單電源設備接哪一側 PDU
+        if (okSrc(it.src)) o.src = it.src;
+        if (okOutlets(it.outlets)) o.outlets = it.outlets;
+        if (it.pdu === 'left' || it.pdu === 'right') o.pdu = it.pdu;
         return o;
       }),
     };
@@ -187,6 +199,9 @@
       if (side) x.side = side;
       if (typeof it.host === 'string' && HOST_RE.test(it.host)) x.host = it.host;
       if (okWatt(it.watt)) x.watt = it.watt;
+      if (okSrc(it.src)) x.src = it.src;
+      if (okOutlets(it.outlets)) x.outlets = it.outlets;
+      if (it.pdu === 'left' || it.pdu === 'right') x.pdu = it.pdu;
       R.items.push(x);
     });
     return { R, skipped };
@@ -196,7 +211,7 @@
     const rk = Object.create(null); R.racks.forEach(r => { rk[r.id] = r; });
     return R.items.slice().sort((a, b) => (rk[a.rack] ? R.racks.indexOf(rk[a.rack]) : 99) - (rk[b.rack] ? R.racks.indexOf(rk[b.rack]) : 99) || b.u - a.u).map(it => {
       const s = specOf(it.model), h = heightOf(it);
-      return { rack: rk[it.rack] ? rk[it.rack].name : it.rack, u: isSide(it) ? '' : (h > 1 ? `${it.u}-${it.u + h - 1}` : String(it.u)), side: isSide(it) ? it.side : '', face: isSide(it) ? '' : (isHalf(it) ? it.face : 'full'), name: it.name, vendor: s ? s.vendor : '', model: s ? s.name : it.model, h: isSide(it) ? 0 : h, host: it.host || '', ...(p => ({ wTyp: p.typ, wMax: p.max, wSrc: p.own ? 'own' : p.est ? 'est' : '' }))(itemPower(it)), kg: s && typeof s.kg === 'number' ? s.kg : '' };
+      return { rack: rk[it.rack] ? rk[it.rack].name : it.rack, u: isSide(it) ? '' : (h > 1 ? `${it.u}-${it.u + h - 1}` : String(it.u)), side: isSide(it) ? it.side : '', face: isSide(it) ? '' : (isHalf(it) ? it.face : 'full'), name: it.name, vendor: s ? s.vendor : '', model: s ? s.name : it.model, h: isSide(it) ? 0 : h, host: it.host || '', ...(p => ({ wTyp: p.typ, wMax: p.max, wSrc: p.own ? 'own' : p.est ? 'est' : '' }))(itemPower(it)), kg: s && typeof s.kg === 'number' ? s.kg : '', rated: s && s.kind === 'ups' && !s.battery && Array.isArray(s.w) ? s.w[1] : '' };
     });
   }
   // ── 與拓樸設計檔連動（RK2）──
@@ -209,6 +224,28 @@
         const v = d.vendor === 'h3c' ? 'comware' : String(d.vendor || ''), id = typeof d.model === 'string' && d.model ? 'sw:' + v + ':' + d.model : '';
         return { host: d.hostname, vendor: v, model: id && specOf(id) ? id : 'gen-1u' };
       });
+  }
+  // 機櫃裡的交換器轉成拓樸設計頁的設備（RK4）：型號 sw:<廠牌>:<型號>，名稱用 host（沒有時用設備名稱），
+  // 設計檔已有同名設備就略過；名稱不符主機名規則的計入 skipped；防火牆另計 fw（設計頁沒有防火牆設備類型）
+  function topoDevices(R, existing, max) {
+    const have = new Set((Array.isArray(existing) ? existing : []).map(d => lcs(d && d.hostname)));
+    const lim = max || 64, out = [], map = [];
+    let skipped = 0, fw = 0, n = have.size;
+    R.items.forEach(it => {
+      const sp = specOf(it.model);
+      if (sp && sp.kind === 'firewall') { fw++; return; }
+      if (!sp || sp.kind !== 'switch' || !/^sw:/.test(it.model)) return;
+      const parts = it.model.split(':'), vendor = parts[1], model = parts.slice(2).join(':');
+      const host = it.host || it.name;
+      if (!HOST_RE.test(host) || !TOPO_VENDORS.includes(vendor) || !model) { skipped++; return; }
+      if (have.has(lcs(host))) return;
+      if (n >= lim) { skipped++; return; }
+      have.add(lcs(host));
+      out.push({ hostname: host, vendor, model, x: 20 + (n % 4) * 210, y: 20 + Math.floor(n / 4) * 118 });
+      map.push({ id: it.id, host });
+      n++;
+    });
+    return { devices: out, map, skipped, fw };
   }
   // 機櫃設備對應的 host 已不在設計檔交換器名單中
   function orphanItems(R, devices) {
@@ -286,6 +323,6 @@
     return R;
   }
 
-  const api = { MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, FEED_V, FEED_A, DERATE, KG_MIN, KG_MAX, WATT_MAX, HEAVY_KG, itemPower, rackPower, rackWeight, powerRows, pendingHosts, orphanItems, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
+  const api = { MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, FEED_V, FEED_A, DERATE, KG_MIN, KG_MAX, WATT_MAX, HEAVY_KG, itemPower, rackPower, rackWeight, powerRows, pendingHosts, orphanItems, topoDevices, TOPO_VENDORS, okSrc, okOutlets, psuOf, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
   if (typeof window !== 'undefined') window.RackModel = api;
 })();

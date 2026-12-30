@@ -235,7 +235,7 @@
     battery('vertiv-gxt5-ebc72', 'Vertiv', 'Liebert GXT5 battery cabinet 72V (GXT5-EBC72VRT2U)', 'vertiv', { pat: 'mesh', model: 'GXT5 EBC 72V' }, 31, ['vertiv-gxt5-3000']),
     battery('cyberpower-bp72v-2u', 'CyberPower', 'External battery pack 72V 2U (OL3000ERTXL2U)', 'cyberpower', { pat: 'dot', model: 'BP 72V' }, 33, ['cyberpower-ol3000']),
     { id: 'tray-1u', kind: 'tray', vendor: '', name: 'Shelf 1U', u: 1, depth: 'full', w: [0, 0], psu: 0, kg: 3, theme: 'generic', front: [{ t: 'rect', x: 0, y: 34, w: W, h: 9, color: '#1f2328' }], rear: [{ t: 'rect', x: 0, y: 34, w: W, h: 9, color: '#1f2328' }] },
-    { id: 'pdu-v', kind: 'pdu', vendor: '', name: 'Vertical PDU (0U)', u: 0, side: true, depth: 'full', w: [10, 20], psu: 0, kg: 6, theme: 'generic', front: [], rear: [] },
+    { id: 'pdu-v', kind: 'pdu', vendor: '', name: 'Vertical PDU (0U)', u: 0, side: true, outlets: 24, depth: 'full', w: [10, 20], psu: 0, kg: 6, theme: 'generic', front: [], rear: [] },
   ];
 
   // ── 乙太網路交換器與防火牆：由型號資料產生（RK2）──

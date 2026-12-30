@@ -11,7 +11,8 @@
   const T = (k, p) => { let s = tr(k); Object.keys(p || {}).forEach(n => { s = s.split('{' + n + '}').join(String(p[n])); }); return s; };
   const DRAFT_KEY = 'rk_draft', MAX_FILE = 4 * 1024 * 1024, MAX_UNDO = 60;
 
-  let R = { racks: [], items: [] }, BASE = null, VIEW = 'front', SEL = null, SEL_RACK = null, MSG = null;
+  let R = { racks: [], items: [] }, BASE = null, VIEW = 'front', SEL = null, SEL_RACK = null, MSG = null, TAB = 'rack';
+  const P = window.RackPower;
   let UNDO = [], REDO = [];
   const snap = () => JSON.stringify(M.buildRack(R));
   function restore(txt) { const p = M.parseRack(JSON.parse(txt)); R = p.R; if (SEL && !R.items.some(x => x.id === SEL)) SEL = null; if (!R.racks.some(r => r.id === SEL_RACK)) SEL_RACK = R.racks.length ? R.racks[0].id : null; }
@@ -121,7 +122,7 @@
     $('rk-warn').hidden = !warn.length; $('rk-warn').textContent = tkJoin(warn);
     $('rk-undo').disabled = !UNDO.length; $('rk-redo').disabled = !REDO.length;
     document.querySelectorAll('[data-rk-view]').forEach(b => { const on = b.getAttribute('data-rk-view') === VIEW; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
-    renderRackForm(); renderSel(); renderCatalog(); renderLink(); renderCables(); renderPower(); renderMsg();
+    renderRackForm(); renderSel(); renderCatalog(); renderLink(); renderCables(); renderPower(); renderPowerTopo(); renderMsg();
   }
   function renderMsg() { const el = $('rk-msg'); el.textContent = MSG ? MSG.t : ''; el.className = 'msg' + (MSG && MSG.bad ? ' bad' : ''); }
   function renderRackForm() {
@@ -149,16 +150,44 @@
       + (half ? `<label>${esc(tr('rk.f_face'))}<select data-rk-f="face">${opt('front', it.face, tr('rk.face_front'))}${opt('rear', it.face, tr('rk.face_rear'))}</select></label>` : '')
       + `<label>${esc(tr('rk.f_host'))}<input type="text" maxlength="32" data-rk-f="host" value="${esc(it.host || '')}"></label>`
       + (s && Array.isArray(s.w) && s.w[1] ? `<label>${esc(tr('rk.f_watt'))}<input type="number" min="1" max="${M.WATT_MAX}" data-rk-f="watt" placeholder="${s.w[1]}" value="${it.watt || ''}"></label>` : '')
+      + powerFields(it, s, opt)
       + `</div><p class="hint">${esc(tr('rk.f_model'))}${esc(tkColon())}${esc(s ? (s.vendor ? s.vendor + ' ' : '') + s.name : it.model)}${s && !side ? esc(tkParen(T('rk.u_n', { n: s.u }))) : ''}</p>`
       + (s && Array.isArray(s.w) && s.w[1] ? `<p class="hint">${esc(T('rk.f_watt_cat', { typ: s.w[0], max: s.w[1], kg: s.kg, psu: s.psu }))}${s.est ? esc(tkParen(tr('rk.est'))) : ''}</p>` : '')
       + (s && !side ? `<div class="rk-sel-img">${D.device(s, 'front', 320)}${D.device(s, 'rear', 320)}</div>` : '')
+      + battBtn(it, s)
       + `<button type="button" class="btn btn-sm bad" data-rk-del="${esc(it.id)}">${esc(tr('rk.delete'))}</button>`;
+  }
+  // 電力拓樸欄位（RK4）：PDU 上游與插座數、UPS 上游、單電源設備接哪一側 PDU
+  function powerFields(it, s, opt) {
+    if (!s) return '';
+    const feeds = v => opt('A', v, T('rk.src_feed', { f: 'A' })) + opt('B', v, T('rk.src_feed', { f: 'B' }));
+    if (s.kind === 'pdu') {
+      const r = P.rackTopo(R, R.racks.find(x => x.id === it.rack) || { id: it.rack, name: '' }), pd = r.pdus.find(x => x.id === it.id);
+      const ups = R.items.filter(x => x.rack === it.rack && (M.specOf(x.model) || {}).kind === 'ups' && !(M.specOf(x.model) || {}).battery);
+      return `<label>${esc(tr('rk.f_src'))}<select data-rk-f="src">${feeds(pd ? pd.src : '')}${ups.map(u => opt(u.id, pd ? pd.src : '', 'UPS ' + u.name)).join('')}</select></label>`
+        + `<label>${esc(tr('rk.f_outlets'))}<input type="number" min="8" max="48" data-rk-f="outlets" value="${pd ? pd.outlets : P.OUTLETS}"></label>`;
+    }
+    if (s.kind === 'ups' && !s.battery) return `<label>${esc(tr('rk.f_src'))}<select data-rk-f="src">${feeds(it.src === 'B' ? 'B' : 'A')}</select></label>`;
+    if (!M.isSide(it) && s.psu === 1) return `<label>${esc(tr('rk.f_pdu'))}<select data-rk-f="pdu">${opt('', it.pdu || '', tr('rk.pdu_auto'))}${opt('left', it.pdu || '', tr('rk.side_left'))}${opt('right', it.pdu || '', tr('rk.side_right'))}</select></label>`;
+    return '';
+  }
+  function battBtn(it, s) {
+    const b = s && s.kind === 'ups' && !s.battery ? P.batteryFor(s.id) : null;
+    return b ? `<p><button type="button" class="btn btn-sm" data-rk-addbatt="${esc(it.id)}">${esc(T('rk.add_batt', { name: b.name }))}</button></p>` : '';
+  }
+  function addBatt(id) {
+    push(); const r = P.addBattery(R, id);
+    if (!r.item) { UNDO.pop(); say('rk.batt_' + r.err, null, true); return; }
+    SEL = r.item.id; say(r.far ? 'rk.batt_far_msg' : 'rk.batt_added', { name: r.item.name, u: r.item.u }); changed();
   }
   function editSel(k, v) {
     const it = R.items.find(x => x.id === SEL); if (!it) return;
     if (k === 'name') { if (!M.NAME_RE.test(v)) { say('rk.r_bad_name', null, true); renderSel(); return; } push(); it.name = v; }
     else if (k === 'host') { const h = v.trim(); if (h && !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$/.test(h)) { renderSel(); return; } push(); if (h) it.host = h; else delete it.host; }
     else if (k === 'side') { push(); it.side = v === 'right' ? 'right' : 'left'; }
+    else if (k === 'src') { if (!M.okSrc(v)) { renderSel(); return; } push(); it.src = v; }
+    else if (k === 'outlets') { const n = Number(v); if (!M.okOutlets(n)) { say('rk.outlets_bad', null, true); renderSel(); return; } push(); it.outlets = n; }
+    else if (k === 'pdu') { push(); if (v === 'left' || v === 'right') it.pdu = v; else delete it.pdu; }
     else if (k === 'watt') { const t = String(v).trim(), n = Number(t); if (t && !(Number.isInteger(n) && n >= 1 && n <= M.WATT_MAX)) { say('rk.watt_bad', { hi: M.WATT_MAX }, true); renderSel(); return; } push(); if (t) it.watt = n; else delete it.watt; }
     else if (k === 'face') { push(); const old = it.face; it.face = v === 'rear' ? 'rear' : 'front'; if (M.collisions(R).ids.has(it.id)) { it.face = old; UNDO.pop(); say('rk.move_fail', { u: it.u }, true); renderSel(); return; } }
     else if (k === 'rack' || k === 'u') {
@@ -289,19 +318,21 @@
     const p = M.rackPower(R, rk.id), w = M.rackWeight(R, rk.id);
     const pw = `<span class="${p.nnOk ? '' : 'rk-bad-txt'}" data-rk-power="${esc(rk.id)}">${esc(T('rk.power_line', { typ: p.typ, max: p.max, cap: p.capW, pct: p.pct }))}${esc(tkParen(tr(p.nnOk ? 'rk.nn_ok' : 'rk.nn_bad')))}</span>`;
     const kg = `<span class="${w.over ? 'rk-bad-txt' : ''}" data-rk-weight="${esc(rk.id)}">${esc(T('rk.weight_line', { kg: w.kg, max: w.max, pct: w.pct }))}</span>`;
-    return pw + '<br>' + kg + (p.single.length ? `<br><span class="rk-warn-txt">${esc(T('rk.single_psu', { n: p.single.length }))}</span>` : '');
+    const ups = P.rackTopo(R, rk).ups.filter(u => u.pct > P.OVER * 100);
+    const upsTxt = ups.length ? `<br><span class="rk-bad-txt" data-rk-ups-over="${esc(rk.id)}">${esc(T('rk.ups_over_line', { list: tkJoin(ups.map(u => u.name + ' ' + u.pct + '%')) }))}</span>` : '';
+    return pw + '<br>' + kg + upsTxt + (p.single.length ? `<br><span class="rk-warn-txt">${esc(T('rk.single_psu', { n: p.single.length }))}</span>` : '');
   }
   function renderPower() {
     const wrap = $('rk-power-wrap'); wrap.hidden = !R.racks.length; if (!R.racks.length) return;
     const rows = M.powerRows(R), td = (v, bad) => `<td${bad ? ' class="rk-bad-txt"' : ''}>${esc(String(v))}</td>`;
-    $('rk-power').innerHTML = `<table class="rk-table"><thead><tr>${['pw_rack', 'pw_feed', 'pw_typ', 'pw_max', 'pw_cap', 'pw_nn', 'pw_single', 'pw_kg'].map(k => `<th>${esc(tr('rk.' + k))}</th>`).join('')}</tr></thead><tbody>`
-      + rows.map(r => `<tr>${td(r.rack)}${td(r.feed)}${td(r.typ + ' W')}${td(r.max + ' W')}${td(r.capW + ' W' + tkParen(r.pct + '%'), !r.nn)}${td(tr(r.nn ? 'rk.yes' : 'rk.no'), !r.nn)}${td(r.single)}${td(r.kg + ' / ' + r.maxKg + ' kg' + tkParen(r.kgPct + '%'), r.kgPct > 100)}</tr>`).join('') + '</tbody></table>';
+    $('rk-power').innerHTML = `<table class="rk-table"><thead><tr>${['pw_rack', 'pw_feed', 'pw_typ', 'pw_max', 'pw_cap', 'pw_nn', 'pw_single', 'pw_ups', 'pw_batt', 'pw_kg'].map(k => `<th>${esc(tr('rk.' + k))}</th>`).join('')}</tr></thead><tbody>`
+      + rows.map(r => `<tr>${td(r.rack)}${td(r.feed)}${td(r.typ + ' W')}${td(r.max + ' W')}${td(r.capW + ' W' + tkParen(r.pct + '%'), !r.nn)}${td(tr(r.nn ? 'rk.yes' : 'rk.no'), !r.nn)}${td(r.single)}${td(r.ups ? r.ups + tkParen(r.upsW + ' W') : '0')}${td(r.batt)}${td(r.kg + ' / ' + r.maxKg + ' kg' + tkParen(r.kgPct + '%'), r.kgPct > 100)}</tr>`).join('') + '</tbody></table>';
     const est = R.items.some(it => M.itemPower(it).est);
     $('rk-power-note').textContent = tr('rk.power_note') + (est ? ' ' + tr('rk.power_est') : '');
   }
   function exportPowerCsv() {
-    const fields = ['rack', 'feed', 'typ', 'max', 'capW', 'pct', 'nn', 'single', 'kg', 'maxKg', 'kgPct', 'heavy'];
-    const head = ['pw_rack', 'pw_feed', 'pw_typ', 'pw_max', 'pw_cap', 'pw_pct', 'pw_nn', 'pw_single', 'pw_kg', 'pw_maxkg', 'pw_kgpct', 'pw_heavy'].map(k => tr('rk.' + k));
+    const fields = ['rack', 'feed', 'typ', 'max', 'capW', 'pct', 'nn', 'single', 'ups', 'upsW', 'batt', 'kg', 'maxKg', 'kgPct', 'heavy'];
+    const head = ['pw_rack', 'pw_feed', 'pw_typ', 'pw_max', 'pw_cap', 'pw_pct', 'pw_nn', 'pw_single', 'pw_ups', 'pw_upsw', 'pw_batt', 'pw_kg', 'pw_maxkg', 'pw_kgpct', 'pw_heavy'].map(k => tr('rk.' + k));
     const lines = [head.map(tkCsvCell).join(',')].concat(M.powerRows(R).map(r => fields.map(c => tkCsvCell(c === 'nn' ? tr(r.nn ? 'rk.yes' : 'rk.no') : r[c])).join(',')));
     dl(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `rack-power_${stamp()}.csv`);
   }
@@ -340,6 +371,16 @@
     try { w.opener = null; } catch (e) {}
   }
   function toTopology() {
+    // 機櫃裡還不在設計檔的交換器建成設計頁的設備（RK4），對應主機一併寫回機櫃設備
+    const t = M.topoDevices(R, baseDevices());
+    if (t.devices.length) {
+      if (!BASE) BASE = { format: 'alpaca-design', version: 5, pairs: [], lags: [], vlans: [], devices: [], links: [] };
+      if (!Array.isArray(BASE.devices)) BASE.devices = [];
+      BASE.devices = BASE.devices.concat(t.devices);
+      t.map.forEach(m => { const it = R.items.find(x => x.id === m.id); if (it && !it.host) it.host = m.host; });
+      saveDraft();
+    }
+    if (t.devices.length || t.fw || t.skipped) say('rk.topo_added', { n: t.devices.length, fw: t.fw, skip: t.skipped });
     try { localStorage.setItem(DESIGN_KEY, JSON.stringify({ ts: Date.now(), text: designText() })); } catch (e) { say('rk.handoff_fail', null, true); return; }
     const w = window.open('topology-designer.html', '_blank');
     if (!w) { try { localStorage.removeItem(DESIGN_KEY); } catch (e) {} say('rk.open_blocked', null, true); return; }
@@ -401,7 +442,7 @@
     img.src = url;
   }
   function exportCsv() {
-    const rows = M.itemRows(R), cols = ['rack', 'u', 'side', 'face', 'name', 'vendor', 'model', 'h', 'host', 'wTyp', 'wMax', 'wSrc', 'kg'];
+    const rows = M.itemRows(R), cols = ['rack', 'u', 'side', 'face', 'name', 'vendor', 'model', 'h', 'host', 'wTyp', 'wMax', 'wSrc', 'rated', 'kg'];
     const head = cols.map(c => tr('rk.col_' + c));
     const faceTxt = f => (f === 'full' ? tr('rk.full') : f === 'rear' ? tr('rk.face_rear') : f === 'front' ? tr('rk.face_front') : '');
     const sideTxt = s => (s === 'left' ? tr('rk.side_left') : s === 'right' ? tr('rk.side_right') : '');
@@ -416,6 +457,76 @@
   }
   function clearAll() { if (!confirm(tr('rk.clear_confirm'))) return; push(); R = { racks: [], items: [] }; BASE = null; SEL = null; SEL_RACK = null; MSG = null; changed(); }
   function loadDemo() { push(); R = M.demo(); BASE = null; SEL = null; SEL_RACK = R.racks[0].id; MSG = null; changed(); }
+
+  // ── 電力拓樸分頁（RK4）──
+  const FEED_COLOR = { A: '#3b82f6', B: '#f97316' };
+  function setTab(t) { TAB = t === 'power' ? 'power' : 'rack'; render(); }
+  function powerSvg(T0) {
+    const colW = 400, cols = T0.racks.map(r => {
+      const upsA = r.ups.filter(u => u.src === 'A'), upsB = r.ups.filter(u => u.src === 'B'), stack = Math.max(upsA.length, upsB.length);
+      const yP = 70 + stack * 36 + 24, n = r.devices.length, h = yP + 26 + n * 24 + 16;
+      const box = (x, y, w, hh, color, txt, extra) => `<g${extra || ''}><rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="4" fill="none" stroke="${color}" stroke-width="1.5"/><text x="${x + w / 2}" y="${y + hh / 2 + 4}" font-size="11" text-anchor="middle" fill="currentColor">${esc(txt)}</text></g>`;
+      const line = (x1, y1, x2, y2, c, dash) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="1.5"${dash ? ' stroke-dasharray="4 3"' : ''}/>`;
+      const out = [`<text x="${colW / 2}" y="14" font-size="13" font-weight="600" text-anchor="middle" fill="currentColor">${esc(r.name)}</text>`];
+      out.push(box(10, 24, 110, 24, FEED_COLOR.A, T('rk.src_feed', { f: 'A' })), box(colW - 120, 24, 110, 24, FEED_COLOR.B, T('rk.src_feed', { f: 'B' })));
+      const upsPos = Object.create(null);
+      [[upsA, 10, 'A'], [upsB, colW - 170, 'B']].forEach(([list, x, f]) => list.forEach((u, i) => {
+        const y = 70 + i * 36; upsPos[u.id] = { x: x + 80, y: y + 26 };
+        out.push(line(f === 'A' ? 65 : colW - 65, 48, x + 80, y, FEED_COLOR[f]));
+        out.push(box(x, y, 160, 26, u.pct > 100 ? 'var(--red)' : u.pct > P.OVER * 100 ? 'var(--yellow)' : FEED_COLOR[f], u.name + (u.rated ? ' ' + u.pct + '%' : ''), ` data-rk-pt-sel="${esc(u.id)}"`));
+      }));
+      const barX = { left: 20, right: colW - 34 };
+      r.pdus.forEach(pd => {
+        const x = barX[pd.side] != null ? barX[pd.side] : 20, c = FEED_COLOR[pd.feed] || 'var(--dim)';
+        const src = pd.ups && upsPos[pd.ups] ? upsPos[pd.ups] : { x: pd.feed === 'B' ? colW - 65 : 65, y: 48 };
+        out.push(line(src.x, src.y, x + 7, yP, c, !pd.ups));
+        out.push(`<g data-rk-pt-sel="${esc(pd.id)}"><rect x="${x}" y="${yP}" width="14" height="${26 + n * 24}" rx="3" fill="${c}" opacity=".85"/><text x="${pd.side === 'right' ? x - 4 : x + 18}" y="${yP + 11}" font-size="10" text-anchor="${pd.side === 'right' ? 'end' : 'start'}" fill="currentColor">${esc(pd.name + ' ' + pd.used.length + '/' + pd.outlets)}</text></g>`);
+      });
+      r.devices.forEach((d, i) => {
+        const y = yP + 20 + i * 24, x = 80, w = colW - 160;
+        d.psus.forEach(q => {
+          const pd = r.pdus.find(p0 => p0.id === q.pdu); if (!pd) return;
+          const right = pd.side === 'right';
+          out.push(line(right ? x + w : x, y + 9, right ? barX.right : barX.left + 14, y + 9, FEED_COLOR[q.feed] || 'var(--dim)'));
+        });
+        out.push(`<g data-rk-pt-sel="${esc(d.id)}"><rect x="${x}" y="${y}" width="${w}" height="18" rx="3" fill="var(--card)" stroke="${d.single && r.pdus.length ? 'var(--red)' : 'var(--border2)'}" stroke-width="${d.single && r.pdus.length ? 2 : 1}"/><text x="${x + 6}" y="${y + 13}" font-size="10.5" fill="currentColor">${esc(d.name)}</text><text x="${x + w - 6}" y="${y + 13}" font-size="10" text-anchor="end" fill="var(--dim)">${esc(d.max + ' W')}</text></g>`);
+      });
+      return { h, body: out.join('') };
+    });
+    const H = Math.max(120, ...cols.map(c => c.h));
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${cols.length * colW} ${H}" width="${cols.length * colW}" height="${H}" role="img" aria-label="${esc(tr('rk.tab_power'))}" style="color:var(--text);font-family:var(--tk-font)">`
+      + cols.map((c, i) => `<g transform="translate(${i * colW},0)">${c.body}</g>`).join('') + '</svg>';
+  }
+  function renderPowerTopo() {
+    document.querySelectorAll('[data-rk-tab]').forEach(b => { const on = b.getAttribute('data-rk-tab') === TAB; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); });
+    $('rk-tab-rack').hidden = TAB !== 'rack'; $('rk-tab-power').hidden = TAB !== 'power' || !R.racks.length;
+    if (TAB !== 'power' || !R.racks.length) return;
+    const T0 = P.topo(R), td = (v, bad) => `<td${bad ? ' class="rk-bad-txt"' : ''}>${esc(String(v))}</td>`;
+    const th = ks => `<thead><tr>${ks.map(k => `<th>${esc(tr('rk.' + k))}</th>`).join('')}</tr></thead>`;
+    const sel = (id, name) => `<td><a href="#" data-rk-pt-sel="${esc(id)}">${esc(name)}</a></td>`;
+    $('rk-pt-warn').innerHTML = T0.warns.length ? T0.warns.map(w => `<li class="${w.level === 'high' ? 'rk-bad-txt' : w.level === 'warn' ? 'rk-warn-txt' : 'rk-lv-info'}">${esc(w.rack + tkColon() + T('rk.pw_' + w.code, { name: w.name, detail: w.detail }))}</li>`).join('') : `<li class="hint">${esc(tr('rk.pt_nowarn'))}</li>`;
+    $('rk-pt-svg').innerHTML = powerSvg(T0);
+    const ups = [], pdus = [], psus = [];
+    T0.racks.forEach(r => {
+      r.ups.forEach(u => ups.push(`<tr>${td(r.name)}${sel(u.id, u.name)}${td(T('rk.src_feed', { f: u.src }))}${td(u.rated + ' W')}${td(u.normal + ' W')}${td(u.fail + ' W')}${td(u.pct + '%', u.pct > P.OVER * 100)}</tr>`));
+      r.pdus.forEach(p => pdus.push(`<tr>${td(r.name)}${sel(p.id, p.name)}${td(tr(p.side === 'right' ? 'rk.side_right' : 'rk.side_left'))}${td(p.ups ? 'UPS ' + ((r.ups.find(u => u.id === p.ups) || {}).name || '') : T('rk.src_feed', { f: p.src }))}${td(p.used.length + ' / ' + p.outlets, p.used.length > p.outlets)}</tr>`));
+    });
+    P.psuRows(T0).forEach(c => psus.push(`<tr>${c.map(v => td(v)).join('')}</tr>`));
+    $('rk-pt-ups').innerHTML = ups.length ? `<table class="rk-table">${th(['pw_rack', 'pt_c_ups', 'f_src', 'pt_c_rated', 'pt_c_normal', 'pt_c_fail', 'pt_c_pct'])}<tbody>${ups.join('')}</tbody></table><p class="hint">${esc(tr('rk.pt_ups_hint'))}</p>` : `<p class="hint">${esc(tr('rk.pt_no_ups'))}</p>`;
+    $('rk-pt-pdu').innerHTML = pdus.length ? `<table class="rk-table">${th(['pw_rack', 'pt_c_pdu', 'f_side', 'f_src', 'pt_c_outlets'])}<tbody>${pdus.join('')}</tbody></table>` : `<p class="hint">${esc(tr('rk.pt_no_pdu'))}</p>`;
+    $('rk-pt-psu').innerHTML = psus.length ? `<table class="rk-table">${th(PSU_HEAD)}<tbody>${psus.join('')}</tbody></table>` : '';
+  }
+  const PSU_HEAD = ['pw_rack', 'pt_c_dev', 'pt_c_psu', 'pt_c_pdu', 'pt_c_outlet', 'pt_c_ups', 'pt_c_feed', 'pt_c_w'];
+  const OUTLET_HEAD = ['pw_rack', 'pt_c_pdu', 'f_src', 'pt_c_outlet', 'pt_c_dev', 'pt_c_psu', 'pt_c_w', 'pt_c_over'];
+  const csvOut = (head, rows, fn) => dl(new Blob(['\ufeff' + [head.map(k => tkCsvCell(tr('rk.' + k))).join(',')].concat(rows.map(r => r.map(tkCsvCell).join(','))).join('\r\n')], { type: 'text/csv;charset=utf-8' }), `${fn}_${stamp()}.csv`);
+  function exportPsuCsv() { if (R.racks.length) csvOut(PSU_HEAD, P.psuRows(P.topo(R)), 'rack-psu-map'); }
+  function exportOutletCsv() { if (R.racks.length) csvOut(OUTLET_HEAD, P.outletRows(P.topo(R)).map(r => (r[7] ? r.slice(0, 7).concat(tr('rk.yes')) : r)), 'rack-pdu-outlets'); }
+  function exportNut() {
+    if (!R.racks.length) return;
+    const host = $('rk-pt-nut-host').value.trim();
+    if (host && !/^[A-Za-z0-9][A-Za-z0-9.-]{0,62}$/.test(host)) { say('rk.nut_host_bad', null, true); return; }
+    dl(new Blob([P.nutText(P.topo(R), { host: host || 'nut-server' })], { type: 'text/plain;charset=utf-8' }), `nut-config_${stamp()}.txt`);
+  }
 
   function init() {
     fillStatic();
@@ -445,6 +556,10 @@
     $('rk-r-delete').addEventListener('click', delRack);
     $('rk-link').addEventListener('click', e => { const b = e.target.closest('[data-rk-place-host]'); if (b) placeHosts([b.getAttribute('data-rk-place-host')]); else if (e.target.closest('[data-rk-place-all]')) placeHosts(M.pendingHosts(R, baseDevices()).map(p => p.host)); });
     $('rk-power-csv').addEventListener('click', exportPowerCsv);
+    document.querySelectorAll('[data-rk-tab]').forEach(b => b.addEventListener('click', () => setTab(b.getAttribute('data-rk-tab'))));
+    $('rk-pt-psu-csv').addEventListener('click', exportPsuCsv); $('rk-pt-outlet-csv').addEventListener('click', exportOutletCsv); $('rk-pt-nut').addEventListener('click', exportNut);
+    $('rk-tab-power').addEventListener('click', e => { const g = e.target.closest('[data-rk-pt-sel]'); if (!g) return; e.preventDefault(); const it = R.items.find(x => x.id === g.getAttribute('data-rk-pt-sel')); if (it) { SEL = it.id; SEL_RACK = it.rack; render(); } });
+    $('rk-sel').addEventListener('click', e => { const b = e.target.closest('[data-rk-addbatt]'); if (b) addBatt(b.getAttribute('data-rk-addbatt')); });
     $('rk-cables-csv').addEventListener('click', exportCablesCsv); $('rk-to-topo').addEventListener('click', toTopology); $('rk-to-san').addEventListener('click', toSan);
     $('rk-racks').addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
@@ -459,7 +574,7 @@
     if (d) { try { restore(d); const o = JSON.parse(d); if (o.base && typeof o.base === 'object' && o.base.format === 'alpaca-design') { BASE = o.base; delete BASE.rack; } if (R.racks.length || BASE) { SEL_RACK = R.racks.length ? R.racks[0].id : null; say('rk.draft_restored'); } } catch (e) { R = { racks: [], items: [] }; BASE = null; } }
     render();
   }
-  window.RackApp = { redraw: () => { fillStatic(); render(); }, loadText, designText, state: () => R, select: id => { const it = R.items.find(x => x.id === id); SEL = it ? id : null; if (it) SEL_RACK = it.rack; render(); }, setView: v => { VIEW = v === 'rear' ? 'rear' : 'front'; render(); }, addFromCatalog, addRack, undo, redo, exportCsvText: () => M.itemRows(R), allSvg };
+  window.RackApp = { redraw: () => { fillStatic(); render(); }, loadText, designText, state: () => R, select: id => { const it = R.items.find(x => x.id === id); SEL = it ? id : null; if (it) SEL_RACK = it.rack; render(); }, setView: v => { VIEW = v === 'rear' ? 'rear' : 'front'; render(); }, setTab, addBatt, exportNut, exportPsuCsv, exportOutletCsv, addFromCatalog, addRack, undo, redo, exportCsvText: () => M.itemRows(R), allSvg };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 // 列印頁首的來源名稱（XN320，toolkit-common tkPrintHead）

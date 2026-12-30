@@ -14,6 +14,7 @@
 <link rel="preload" as="script" href="js/rack/rack-draw.js">
 <link rel="preload" as="script" href="js/rack/rack-catalog.js">
 <link rel="preload" as="script" href="js/rack/rack-model.js">
+<link rel="preload" as="script" href="js/rack/rack-power.js">
 <link rel="preload" as="script" href="js/rack/rack-i18n.js">
 <link rel="preload" as="script" href="js/rack/rack-app.js">
 <!-- preload:end -->
@@ -72,6 +73,10 @@ input[type=text],input[type=number],input[type=search],select{border:1px solid v
 .rk-table tr.rk-hl td{background:rgba(245,158,11,.15)}
 .rk-bad-txt{color:var(--red);font-weight:600}
 .rk-warn-txt{color:var(--yellow)}
+.rk-tabs{margin:8px 0}
+#rk-pt-svg{overflow-x:auto}#rk-pt-svg svg{display:block}
+#rk-pt-warn li{margin:2px 0}#rk-pt-warn .rk-lv-info{color:var(--dim)}
+[data-rk-pt-sel]{cursor:pointer}
 .rk-tag{display:inline-block;font-size:.8em;padding:0 6px;border-radius:8px;background:rgba(245,158,11,.2)}
 #rk-cables{max-height:50vh;overflow:auto}
 #rk-power{overflow-x:auto}
@@ -131,7 +136,25 @@ a{color:var(--accent)}
       </div>
       <div class="msg" id="rk-msg" role="status"></div>
       <div class="notice bad" id="rk-warn" hidden></div>
+      <div class="rk-seg rk-tabs" role="tablist"><button type="button" class="btn" role="tab" data-rk-tab="rack" data-rk-i18n="rk.tab_rack"></button><button type="button" class="btn" role="tab" data-rk-tab="power" data-rk-i18n="rk.tab_power"></button></div>
       <p class="hint" id="rk-empty" data-rk-i18n="rk.empty"></p>
+      <div id="rk-tab-power" hidden>
+        <p class="hint" data-rk-i18n="rk.pt_hint"></p>
+        <div class="row">
+          <button type="button" class="btn btn-sm" id="rk-pt-psu-csv" data-rk-i18n="rk.pt_psu_csv"></button>
+          <button type="button" class="btn btn-sm" id="rk-pt-outlet-csv" data-rk-i18n="rk.pt_outlet_csv"></button>
+          <label class="hint"><span data-rk-i18n="rk.pt_nut_host"></span> <input type="text" id="rk-pt-nut-host" value="nut-server" maxlength="63" style="width:130px"></label>
+          <button type="button" class="btn btn-sm" id="rk-pt-nut" data-rk-i18n="rk.pt_nut"></button>
+        </div>
+        <ul id="rk-pt-warn"></ul>
+        <div id="rk-pt-svg"></div>
+        <h2 data-rk-i18n="rk.pt_ups_title"></h2>
+        <div id="rk-pt-ups"></div>
+        <h2 data-rk-i18n="rk.pt_pdu_title"></h2>
+        <div id="rk-pt-pdu"></div>
+        <details><summary data-rk-i18n="rk.pt_psu_title"></summary><div id="rk-pt-psu"></div></details>
+      </div>
+      <div id="rk-tab-rack">
       <div id="rk-racks"></div>
       <div id="rk-rack-form" hidden>
         <h2 data-rk-i18n="rk.rack_title"></h2>
@@ -158,6 +181,7 @@ a{color:var(--accent)}
         <div class="row"><span class="hint" id="rk-cables-sum"></span><button type="button" class="btn btn-sm" id="rk-cables-csv" data-rk-i18n="rk.cables_csv"></button></div>
         <p class="hint" data-rk-i18n="rk.cables_hint"></p>
         <div id="rk-cables"></div>
+      </div>
       </div>
       <p class="hint" data-rk-i18n="rk.note_art"></p>
     </section>
@@ -193,6 +217,7 @@ a{color:var(--accent)}
 <script src="js/rack/rack-draw.js"></script>
 <script src="js/rack/rack-catalog.js"></script>
 <script src="js/rack/rack-model.js"></script>
+<script src="js/rack/rack-power.js"></script>
 <script src="js/rack/rack-i18n.js"></script>
 <script src="js/rack/rack-app.js"></script>
 </body>
