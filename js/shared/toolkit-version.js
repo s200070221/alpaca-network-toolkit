@@ -3,8 +3,27 @@
 // 切換語言時呼叫 renderToolkitVersion(lang)。版本號＝GitHub Release tag，發版時只改這個檔案：
 // 把 TOOLKIT_VERSION 改成發版日期，CHANGELOG 最前面插入一筆（items 只寫 zhTW／en，其餘語言顯示 en）。
 (function () {
-  const TOOLKIT_VERSION = '2026.12.24';
+  const TOOLKIT_VERSION = '2026.12.30';
   const CHANGELOG = [
+    {
+      version: '2026.12.30',
+      items: {
+        zhTW: [
+          '新工具「機櫃設計器」：常見伺服器、儲存、交換器、防火牆、UPS 與電池箱的前後面板示意，拖曳排列與自動排位、預留 U 位；PDU A／B 兩路容量（N+N）、承重與重心、UPS 負載與電力拓樸；點面板上的埠建立接線，產生配線表、線標、電源線標籤、施工工單與驗收報告',
+          '機櫃設計器規劃與變更：單點故障總覽與故障影響、某型號每櫃還能放幾台、設計版本比較與異動工單（含需重插的線、變更後電力與重量）、與實際設定比對後套用',
+          '新工具「FC SAN zoning 工具」：解析並稽核 Brocade FOS zoning、產生 FOS／Cisco MDS zoning 與增量指令（附回復指令）、雙 fabric 路徑冗餘檢查、設定比較',
+          '跨工具串接：機櫃設計器與拓樸設計頁、交換器分析、交換器與防火牆設定產生器、FC SAN zoning 工具互相帶入；入口頁健檢報告加入機櫃與 FC SAN 摘要，拖放設計檔或工作區檔可選擇用哪個工具開啟',
+          '修正防火牆分析 BGP／Zone 檢視無法切換等問題',
+        ],
+        en: [
+          'New Rack Designer: front/rear views of common servers, storage, switches, firewalls, UPS units and battery packs; drag to arrange, auto-place and reserved U; PDU A/B (N+N) capacity, weight and center of gravity, UPS load and power topology; port-to-port cabling with cable lists, labels, power cord labels, work orders and acceptance reports',
+          'Rack Designer planning and changes: single point of failure overview and failure impact, how many more units of a model fit per rack, design version compare with change orders (cables to re-plug, power and weight after the change), and applying results of comparison with real configs',
+          'New FC SAN Zoning Tool: parse and audit Brocade FOS zoning, generate FOS / Cisco MDS zoning and incremental commands with rollback, dual-fabric path redundancy check and config compare',
+          'Cross-tool links: the Rack Designer works with the topology designer, switch analyzer, switch and firewall config generators and the FC SAN Zoning Tool; the hub health report adds rack and FC SAN summaries, and dropping a design or workspace file lets you choose which tool opens it',
+          'Fixes such as the firewall analyzer BGP / Zone view toggles not switching',
+        ],
+      },
+    },
     {
       version: '2026.12.24',
       items: {
