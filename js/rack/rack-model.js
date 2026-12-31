@@ -726,7 +726,10 @@
     if (!specOf(model)) return [];
     return R.racks.map(rk => {
       const X = JSON.parse(JSON.stringify({ racks: R.racks, items: R.items, cables: [] }));
-      const over = () => (!rackPower(X, rk.id).nnOk ? 'power' : rackWeight(X, rk.id).over ? 'kg' : '');
+      // UPS 負載超過 RackPower.OVER（80%）也算放不下（R11 B2）；rack-power.js 未載入時略過
+      const P = typeof window !== 'undefined' && window.RackPower;
+      const upsOver = () => !!P && P.rackTopo(X, rk).ups.some(u => u.rated && u.pct > P.OVER * 100);
+      const over = () => (!rackPower(X, rk.id).nnOk ? 'power' : rackWeight(X, rk.id).over ? 'kg' : upsOver() ? 'ups' : '');
       let n = 0, limit = over();
       while (!limit && n < FIT_MAX) {
         if (!placeItem(X, { rack: rk.id, model })) { limit = 'u'; break; }

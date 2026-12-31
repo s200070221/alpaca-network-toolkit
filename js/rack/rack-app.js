@@ -470,7 +470,7 @@
     return pw + '<br>' + kg + upsTxt + (p.single.length ? `<br><span class="rk-warn-txt">${esc(T('rk.single_psu', { n: p.single.length }))}</span>` : '');
   }
   // 容量試算（R10 N2）：選一個型號，列出每櫃還能再放幾台與限制原因（M.fitCount）
-  const FIT_L = { u: 'rk.fit_l_u', power: 'rk.fit_l_power', kg: 'rk.fit_l_kg', max: 'rk.fit_l_max' };
+  const FIT_L = { u: 'rk.fit_l_u', power: 'rk.fit_l_power', kg: 'rk.fit_l_kg', ups: 'rk.fit_l_ups', max: 'rk.fit_l_max' };
   function fillFitModels() {
     const sel = $('rk-fit-model'), cur = sel.value;
     sel.innerHTML = `<option value="">${esc(tr('rk.fit_pick'))}</option>` + C.CAT.filter(c => !c.side && Array.isArray(c.w) && c.w[1] > 0)
@@ -1107,7 +1107,7 @@
     window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
     document.addEventListener('keydown', onKey);
     if (typeof tkShortcuts === 'function') tkShortcuts({ search: ['#rk-cf-q'], extra: [['Ctrl / ⌘ + Z', 'undo'], ['Ctrl / ⌘ + Y', 'redo']] });
-    if (/[?&]demo=1(?:&|$)/.test(location.search)) { R = M.demo(); SEL_RACK = R.racks[0].id; render(); return; }
+    if (/[?&]demo=1(?:&|$)/.test(location.search)) { R = M.demo(); SEL_RACK = R.racks[0].id; saveSummary(); render(); return; }
     // 拓樸設計頁或交換器分析交來的設計檔（一次性 key）優先於草稿
     const ho = typeof tkHandoffScan === 'function' ? tkHandoffScan()[RACK_KEY] : null;
     if (ho) { try { localStorage.removeItem(RACK_KEY); } catch (e) {} if (typeof ho.text === 'string' && ho.text.length <= MAX_FILE && loadText(ho.text, true)) { UNDO = []; return; } }

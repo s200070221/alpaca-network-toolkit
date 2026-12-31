@@ -376,7 +376,8 @@
     if (!w) { try { localStorage.removeItem(RACK_KEY); } catch (e) {} say('sn.open_blocked', null, true); return; }
     try { w.opener = null; } catch (e) {}
   }
-  function loadDemo() { S = M.demo(); BASE = null; UNKNOWN = []; EXIST = { A: null, B: null }; $('sn-in').value = M.demoText(); runParse(); saveDraft(); render(); }
+  // ?demo=1（keep）不寫草稿，避免蓋掉使用者存的設計（R11 B1，同機櫃設計器）；健檢摘要由 runParse 寫入
+  function loadDemo(keep) { S = M.demo(); BASE = null; UNKNOWN = []; EXIST = { A: null, B: null }; $('sn-in').value = M.demoText(); runParse(); if (keep !== true) saveDraft(); render(); }
   function clearAll() {
     if ((S.hosts.length || S.targets.length || PARSED) && !confirm(tr('sn.clear_confirm'))) return;
     S = M.fresh(); BASE = null; PARSED = null; AUDIT = []; UNKNOWN = []; EXIST = { A: null, B: null }; DIFF = null; $('sn-in').value = ''; $('sn-old').value = ''; renderCompare(); MSG = null; saveDraft(); render(); renderMsg();
@@ -431,7 +432,7 @@
     $('sn-to-rack').addEventListener('click', toRack);
     if (typeof tkTbMenu === 'function') tkTbMenu();
     if (typeof tkShortcuts === 'function') tkShortcuts({ run: () => { if (TAB === 'parse') runParse(); }, search: ['#sn-q'] });
-    if (/[?&]demo=1(?:&|$)/.test(location.search)) { loadDemo(); setTab('parse'); return; }
+    if (/[?&]demo=1(?:&|$)/.test(location.search)) { loadDemo(true); setTab('parse'); return; }
     // 機櫃設計器交來的設計檔（一次性 key）優先於草稿
     const ho = typeof tkHandoffScan === 'function' ? tkHandoffScan()[SAN_KEY] : null;
     if (ho) {
