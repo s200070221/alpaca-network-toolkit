@@ -118,7 +118,7 @@ const EXTRA_TOOLS = [
   { id: 'cabling', icon: '🧵', color: '#a855f7', href: 'switch-config-parser.html?view=inventory', demo: 'switch-config-parser.html?demo=cabling', experimental: true },
   { id: 'designer', icon: '✏️', color: '#22c55e', href: 'topology-designer.html', demo: 'topology-designer.html?demo=1', experimental: true },
   { id: 'rack', icon: '🗄️', color: '#64748b', href: 'rack-designer.html', demo: 'rack-designer.html?demo=1', experimental: true },
-  { id: 'san', icon: '🧵', color: '#0ea5e9', href: 'fc-san-tool.html', demo: 'fc-san-tool.html?demo=1', experimental: true },
+  { id: 'san', icon: '💽', color: '#0ea5e9', href: 'fc-san-tool.html', demo: 'fc-san-tool.html?demo=1', experimental: true },
   { id: 'fwgen', icon: '🧱', color: '#ef4444', href: 'firewall-config-generator.html', demo: 'firewall-config-generator.html?demo=1', experimental: true },
   { id: 'intel', icon: '🛰️', color: '#f97316', href: 'threat-intel-builder.html' },
 ];

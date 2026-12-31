@@ -722,6 +722,13 @@
   // 容量試算（R10 N2）：每櫃在複本上反覆自動放入同一型號，直到放不下（u）、超過 N+N 容量（power）或承重（kg）；
   // 放入前已超過電力或承重的機櫃為 0 台；每櫃最多試 FIT_MAX 台（limit 'max'）
   const FIT_MAX = 99;
+  // 容量試算的目前用量（R11 O4）：可用 U（避開預留段）、N+N 與承重使用率、UPS 最高負載（沒有 UPS 為 null）
+  function fitNow(R, rk, P) {
+    let u = 0;
+    for (let i = 1; i <= rk.u; i++) if (fits(R, rk.id, i, 1, 'full') && !(rk.resv || []).some(x => i >= x.from && i <= x.to)) u++;
+    const pw = rackPower(R, rk.id), kg = rackWeight(R, rk.id), ups = P ? P.rackTopo(R, rk).ups.filter(x => x.rated) : [];
+    return { u, nn: pw ? pw.pct : 0, kg: kg ? kg.pct : 0, ups: ups.length ? Math.max(...ups.map(x => x.pct)) : null };
+  }
   function fitCount(R, model) {
     if (!specOf(model)) return [];
     return R.racks.map(rk => {
@@ -735,7 +742,7 @@
         if (!placeItem(X, { rack: rk.id, model })) { limit = 'u'; break; }
         limit = over(); if (!limit) n++;
       }
-      return { rack: rk.id, name: rk.name, n, limit: limit || 'max' };
+      return { rack: rk.id, name: rk.name, n, limit: limit || 'max', now: fitNow(R, rk, P) };
     });
   }
   // opt.names：除了對應主機，也以設備名稱對應（FC SAN 的主機、儲存與 FC 交換器沒有拓樸主機名稱）

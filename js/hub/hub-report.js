@@ -338,7 +338,7 @@ function renderHealthSummary() {
   if (sn) {
     const row = document.createElement('div');
     row.className = 'recent-anon-item'; row.setAttribute('data-hs-san', String(sn.zones));
-    row.textContent = '🧵 ' + _hsSanOver(sn);
+    row.textContent = '💽 ' + _hsSanOver(sn);
     box.appendChild(row);
   }
   // 情資清單過期（XN258）：只是提醒，不影響下載／清除按鈕

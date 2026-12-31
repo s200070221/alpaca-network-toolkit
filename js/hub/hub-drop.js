@@ -147,7 +147,7 @@ function _openSanZoning(text) {
 }
 // 設計檔交給拓樸設計、機櫃設計或 FC SAN（R10 B2）：一次性交接 key {ts,text}，與各工具之間互送相同
 const _DESIGN_TARGETS = [['topo', 'topology-designer.html', '_netAnalyzer_design', '🧭', 'activity.tool_topology_designer'],
-  ['rack', 'rack-designer.html', '_netAnalyzer_rack', '🗄️', 'activity.tool_rack_designer'], ['san', 'fc-san-tool.html', '_netAnalyzer_san', '🧵', 'activity.tool_fc_san_tool']];
+  ['rack', 'rack-designer.html', '_netAnalyzer_rack', '🗄️', 'activity.tool_rack_designer'], ['san', 'fc-san-tool.html', '_netAnalyzer_san', '💽', 'activity.tool_fc_san_tool']];
 const _designTargets = k => _DESIGN_TARGETS.filter(d => k[d[0]]);
 function _openDesignIn(target, text) {
   const d = _DESIGN_TARGETS.find(x => x[0] === target); if (!d) return;
@@ -222,7 +222,7 @@ function _showDropResult(name, detected, text, entry) {
   } else if (isFosZoning(text)) {
     chip.textContent = tr('drop.san_found');
     chip.removeAttribute('data-drop-kind');
-    actions.innerHTML = `<button class="da-primary" type="button" id="drop-san-open">🧵 ${_glEsc(tr('drop.san_open'))}</button>`;
+    actions.innerHTML = `<button class="da-primary" type="button" id="drop-san-open">💽 ${_glEsc(tr('drop.san_open'))}</button>`;
     document.getElementById('drop-san-open').addEventListener('click', () => _openSanZoning(text));
     manualBtn.textContent = tr('drop.manual');
     manualBtn.style.display = '';

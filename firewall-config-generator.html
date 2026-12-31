@@ -47,6 +47,10 @@ td .w-l{min-width:200px}
 .fg-mcount{display:block;font-size:11px;color:var(--text-dim);margin-top:2px}
 td select[data-k=kind]{min-width:130px}
 #fg-model{max-width:min(360px,100%)}
+/* 型號篩選框與「型號」放同一行，標籤高度與旁邊欄位一致（R11 O2） */
+label.fg-model-lbl{flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:6px;width:min(360px,100%)}
+.fg-model-lbl>select{flex:1 0 100%}
+.fg-model-lbl .tk-sel-filter{flex:0 1 150px;margin:0;padding:0 6px;height:18px;font-size:11px}
 [hidden]{display:none!important}
 .msg{min-height:1.4em;font-size:13px;color:var(--green)}
 .msg.bad{color:var(--red)}
@@ -120,7 +124,7 @@ select.bad-port{border-color:var(--red);color:var(--red)}
     <div class="row">
       <label><span data-fg-i18n="fg.hostname"></span><input class="txt" id="fg-host" autocomplete="off"></label>
       <label><span data-fg-i18n="fg.target"></span><select id="fg-target"></select></label>
-      <label><span data-fg-i18n="fg.model"></span><select id="fg-model"></select></label>
+      <label class="fg-model-lbl"><span data-fg-i18n="fg.model"></span><select id="fg-model"></select></label>
     </div>
     <div id="fg-ports"></div>
   </section>

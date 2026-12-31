@@ -476,12 +476,13 @@
     sel.innerHTML = `<option value="">${esc(tr('rk.fit_pick'))}</option>` + C.CAT.filter(c => !c.side && Array.isArray(c.w) && c.w[1] > 0)
       .map(c => `<option value="${esc(c.id)}"${c.id === cur ? ' selected' : ''}>${esc(c.vendor + ' ' + c.name + ' (' + c.u + 'U)')}</option>`).join('');
   }
+  const fitNowTxt = w => tkJoin([T('rk.fit_now_u', { n: w.u }), T('rk.fit_now_nn', { p: w.nn }), T('rk.fit_now_kg', { p: w.kg })].concat(w.ups == null ? [] : [T('rk.fit_now_ups', { p: w.ups })]));
   function renderFit() {
     const m = $('rk-fit-model').value, box = $('rk-fit');
     if (!m || !R.racks.length) { box.innerHTML = ''; return; }
     const rows = M.fitCount(R, m);
-    box.innerHTML = `<table class="rk-table"><thead><tr><th>${esc(tr('rk.pw_rack'))}</th><th>${esc(tr('rk.fit_n'))}</th><th>${esc(tr('rk.fit_limit'))}</th></tr></thead><tbody>`
-      + rows.map(r => `<tr data-rk-fit="${esc(r.rack)}"><td>${esc(r.name)}</td><td${r.n ? '' : ' class="rk-bad-txt"'}>${r.limit === 'max' ? '≥ ' : ''}${r.n}</td><td>${esc(tr(FIT_L[r.limit]))}</td></tr>`).join('') + '</tbody></table>';
+    box.innerHTML = `<table class="rk-table"><thead><tr><th>${esc(tr('rk.pw_rack'))}</th><th>${esc(tr('rk.fit_n'))}</th><th>${esc(tr('rk.fit_limit'))}</th><th>${esc(tr('rk.fit_now'))}</th></tr></thead><tbody>`
+      + rows.map(r => `<tr data-rk-fit="${esc(r.rack)}"><td>${esc(r.name)}</td><td${r.n ? '' : ' class="rk-bad-txt"'}>${r.limit === 'max' ? '≥ ' : ''}${r.n}</td><td>${esc(tr(FIT_L[r.limit]))}</td><td class="hint">${esc(fitNowTxt(r.now))}</td></tr>`).join('') + '</tbody></table>';
   }
   function renderPower() {
     const wrap = $('rk-power-wrap'); wrap.hidden = !R.racks.length; if (!R.racks.length) return;
@@ -626,7 +627,7 @@
       d.racks.added.map(n => [tr('rk.ver_rack_added'), 'rk-ok-txt', b(n)]));
     box.innerHTML = `<h2>${esc(tr('rk.ver_title'))}</h2><p>${esc(T('rk.ver_sum', { file: VER.name, added: d.added.length, removed: d.removed.length, moved: d.moved.length, changed: d.changed.length, ca: d.cabAdded.length, cr: d.cabRemoved.length, rk: d.racks.added.length + d.racks.removed.length + d.racks.changed.length }))}`
       + (d.total ? ` <button type="button" class="btn btn-sm primary" data-rk-ver-wo>${esc(tr('rk.ver_wo'))}</button>` : '') + ` <button type="button" class="btn btn-sm" data-rk-ver-close>${esc(tr('rk.imp_clear'))}</button></p>`
-      + (rows.length ? `<table class="rk-table"><tbody>${rows.map(r => `<tr><td class="${r[1]}">${esc(r[0])}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>` : `<p class="hint">${esc(tr('rk.ver_same'))}</p>`)
+      + (rows.length ? `<table class="rk-table rk-ver-tbl"><tbody>${rows.map(r => `<tr><td class="${r[1]}">${esc(r[0])}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>` : `<p class="hint">${esc(tr('rk.ver_same'))}</p>`)
       + loadTable(M.loadDiff(VER.R, R));
   }
   // 異動工單：先拆（移除設備、拆線）→ 搬移與換型號 → 新增設備 → 新接線
