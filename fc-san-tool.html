@@ -52,6 +52,8 @@ input[type=text],input[type=number],input[type=search],select{border:1px solid v
 .sn-tabs .btn{border-radius:0}.sn-tabs .btn:first-child{border-radius:6px 0 0 6px}.sn-tabs .btn:last-child{border-radius:0 6px 6px 0}
 textarea{width:100%;border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:6px;padding:6px 8px;font:12px/1.5 var(--tk-mono);min-width:0}
 #sn-in{min-height:180px}
+/* zone 劃分方式選項較長，依內容寬度顯示（R13 B2） */
+.sn-form label.sn-wide{grid-column:span 2}
 /* zoning 內容不自動換行（R12 O2），長的 cfg 成員列以橫向捲動檢視 */
 #sn-in,#sn-old{white-space:pre;overflow-x:auto;overflow-wrap:normal}
 .sn-cards{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
@@ -164,7 +166,7 @@ a{color:var(--accent)}
       <h2 data-sn-i18n="sn.fab_title"></h2>
       <div id="sn-fabrics"></div>
       <div class="sn-form">
-        <label><span data-sn-i18n="sn.style"></span><select id="sn-style"></select></label>
+        <label class="sn-wide"><span data-sn-i18n="sn.style"></span><select id="sn-style"></select></label>
         <label><span data-sn-i18n="sn.pattern"></span><input type="text" id="sn-pattern" maxlength="64" spellcheck="false"></label>
         <label class="sn-chk"><input type="checkbox" id="sn-portname" checked> <span data-sn-i18n="sn.portname"></span></label>
       </div>

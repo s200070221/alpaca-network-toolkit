@@ -18,6 +18,8 @@
   let EXIST = { A: null, B: null }, INC = { A: true, B: true }, DIFF = null;
   // 訊息存 key 與參數（parts＝[[key, 參數], …]），切換語言時依新語言重組
   const say = (k, p, bad) => { MSG = { parts: [[k, p]], bad: !!bad }; renderMsg(); };
+  // 接線帶入（R13 B3）：只列不為 0 的項目
+  const cabPart = (p, i) => (p && i ? ['sn.rack_cables', { p, i }] : p ? ['sn.rack_ports', { p }] : i ? ['sn.rack_isl', { i }] : null);
   const sayParts = (parts, bad) => { MSG = { parts: parts.filter(Boolean), bad: !!bad }; };
   // 入口頁健檢摘要（R10 N1）：內容沒變不重寫，沒有解析結果也沒有主機時移除
   const SUM_KEY = '_netAnalyzer_sanSummary'; let sumLast = null;
@@ -354,10 +356,10 @@
       const p = M.parseSan(o.san); S = p.S;
       // 機櫃後來新增的伺服器、儲存也帶進來
       const add = o.rack ? M.fromRack(o.rack, S) : { hosts: 0, targets: 0 };
-      sayParts([['sn.loaded', { h: S.hosts.length, t: S.targets.length }], add.hosts + add.targets && ['sn.rack_added', { h: add.hosts, t: add.targets }], (add.ports || add.isl) && ['sn.rack_cables', { p: add.ports, i: add.isl }], p.skipped && ['sn.parsed_skip', { n: p.skipped }]]);
+      sayParts([['sn.loaded', { h: S.hosts.length, t: S.targets.length }], add.hosts + add.targets && ['sn.rack_added', { h: add.hosts, t: add.targets }], cabPart(add.ports, add.isl), p.skipped && ['sn.parsed_skip', { n: p.skipped }]]);
     } else if (o.rack) {
       const r = M.fromRack(o.rack); S = r.S;
-      sayParts([['sn.from_rack', { h: r.hosts, t: r.targets, s: r.switches }], (r.ports || r.isl) && ['sn.rack_cables', { p: r.ports, i: r.isl }]]);
+      sayParts([['sn.from_rack', { h: r.hosts, t: r.targets, s: r.switches }], cabPart(r.ports, r.isl)]);
     } else { S = M.fresh(); say(handoff ? 'sn.from_rack_none' : 'sn.load_none'); }
     saveDraft(); setTab('gen'); renderMsg();
     return true;

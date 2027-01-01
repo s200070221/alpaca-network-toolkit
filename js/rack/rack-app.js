@@ -909,9 +909,11 @@
   // 列印：前、後視圖各放一張圖（列印樣式只顯示 #rk-print）
   function printAll() {
     if (!R.racks.length) return;
-    $('rk-print').innerHTML = `<div class="rk-print-page">${allSvg(true, 'front')}</div><div class="rk-print-page">${allSvg(true, 'rear')}</div>`;
-    window.print();
+    fillPrint(); window.print();
   }
+  // 瀏覽器直接列印（Ctrl+P）時也先填入前、後視圖（R13 B1），否則列印樣式只剩空白的 #rk-print
+  function fillPrint() { $('rk-print').innerHTML = R.racks.length ? `<div class="rk-print-page">${allSvg(true, 'front')}</div><div class="rk-print-page">${allSvg(true, 'rear')}</div>` : ''; }
+  window.addEventListener('beforeprint', fillPrint);
   function clearAll() { if (!confirm(tr('rk.clear_confirm'))) return; push(); R = { racks: [], items: [] }; BASE = null; SEL = null; SEL_RACK = null; MSG = null; IMP = null; changed(); }
   function loadDemo() { push(); R = M.demo(); BASE = null; SEL = null; SEL_RACK = R.racks[0].id; MSG = null; IMP = null; changed(); }
 
