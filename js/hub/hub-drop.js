@@ -222,6 +222,9 @@ function _showDropResult(name, detected, text, entry) {
   } else if (isFosZoning(text)) {
     chip.textContent = tr('drop.san_found');
     chip.removeAttribute('data-drop-kind');
+    // 與設計檔相同：zoning 不是靠廠牌偵測規則判斷，隱藏「顯示判斷依據」（R12 B2）
+    if (dt) dt.style.display = 'none';
+    { const dp = document.getElementById('drop-debug-panel'); if (dp) dp.classList.remove('open'); }
     actions.innerHTML = `<button class="da-primary" type="button" id="drop-san-open">💽 ${_glEsc(tr('drop.san_open'))}</button>`;
     document.getElementById('drop-san-open').addEventListener('click', () => _openSanZoning(text));
     manualBtn.textContent = tr('drop.manual');

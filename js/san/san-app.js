@@ -41,7 +41,9 @@
     if (window.renderToolkitVersion) window.renderToolkitVersion(lang);
   }
   function setLang(l) { lang = l; saveLangPref(l); fillStatic(); render(); renderCompare(); renderMsg(); }
-  function renderMsg() { const el = $('sn-msg'); el.textContent = MSG ? MSG.parts.map(x => T(x[0], x[1])).join(tkSep()) : ''; el.classList.toggle('bad', !!(MSG && MSG.bad)); }
+  // 各段都是完整句子（R12 B1）：以句號分開，英文每句首字大寫
+  const sentSep = () => (/^(zh|ja)/i.test(document.documentElement.lang || '') ? '\u3002' : '. ');
+  function renderMsg() { const el = $('sn-msg'); el.textContent = MSG ? MSG.parts.map(x => { const s = T(x[0], x[1]); return s.charAt(0).toUpperCase() + s.slice(1); }).join(sentSep()) : ''; el.classList.toggle('bad', !!(MSG && MSG.bad)); }
 
   // ── 解析分頁 ──
   function runParse() {

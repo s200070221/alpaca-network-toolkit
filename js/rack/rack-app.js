@@ -774,7 +774,7 @@
       + (fs ? `<th>${esc(T('rk.acc_cap_fit', { model: fs.vendor + ' ' + fs.name }))}</th>` : '') + '</tr>'
       + R.racks.map(rk => { const w = M.fitNow(R, rk, P), f = fit.find(x => x.rack === rk.id);
         return `<tr><td>${esc(rk.name)}</td><td>${w.u}</td><td class="${w.nn > 100 ? 'bad' : ''}">${w.nn}%</td><td class="${w.kg > 100 ? 'bad' : ''}">${w.kg}%</td><td class="${w.ups > 80 ? 'warn' : ''}">${w.ups == null ? '—' : w.ups + '%'}</td>`
-          + (fs ? `<td class="${f && f.n ? '' : 'bad'}">${f ? (f.limit === 'max' ? '≥ ' : '') + f.n + tkSep() + esc(tr(FIT_L[f.limit])) : '—'}</td>` : '') + '</tr>'; }).join('') + '</table>';
+          + (fs ? `<td class="${f && f.n ? '' : 'bad'}">${f ? (f.limit === 'max' ? '≥ ' : '') + f.n + esc(tkParen(tr(FIT_L[f.limit]))) : '—'}</td>` : '') + '</tr>'; }).join('') + '</table>';
     const ups = pT.racks.flatMap(r => r.ups.map(u => ({ rack: r.name, u })));
     if (ups.length) body += `<h2>${esc(tr('rk.acc_ups'))}</h2><table>${th(['rk.pw_rack', 'rk.acc_ups_name', 'rk.acc_ups_rated', 'rk.acc_ups_pct'])}`
       + ups.map(x => `<tr><td>${esc(x.rack)}</td><td>${esc(x.u.name)}</td><td>${x.u.rated} W</td><td class="${x.u.pct > 100 ? 'bad' : x.u.pct > 80 ? 'warn' : 'ok'}">${x.u.pct}%</td></tr>`).join('') + '</table>';

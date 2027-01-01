@@ -158,7 +158,8 @@ function _hsRackLines(k) {
   if (k.kgBad.length) L.push('- ' + tr('hs.rack_kg').replace('{list}', k.kgBad.join(tr('hs.sep'))));
   if (k.upsHigh.length) L.push('- ' + tr('hs.rack_ups').replace('{list}', k.upsHigh.map(u => `${u.name} ${u.pct}%`).join(tr('hs.sep'))));
   if (k.single) L.push('- ' + tr('hs.rack_single').replace('{n}', k.single));
-  if (k.freeU != null && k.tight) L.push('- ' + tr('hs.rack_cap').replace('{u}', k.freeU).replace('{rack}', k.tight.name).replace('{p}', k.tight.pct)
+  // 全部機櫃 N+N 都是 0% 時只列可用 U（R12 B4）
+  if (k.freeU != null && k.tight) L.push('- ' + (k.tight.pct > 0 ? tr('hs.rack_cap').replace('{rack}', k.tight.name).replace('{p}', k.tight.pct) : tr('hs.rack_cap_u')).replace('{u}', k.freeU)
     + (k.upsMax != null ? tr('hs.sep') + tr('hs.rack_cap_ups').replace('{p}', k.upsMax) : ''));
   // 施工進度（RK9 N5）：有接線且尚未全部測完才列
   if (k.cables && k.cabTested < k.cables) L.push('- ' + tr('hs.rack_prog').replace('{d}', k.cabDone).replace('{t}', k.cabTested).replaceAll('{n}', k.cables));
