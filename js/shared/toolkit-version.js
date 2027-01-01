@@ -3,8 +3,23 @@
 // 切換語言時呼叫 renderToolkitVersion(lang)。版本號＝GitHub Release tag，發版時只改這個檔案：
 // 把 TOOLKIT_VERSION 改成發版日期，CHANGELOG 最前面插入一筆（items 只寫 zhTW／en，其餘語言顯示 en）。
 (function () {
-  const TOOLKIT_VERSION = '2026.12.30';
+  const TOOLKIT_VERSION = '2027.01.01';
   const CHANGELOG = [
+    {
+      version: '2027.01.01',
+      items: {
+        zhTW: [
+          '機櫃設計器：容量試算結果可一鍵放入設備；版本比較可只列印需要重插的線標；驗收報告加入各櫃剩餘容量；入口頁健檢報告顯示機櫃剩餘 U 數與電力最吃緊的機櫃',
+          '修正機櫃設計器用瀏覽器直接列印時整頁空白、FC SAN 工具選單截斷與訊息顯示 0 條 ISL、型號篩選框搶走型號選單標籤等問題',
+          '介面調整：防火牆總覽「先處理」清單、情資整理頁手機版頁首、log 問題清單分類欄、機櫃型錄篩選與手機版機櫃圖、FC SAN 輸入框不自動換行',
+        ],
+        en: [
+          'Rack Designer: place the units from a capacity check in one click; print only the cable labels to re-plug from a version compare; acceptance report adds remaining capacity per rack; hub health report shows free rack U and the rack with the tightest power',
+          'Fixed a blank page when printing the Rack Designer from the browser, a truncated select and a "0 ISLs" message in the FC SAN tool, and the model filter box taking over the model select label',
+          'UI tweaks: firewall overview priority list, threat intel page header on mobile, log issue list category column, rack catalog filters and rack drawing on mobile, FC SAN input without line wrapping',
+        ],
+      },
+    },
     {
       version: '2026.12.30',
       items: {
