@@ -250,7 +250,8 @@
     $('sn-out').innerHTML = S.fabrics.map((f, i) => {
       const o = outFor(f), g = o.g;
       const head = `<h2>Fabric ${esc(f.id)}${f.switch ? ' — ' + esc(f.switch) : ''}${esc(tkParen(f.vendor === 'mds' ? 'Cisco MDS' : 'Brocade FOS'))}</h2>`;
-      const skip = g.plan.skipped ? `<p class="hint">${esc(T('sn.out_skip', { n: g.plan.skipped }))}</p>` : '';
+      const skip = (g.plan.skipped ? `<p class="hint">${esc(T('sn.out_skip', { n: g.plan.skipped }))}</p>` : '')
+        + (g.plan.renamed && g.plan.renamed.length ? `<p class="hint">${esc(T('sn.out_renamed', { names: tkJoin(g.plan.renamed.slice(0, 5)) }))}</p>` : '');
       if (g.errors.length) return `<div>${head}${skip}${g.errors.slice(0, 20).map(e => `<p class="sn-err">${esc(T('sn.e_' + e.code, { name: e.name }))}</p>`).join('')}</div>`;
       const incBox = EXIST[f.id] ? `<label class="hint sn-noprint"><input type="checkbox" data-sn-inc="${esc(f.id)}"${INC[f.id] ? ' checked' : ''}> ${esc(tr('sn.inc_use'))}</label>` : '';
       const mds = f.vendor === 'mds' ? `<p class="hint">${esc(tr('sn.mds_note'))}</p>` : '';

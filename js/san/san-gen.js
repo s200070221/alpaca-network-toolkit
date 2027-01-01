@@ -15,6 +15,12 @@
     if (!/^[A-Za-z]/.test(n)) n = (prefix || 'z') + '_' + n;
     return n.slice(0, 64).replace(/_+$/, '') || (prefix || 'z');
   }
+  // 別名＝清過的名稱＋fabric 後綴（R15 B1／B2）：先清名稱再接後綴，非英數名稱不會只剩後綴，截斷時保留後綴
+  function aliasName(base, suffix, prefix) {
+    const b = cleanName(base, prefix).slice(0, 63 - suffix.length).replace(/_+$/, '');
+    return b + '_' + suffix;
+  }
+  const NON_FOS = /[^A-Za-z0-9_$^-]/;
   // 避免重名（不分大小寫；FOS 名稱比對分大小寫，但同名只差大小寫容易混淆）
   function uniq(name, used) {
     let n = name, i = 2;
@@ -36,12 +42,13 @@
       if (seenW.has(n)) { errors.push({ code: 'dup_wwn', name: who + ' / ' + seenW.get(n) }); return null; }
       seenW.set(n, who); return n;
     };
-    const hosts = []; let skipped = 0;
+    const hosts = [], renamed = []; let skipped = 0;
     (Array.isArray(o.hosts) ? o.hosts : []).forEach(h => {
       if (!h || !String(h.name || '').trim()) return;
       const w = String((fab === 'A' ? h.wwpnA : h.wwpnB) || '').trim(); if (!w) { skipped++; return; }
       const wwn = wwnOk(w, h.name); if (!wwn) return;
-      const name = uniq(cleanName(h.name + '_' + fl, 'h'), used);
+      const name = uniq(aliasName(h.name, fl, 'h'), used);
+      if (NON_FOS.test(String(h.name).trim())) renamed.push(String(h.name).trim());
       aliases.push({ name, wwn, role: 'host' }); hosts.push({ host: cleanName(h.name, 'h'), alias: name });
     });
     const targets = [];
@@ -51,10 +58,10 @@
       (Array.isArray(fab === 'A' ? t.portsA : t.portsB) ? (fab === 'A' ? t.portsA : t.portsB) : []).forEach((p, i) => {
         const w = String((p && typeof p === 'object' ? p.wwpn : p) || '').trim(); if (!w) return;
         const wwn = wwnOk(w, t.name + ' #' + (i + 1)); if (!wwn) return;
-        const name = uniq(cleanName(t.name + '_' + fl + i, 't'), used);
+        const name = uniq(aliasName(t.name, fl + i, 't'), used);
         aliases.push({ name, wwn, role: 'target' }); ports.push({ alias: name, idx: i });
       });
-      if (ports.length) targets.push({ target: cleanName(t.name, 't'), ports });
+      if (ports.length) { targets.push({ target: cleanName(t.name, 't'), ports }); if (NON_FOS.test(String(t.name).trim())) renamed.push(String(t.name).trim()); }
     });
     if (!hosts.length) errors.push({ code: 'no_hosts', name: fab });
     if (!targets.length) errors.push({ code: 'no_targets', name: fab });
@@ -70,7 +77,7 @@
       });
     }));
     if (hosts.length * targets.reduce((n, t) => n + (style === 'sist' ? t.ports.length : 1), 0) > MAX_ZONES) errors.push({ code: 'too_many', name: String(MAX_ZONES) });
-    return { fabric: fab, cfgName: cfgName ? cleanName(cfgName, 'cfg') : '', aliases, zones, errors, skipped };
+    return { fabric: fab, cfgName: cfgName ? cleanName(cfgName, 'cfg') : '', aliases, zones, errors, skipped, renamed: renamed.slice(0, 20) };
   }
 
   const q = s => '"' + s + '"';
