@@ -230,7 +230,7 @@ input[type=file]{display:none}
 .sort-btn.active{color:var(--accent);border-color:var(--accent);background:rgba(0,200,240,.08)}
 
 /* Table */
-.tbl-wrap{flex:1;overflow:auto}
+.tbl-wrap{flex:1;overflow:auto;background:var(--surface)}   /* 表格區底色，背景圖案不穿過表格（R15 O3） */
 /* 分頁內容容器可捲動：原本 overflow:hidden，稽核／SNMP／VLAN 矩陣／DHCP／總覽等多區塊頁面
    超出視窗高度的內容被裁掉或互相重疊。除單一表格頁直接放在容器下的 .tbl-wrap（維持表格內
    捲動、保留最小高度）外，其他區塊一律不壓縮，改由整頁捲動 */

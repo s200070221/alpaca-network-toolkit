@@ -68,6 +68,7 @@ input[type=text],input[type=number],input[type=search],select{border:1px solid v
 .rk-sel-img svg{display:block;width:100%;height:auto;margin:4px 0}
 #rk-cat{max-height:70vh;overflow:auto;display:flex;flex-direction:column;gap:10px;margin-top:8px}
 /* 型錄廠牌篩選：標籤在上、選單滿寬（R14 O1，同設備接線表單） */
+.rk-cat-filters{display:flex;flex-direction:column;gap:6px}#rk-kind{width:100%}   /* 型錄篩選整欄上下排列（R15 O1） */
 #rk-swv-wrap,#rk-fwv-wrap{display:flex;flex-direction:column;gap:2px}#rk-swv-wrap[hidden],#rk-fwv-wrap[hidden]{display:none}#rk-swv,#rk-fwv{width:100%}
 .rk-cat-item{border:1px solid var(--border);border-radius:6px;padding:6px 8px}
 .rk-cat-head{display:flex;flex-direction:column}
@@ -82,7 +83,7 @@ input[type=text],input[type=number],input[type=search],select{border:1px solid v
 .rk-tabs{margin:8px 0;max-width:100%;overflow-x:auto}
 #rk-pt-svg{overflow-x:auto}#rk-pt-svg svg{display:block}
 #rk-pt-warn li{margin:2px 0}.rk-lv-info{color:var(--dim)}.rk-ok-txt{color:var(--green);font-weight:600}#rk-cmp:not([hidden]),#rk-ver:not([hidden]){margin:18px 0}.rk-ver-tbl td:first-child{white-space:nowrap;width:1%}
-.rk-port{cursor:crosshair}.rk-port:hover{stroke:#38bdf8;stroke-width:1.2}.rk-mono{font-family:var(--tk-mono);font-size:12px}#rk-ad-cross li{margin:2px 0}.rk-lv{font-size:11px;font-weight:600;margin-right:6px}.rk-prog{font-size:11px;white-space:nowrap;margin-right:6px}#rk-ad-cross .rk-ad-go{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline dotted}#rk-ad-cross .rk-lv-info{color:var(--dim)}.rk-ad-dev{margin:4px 0;border:1px solid var(--border);border-radius:6px;padding:4px 8px}.rk-ad-pre{white-space:pre-wrap;font-family:var(--tk-mono);font-size:12px;margin:6px 0}
+.rk-port{cursor:crosshair}.rk-port:hover{stroke:#38bdf8;stroke-width:1.2}.rk-mono{font-family:var(--tk-mono);font-size:12px}#rk-ad-cross li{margin:2px 0;display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}#rk-ad-cross li>.rk-lv{margin-right:0;flex-shrink:0}#rk-ad-cross li>.rk-ad-go,#rk-ad-cross li>span:not(.rk-lv){flex:1 1 0;min-width:0}   /* 等級在左、內容在右折行（R15 O2） */.rk-lv{font-size:11px;font-weight:600;margin-right:6px}.rk-prog{font-size:11px;white-space:nowrap;margin-right:6px}#rk-ad-cross .rk-ad-go{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline dotted}#rk-ad-cross .rk-lv-info{color:var(--dim)}.rk-ad-dev{margin:4px 0;border:1px solid var(--border);border-radius:6px;padding:4px 8px}.rk-ad-pre{white-space:pre-wrap;font-family:var(--tk-mono);font-size:12px;margin:6px 0}
 [data-rk-pt-sel]{cursor:pointer}
 .rk-tag{display:inline-block;font-size:.8em;padding:0 6px;border-radius:8px;background:rgba(245,158,11,.2)}
 #rk-cables{max-height:50vh;overflow:auto}
@@ -258,7 +259,7 @@ a{color:var(--accent)}
       </section>
       <section class="card">
         <h2 data-rk-i18n="rk.catalog"></h2>
-        <div class="row">
+        <div class="rk-cat-filters">
           <select id="rk-kind" aria-label="Type"></select>
           <label class="hint" id="rk-swv-wrap"><span data-rk-i18n="rk.sw_vendor"></span> <select id="rk-swv"></select></label>
           <label class="hint" id="rk-fwv-wrap"><span data-rk-i18n="rk.fw_vendor"></span> <select id="rk-fwv"></select></label>

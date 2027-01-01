@@ -179,7 +179,7 @@ input[type=file]{display:none}
 .tbar-right{margin-left:auto;display:flex;gap:6px;align-items:center}
 .filter-sel{background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:5px 8px;color:var(--text-dim);font-size:11px;outline:none;cursor:pointer;font-family:var(--tk-font);}
 .filter-sel:focus{border-color:var(--accent)}
-.tbl-wrap{flex:1;overflow:auto}
+.tbl-wrap{flex:1;overflow:auto;background:var(--surface)}   /* 表格區底色，背景圖案不穿過表格（R15 O3） */
 .data-tbl{width:100%;border-collapse:collapse;font-size:12px}
 /* 規則表 IPv4（第 7、10 欄）／IPv6（第 8、11 欄）拆欄沒有差異時隱藏（UX73，fwPolicyHideCols） */
 #tbl-wrap[data-hide-cols~="v4"] .data-tbl tr>:nth-child(7),#tbl-wrap[data-hide-cols~="v4"] .data-tbl tr>:nth-child(10),
