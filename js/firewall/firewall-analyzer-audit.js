@@ -2536,11 +2536,12 @@ function buildPriorityHtml(items, limit, title) {
     items.slice(0, limit || 5).forEach(i => {
       const sevPill = pill(tr(i.sev === 'crit' ? 'audit.risk_high' : 'audit.risk_mid'), i.sev === 'crit' ? 'p-deny' : 'p-warn');
       const sub = i.parts ? i.parts.map(x => x.label).join(' ＋ ') : '';
-      const cve = i.cves && i.cves.length ? ' <span class="mono" style="font-size:11px;color:var(--text-dim)">' + i.cves.map(esc).join(', ') + '</span>' + fwCveMore(i) : '';
-      h += `<li data-prio-key="${esc(i.key)}" style="margin:4px 0;font-size:12px">${sevPill} ${esc(i.label)}${i.parts ? '' : ' <span style="color:var(--text-dim)">(' + esc(String(i.count)) + ')</span>'}${cve}` +
+      // CVE 清單放在下方小字（R13 O1：原本接在標題後，5 個 CVE 會把「前往」擠到單獨一行）
+      const cve = i.cves && i.cves.length ? '<div class="mono" style="font-size:11px;color:var(--text-dim)">' + i.cves.map(esc).join(', ') + fwCveMore(i) + '</div>' : '';
+      h += `<li data-prio-key="${esc(i.key)}" style="margin:4px 0;font-size:12px">${sevPill} ${esc(i.label)}${i.parts ? '' : ' <span style="color:var(--text-dim)">(' + esc(String(i.count)) + ')</span>'}` +
         // 「前往」放在標題同一行，合併項目的說明小字在下方（UX91：原本按鈕被擠到說明之後單獨一行）
         ` <button class="btn btn-ghost btn-sm" data-prio-go="${esc(i.target)}" style="margin-left:6px">${esc(tr('prio.go'))}</button>` +
-        (sub ? `<div style="font-size:11px;color:var(--text-dim)">${esc(sub)}</div>` : '') + '</li>';
+        cve + (sub ? `<div style="font-size:11px;color:var(--text-dim)">${esc(sub)}</div>` : '') + '</li>';
     });
     return h + '</ol></div>';
   }

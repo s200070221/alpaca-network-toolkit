@@ -37,6 +37,8 @@ td.url{max-width:240px}
 td.url a,td.url .hint{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .btn{white-space:nowrap}
 .lang-bar{display:inline-flex;gap:4px}
+/* 頁首右側控制項收成一組，手機寬度整組換到標題下方（R13 O2，同防火牆設定產生器 .fg-hdr） */
+.ti-hdr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .st-ok{color:var(--green)}.st-fail{color:var(--red)}.st-wait{color:var(--dim)}
 .tag{display:inline-block;padding:0 6px;border-radius:10px;background:var(--chip);font-size:12px}
@@ -76,10 +78,12 @@ a{color:var(--accent)}
 <body>
 <header>
   <div class="tk-hdr-brand"><span class="tk-hdr-icon" aria-hidden="true">🛰️</span><div class="tk-hdr-text"><h1 id="t-title"></h1><p class="tk-hdr-sub" id="t-sub"></p></div></div>
-  <span class="lang-bar" id="lang-bar"><span id="t-lang" class="sr-only"></span></span>
-  <select id="lang-sel"></select>
-  <button type="button" id="theme-btn">🌙</button>
-  <a href="log-analyzer.html" id="t-back"></a>
+  <div class="ti-hdr">
+    <span class="lang-bar" id="lang-bar"><span id="t-lang" class="sr-only"></span></span>
+    <select id="lang-sel"></select>
+    <button type="button" id="theme-btn">🌙</button>
+    <a href="log-analyzer.html" id="t-back"></a>
+  </div>
 </header>
 <main>
   <section class="card">
