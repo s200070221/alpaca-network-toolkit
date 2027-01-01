@@ -51,8 +51,12 @@
   // 機櫃健檢摘要（RK8 N6）：給入口頁健檢報告，只有機櫃／設備名稱與數量，不含設計原文
   function health(R) {
     if (!R || !R.racks.length) return null;
-    const nnBad = [], kgBad = [], upsHigh = []; let single = 0;
+    const nnBad = [], kgBad = [], upsHigh = []; let single = 0, freeU = 0, tight = null, upsMax = null;
     R.racks.forEach(rk => {
+      // 剩餘容量（R11 N2）：可用 U 合計、N+N 使用率最高的機櫃、UPS 最高負載
+      const now = M().fitNow(R, rk, P()); freeU += now.u;
+      if (!tight || now.nn > tight.pct) tight = { name: rk.name, pct: now.nn };
+      if (now.ups != null && (upsMax == null || now.ups > upsMax)) upsMax = now.ups;
       const p = M().rackPower(R, rk.id), w = M().rackWeight(R, rk.id);
       if (!p.nnOk) nnBad.push(rk.name);
       if (w.over) kgBad.push(rk.name);
@@ -66,7 +70,8 @@
       spof = spofIt.map(it => { const rk = R.racks.find(r => r.id === it.rack); return (it.name || '') + (it.name && rk && dup(it.name) ? ' @' + rk.name : ''); }), feeds = ov.filter(x => x.t.feed).map(x => x.t.feed);
     const W = M().cablesOf(R);
     return { racks: R.racks.length, items: R.items.length, cables: W.length, cabDone: W.filter(c => c.done).length, cabTested: W.filter(c => c.tested).length, nnBad: nnBad.slice(0, 10), kgBad: kgBad.slice(0, 10), upsHigh: upsHigh.slice(0, 10), single,
-      high: cross.filter(w => w.level === 'high').length, warn: cross.filter(w => w.level === 'warn').length, spof: spof.slice(0, 10), feeds, nSpof: ov.length };
+      high: cross.filter(w => w.level === 'high').length, warn: cross.filter(w => w.level === 'warn').length, spof: spof.slice(0, 10), feeds, nSpof: ov.length,
+      freeU, tight, ...(upsMax == null ? {} : { upsMax }) };
   }
   const api = { impact, overview, health, KINDS };
   if (typeof window !== 'undefined') window.RackImpact = api;

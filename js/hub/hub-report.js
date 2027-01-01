@@ -117,13 +117,16 @@ function _readRackSummary() {
   try { o = JSON.parse(localStorage.getItem(HS_RACK_KEY) || 'null'); } catch (e) { o = null; }
   if (!o || typeof o !== 'object') return null;
   const int = v => (Number.isInteger(v) && v >= 0 ? v : 0), str = v => typeof v === 'string' && v.length > 0 && v.length <= 64;
-  const names = v => (Array.isArray(v) ? v.slice(0, 10).filter(str) : []);
+  const names = v => (Array.isArray(v) ? v.slice(0, 10).filter(str) : []), pct = v => Number.isInteger(v) && v >= 0 && v <= 1000;
   const racks = int(o.racks); if (!racks) return null;
   const cables = int(o.cables), prog = v => Math.min(int(v), cables);
   const upsHigh = (Array.isArray(o.upsHigh) ? o.upsHigh.slice(0, 10) : []).filter(u => u && str(u.name) && Number.isInteger(u.pct) && u.pct > 0 && u.pct <= 1000).map(u => ({ name: u.name, pct: u.pct }));
   return { ts: Number.isFinite(o.ts) ? o.ts : 0, racks, items: int(o.items), cables, cabDone: prog(o.cabDone), cabTested: prog(o.cabTested), single: int(o.single), high: int(o.high), warn: int(o.warn),
     nnBad: names(o.nnBad), kgBad: names(o.kgBad), upsHigh, spof: names(o.spof), feeds: (Array.isArray(o.feeds) ? o.feeds : []).filter(f => f === 'A' || f === 'B').slice(0, 2),
-    nSpof: Math.max(int(o.nSpof), names(o.spof).length) };
+    nSpof: Math.max(int(o.nSpof), names(o.spof).length),
+    // 剩餘容量（R11 N2）：freeU 非負整數；tight 名稱 ≤64、百分比 0–1000 整數，不合格略過；upsMax 同
+    freeU: Number.isInteger(o.freeU) && o.freeU >= 0 && o.freeU <= 1e5 ? o.freeU : null,
+    tight: o.tight && str(o.tight.name) && pct(o.tight.pct) ? { name: o.tight.name, pct: o.tight.pct } : null, upsMax: pct(o.upsMax) ? o.upsMax : null };
 }
 // FC SAN 健檢摘要（R10 N1）：FC SAN zoning 工具寫入 `_netAnalyzer_sanSummary`，只有數量、生效 cfg 名稱與單邊 fabric 主機名稱；逐欄驗證
 const HS_SAN_KEY = '_netAnalyzer_sanSummary';
@@ -155,6 +158,8 @@ function _hsRackLines(k) {
   if (k.kgBad.length) L.push('- ' + tr('hs.rack_kg').replace('{list}', k.kgBad.join(tr('hs.sep'))));
   if (k.upsHigh.length) L.push('- ' + tr('hs.rack_ups').replace('{list}', k.upsHigh.map(u => `${u.name} ${u.pct}%`).join(tr('hs.sep'))));
   if (k.single) L.push('- ' + tr('hs.rack_single').replace('{n}', k.single));
+  if (k.freeU != null && k.tight) L.push('- ' + tr('hs.rack_cap').replace('{u}', k.freeU).replace('{rack}', k.tight.name).replace('{p}', k.tight.pct)
+    + (k.upsMax != null ? tr('hs.sep') + tr('hs.rack_cap_ups').replace('{p}', k.upsMax) : ''));
   // 施工進度（RK9 N5）：有接線且尚未全部測完才列
   if (k.cables && k.cabTested < k.cables) L.push('- ' + tr('hs.rack_prog').replace('{d}', k.cabDone).replace('{t}', k.cabTested).replaceAll('{n}', k.cables));
   const sp = k.feeds.map(f => tr('hs.rack_feed').replace('{f}', f)).concat(k.spof.map(n => n.replace(/^(.+) @(.+)$/, (m, a, b) => a + tkParen(b))));

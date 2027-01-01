@@ -481,8 +481,17 @@
     const m = $('rk-fit-model').value, box = $('rk-fit');
     if (!m || !R.racks.length) { box.innerHTML = ''; return; }
     const rows = M.fitCount(R, m);
-    box.innerHTML = `<table class="rk-table"><thead><tr><th>${esc(tr('rk.pw_rack'))}</th><th>${esc(tr('rk.fit_n'))}</th><th>${esc(tr('rk.fit_limit'))}</th><th>${esc(tr('rk.fit_now'))}</th></tr></thead><tbody>`
-      + rows.map(r => `<tr data-rk-fit="${esc(r.rack)}"><td>${esc(r.name)}</td><td${r.n ? '' : ' class="rk-bad-txt"'}>${r.limit === 'max' ? '≥ ' : ''}${r.n}</td><td>${esc(tr(FIT_L[r.limit]))}</td><td class="hint">${esc(fitNowTxt(r.now))}</td></tr>`).join('') + '</tbody></table>';
+    box.innerHTML = `<table class="rk-table"><thead><tr><th>${esc(tr('rk.pw_rack'))}</th><th>${esc(tr('rk.fit_n'))}</th><th>${esc(tr('rk.fit_limit'))}</th><th>${esc(tr('rk.fit_now'))}</th><th></th></tr></thead><tbody>`
+      + rows.map(r => `<tr data-rk-fit="${esc(r.rack)}"><td>${esc(r.name)}</td><td${r.n ? '' : ' class="rk-bad-txt"'}>${r.limit === 'max' ? '≥ ' : ''}${r.n}</td><td>${esc(tr(FIT_L[r.limit]))}</td><td class="hint">${esc(fitNowTxt(r.now))}</td><td>${r.n ? `<button type="button" class="btn btn-sm" data-rk-fit-place="${esc(r.rack)}">${esc(T('rk.fit_place', { n: r.n }))}</button>` : ''}</td></tr>`).join('') + '</tbody></table>';
+  }
+  // 試算結果一鍵放入（R11 N1）：依試算台數逐台 placeItem，一次 push，復原時一次全退
+  function placeFit(rackId) {
+    const m = $('rk-fit-model').value, s = C.get(m), rk = R.racks.find(r => r.id === rackId); if (!s || !rk) return;
+    const f = M.fitCount(R, m).find(x => x.rack === rackId); if (!f || !f.n) return;
+    push(); let n = 0;
+    for (let i = 0; i < f.n; i++) { if (!M.placeItem(R, { rack: rackId, model: m, name: nextName(s), face: VIEW })) break; n++; }
+    if (!n) { UNDO.pop(); say('rk.no_space', { rack: rk.name, u: s.u }, true); return; }
+    SEL_RACK = rackId; changed(); say('rk.fit_placed', { n, rack: rk.name });
   }
   function renderPower() {
     const wrap = $('rk-power-wrap'); wrap.hidden = !R.racks.length; if (!R.racks.length) return;
@@ -626,7 +635,7 @@
       d.racks.changed.map(x => [tr('rk.ver_rack_changed'), 'rk-warn-txt', `${b(x.name)} ${esc(rkChangeTxt(x))}`]),
       d.racks.added.map(n => [tr('rk.ver_rack_added'), 'rk-ok-txt', b(n)]));
     box.innerHTML = `<h2>${esc(tr('rk.ver_title'))}</h2><p>${esc(T('rk.ver_sum', { file: VER.name, added: d.added.length, removed: d.removed.length, moved: d.moved.length, changed: d.changed.length, ca: d.cabAdded.length, cr: d.cabRemoved.length, rk: d.racks.added.length + d.racks.removed.length + d.racks.changed.length }))}`
-      + (d.total ? ` <button type="button" class="btn btn-sm primary" data-rk-ver-wo>${esc(tr('rk.ver_wo'))}</button>` : '') + ` <button type="button" class="btn btn-sm" data-rk-ver-close>${esc(tr('rk.imp_clear'))}</button></p>`
+      + (d.total ? ` <button type="button" class="btn btn-sm primary" data-rk-ver-wo>${esc(tr('rk.ver_wo'))}</button>` : '') + (d.labelIds.length ? ` <button type="button" class="btn btn-sm" data-rk-ver-lbl>${esc(tr('rk.ver_lbl'))}</button>` : '') + ` <button type="button" class="btn btn-sm" data-rk-ver-close>${esc(tr('rk.imp_clear'))}</button></p>`
       + (rows.length ? `<table class="rk-table rk-ver-tbl"><tbody>${rows.map(r => `<tr><td class="${r[1]}">${esc(r[0])}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table>` : `<p class="hint">${esc(tr('rk.ver_same'))}</p>`)
       + loadTable(M.loadDiff(VER.R, R));
   }
@@ -701,20 +710,22 @@
     return M.filterRuns(rs, { rack }).slice().sort((x, y) => (x.rackA === y.rackA ? uOf(y) - uOf(x) : x.rackA < y.rackA ? -1 : 1));
   }
   // 線標（RK8 N4）：每條線兩端各一張，可直接列印後剪下
-  function exportLabels() {
-    const rs = runs(), idx = new Map(rs.map((r, i) => [r, i])), rack = $('rk-cf-rack').value, list = woList(rs, rack);
+  // ids（R11 N3）：只印這些機櫃接線（版本比較的新增與需重插），不受機櫃篩選影響
+  function exportLabels(ids) {
+    const sub = ids instanceof Set;
+    const rs = runs(), idx = new Map(rs.map((r, i) => [r, i])), rack = sub ? '' : $('rk-cf-rack').value, list = woList(rs, rack).filter(r => !sub || (r.rk && ids.has(r.id)));
     if (!list.length) return;
     const fr = e => (e.side ? tkParen(tr('rk.cab_side_' + e.side)) : '');
     const card = (no, me, peer, t) => `<div class="lb" style="border-left-color:${D.CABLE_COLOR[t] || '#94a3b8'}"><div class="no">${esc(no)} <small>${esc(tr('rk.ct_' + t))}</small></div>`
       + `<div><b>${esc(me.host)}</b> ${esc(me.port)}${esc(fr(me))} <small>${esc(me.pos)}</small></div><div>→ <b>${esc(peer.host)}</b> ${esc(peer.port)}${esc(fr(peer))} <small>${esc(peer.pos)}</small></div></div>`;
     const cards = list.map(r => { const no = M.cableNo(idx.get(r)), t = M.runType(r); return card(no, r.a, r.b, t) + card(no, r.b, r.a, t); }).join('');
-    const ttl = tr('rk.lbl_title') + (rack ? ' · ' + rack : '');
+    const ttl = tr('rk.lbl_title') + (sub ? tkParen(tr('rk.lbl_changed')) : '') + (rack ? ' · ' + rack : '');
     const html = `<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'en')}"><head><meta charset="utf-8"><title>${esc(ttl)}</title><style>`
       + `body{font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:11px;margin:12px;color:#111}h1{font-size:16px;margin:0 0 8px}`
       + `.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.lb{border:1px dashed #888;border-left:6px solid #94a3b8;padding:4px 6px;break-inside:avoid}`
       + `.no{font-family:ui-monospace,Consolas,monospace;font-size:14px;font-weight:700}small{color:#555;font-weight:400}@media print{body{margin:0}h1{display:none}}</style></head><body>`
       + `<h1>${esc(ttl)} · ${esc(T('rk.lbl_count', { n: list.length * 2 }))}</h1><div class="g">${cards}</div></body></html>`;
-    dl(new Blob([html], { type: 'text/html;charset=utf-8' }), `rack-cable-labels_${stamp()}.html`);
+    dl(new Blob([html], { type: 'text/html;charset=utf-8' }), `rack-cable-labels${sub ? '-changed' : ''}_${stamp()}.html`);
   }
   function exportWorkOrder() {
     const rs = runs(), idx = new Map(rs.map((r, i) => [r, i])), rack = $('rk-cf-rack').value;
@@ -757,6 +768,13 @@
     let body = `<h2>${esc(tr('rk.acc_racks'))}</h2><div class="fig">${allSvg(true, 'front')}</div>`;
     body += `<h2>${esc(tr('rk.power_title'))}</h2><table>${th(['rk.pw_rack', 'rk.pw_feed', 'rk.pw_max', 'rk.pw_cap', 'rk.pw_pct', 'rk.pw_nn', 'rk.pw_single', 'rk.pw_kg', 'rk.pw_kgpct'])}`
       + pw.map(r => `<tr><td>${esc(r.rack)}</td><td>${esc(r.feed)}</td><td>${r.max} W</td><td>${r.capW} W</td><td class="${r.pct > 100 ? 'bad' : ''}">${r.pct}%</td><td class="${r.nn ? 'ok' : 'bad'}">${esc(tr(r.nn ? 'rk.yes' : 'rk.no'))}</td><td>${r.single}</td><td>${esc(String(r.kg))} / ${esc(String(r.maxKg))} kg</td><td class="${r.kgPct > 100 ? 'bad' : ''}">${r.kgPct}%</td></tr>`).join('') + '</table>';
+    // 剩餘容量（R11 N4）：各櫃可用 U、N+N、承重、UPS；有選試算型號時附可再放台數
+    const fm = $('rk-fit-model').value, fs = fm ? C.get(fm) : null, fit = fs ? M.fitCount(R, fm) : [];
+    body += `<h2>${esc(tr('rk.acc_cap'))}</h2><table><tr>${['rk.pw_rack', 'rk.fit_now_uh', 'rk.acc_cap_nn', 'rk.pw_kgpct', 'rk.acc_cap_ups'].map(k => `<th>${esc(tr(k))}</th>`).join('')}`
+      + (fs ? `<th>${esc(T('rk.acc_cap_fit', { model: fs.vendor + ' ' + fs.name }))}</th>` : '') + '</tr>'
+      + R.racks.map(rk => { const w = M.fitNow(R, rk, P), f = fit.find(x => x.rack === rk.id);
+        return `<tr><td>${esc(rk.name)}</td><td>${w.u}</td><td class="${w.nn > 100 ? 'bad' : ''}">${w.nn}%</td><td class="${w.kg > 100 ? 'bad' : ''}">${w.kg}%</td><td class="${w.ups > 80 ? 'warn' : ''}">${w.ups == null ? '—' : w.ups + '%'}</td>`
+          + (fs ? `<td class="${f && f.n ? '' : 'bad'}">${f ? (f.limit === 'max' ? '≥ ' : '') + f.n + tkSep() + esc(tr(FIT_L[f.limit])) : '—'}</td>` : '') + '</tr>'; }).join('') + '</table>';
     const ups = pT.racks.flatMap(r => r.ups.map(u => ({ rack: r.name, u })));
     if (ups.length) body += `<h2>${esc(tr('rk.acc_ups'))}</h2><table>${th(['rk.pw_rack', 'rk.acc_ups_name', 'rk.acc_ups_rated', 'rk.acc_ups_pct'])}`
       + ups.map(x => `<tr><td>${esc(x.rack)}</td><td>${esc(x.u.name)}</td><td>${x.u.rated} W</td><td class="${x.u.pct > 100 ? 'bad' : x.u.pct > 80 ? 'warn' : 'ok'}">${x.u.pct}%</td></tr>`).join('') + '</table>';
@@ -1048,7 +1066,7 @@
     $('rk-save').addEventListener('click', saveFile);
     $('rk-load').addEventListener('change', e => { loadFile(e.target.files[0]); e.target.value = ''; });
     $('rk-ver-load').addEventListener('change', e => { loadVersion(e.target.files[0]); e.target.value = ''; });
-    $('rk-ver').addEventListener('click', e => { if (e.target.closest('[data-rk-ver-close]')) { VER = null; render(); } else if (e.target.closest('[data-rk-ver-wo]')) exportChangeOrder(); });
+    $('rk-ver').addEventListener('click', e => { if (e.target.closest('[data-rk-ver-close]')) { VER = null; render(); } else if (e.target.closest('[data-rk-ver-wo]')) exportChangeOrder(); else if (e.target.closest('[data-rk-ver-lbl]') && VER) exportLabels(new Set(M.diffDesign(VER.R, R).labelIds)); });
     $('rk-exp-svg').addEventListener('click', exportSvg); $('rk-exp-png').addEventListener('click', exportPng);
     $('rk-exp-csv').addEventListener('click', exportCsv); $('rk-exp-print').addEventListener('click', printAll);
     $('rk-demo').addEventListener('click', loadDemo); $('rk-clear').addEventListener('click', clearAll);
@@ -1066,6 +1084,7 @@
     $('rk-r-delete').addEventListener('click', delRack);
     $('rk-link').addEventListener('click', e => { const b = e.target.closest('[data-rk-place-host]'); if (b) placeHosts([b.getAttribute('data-rk-place-host')]); else if (e.target.closest('[data-rk-place-auto]')) placeAuto(); else if (e.target.closest('[data-rk-place-all]')) placeHosts(M.pendingHosts(R, baseDevices()).map(p => p.host)); });
     $('rk-power-csv').addEventListener('click', exportPowerCsv); $('rk-fit-model').addEventListener('change', renderFit);
+    $('rk-fit').addEventListener('click', e => { const b = e.target.closest('[data-rk-fit-place]'); if (b) placeFit(b.getAttribute('data-rk-fit-place')); });
     $('rk-cable-mode').addEventListener('click', toggleCableMode);
     $('rk-cf-e2e').addEventListener('change', renderCables);
     $('rk-cables-wo').addEventListener('click', exportWorkOrder);
@@ -1096,7 +1115,7 @@
     $('rk-cable-form').addEventListener('click', e => { if (e.target.closest('#rk-cab-add')) addCableFromForm(); });
     $('rk-cables').addEventListener('click', e => { const b = e.target.closest('[data-rk-cab-del]'); if (b) delCable(b.getAttribute('data-rk-cab-del')); });
     $('rk-cables').addEventListener('change', e => { const t = e.target; ['done', 'tested'].forEach(k => { if (t.hasAttribute && t.hasAttribute('data-rk-cab-' + k)) setProg(t.getAttribute('data-rk-cab-' + k), k, t.checked); }); });
-    $('rk-cables-lbl').addEventListener('click', exportLabels);
+    $('rk-cables-lbl').addEventListener('click', () => exportLabels());
     $('rk-cmp').addEventListener('click', e => { const b = e.target.closest('[data-rk-cmp-apply]'); if (b && !b.disabled) applyCompare(b.getAttribute('data-rk-cmp-apply')); });
     document.querySelectorAll('[data-rk-tab]').forEach(b => b.addEventListener('click', () => setTab(b.getAttribute('data-rk-tab'))));
     $('rk-pt-psu-csv').addEventListener('click', exportPsuCsv); $('rk-pt-lbl').addEventListener('click', exportPowerLabels); $('rk-exp-acc').addEventListener('click', exportAcceptance); $('rk-pt-outlet-csv').addEventListener('click', exportOutletCsv); $('rk-pt-nut').addEventListener('click', exportNut);

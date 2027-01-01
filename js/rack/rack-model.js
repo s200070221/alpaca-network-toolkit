@@ -691,6 +691,9 @@
       const mine = c.a.item === id ? c.a : c.b, peer = mine === c.a ? c.b : c.a;
       return { id: String(c.id || ''), port: mine.port, peer: (R.items.find(i => i.id === peer.item) || {}).name || '', peerPort: peer.port };
     }) : []);
+    // 要重印線標的接線（R11 N3）：新增的線，加上兩端任一設備搬移或換型號、兩版都存在的線（新版 id，≤500）
+    const touched = new Set(moved.concat(changed).map(x => x.item).filter(Boolean));
+    const labelIds = [...nc].filter(([k, c]) => !oc.has(k) || touched.has(c.a.item) || touched.has(c.b.item)).map(([, c]) => String(c.id || '')).filter(Boolean).slice(0, 500);
     moved.concat(changed).forEach(x => { x.cables = replug(x.item); delete x.item; });
     // 機櫃本身（R10 B3）：先以 id、再以名稱配對；設定欄位與預留 U 位的變動列為 changed
     const resvTxt = r => (Array.isArray(r.resv) ? r.resv : []).map(v => 'U' + v.from + (v.to > v.from ? '-' + v.to : '') + (v.name ? ' ' + v.name : '')).join(', ');
@@ -705,7 +708,7 @@
       if (f.length) rkChanged.push({ name: r.name, fields: f });
     });
     return { added: cut(added), removed: cut(removed), moved: cut(moved), changed: cut(changed), cabAdded: cut(cabAdded), cabRemoved: cut(cabRemoved),
-      racks: { added: cut(rkAdded), removed: cut(rkRemoved), changed: cut(rkChanged) },
+      racks: { added: cut(rkAdded), removed: cut(rkRemoved), changed: cut(rkChanged) }, labelIds,
       total: added.length + removed.length + moved.length + changed.length + cabAdded.length + cabRemoved.length + rkAdded.length + rkRemoved.length + rkChanged.length };
   }
   // 版本間每櫃電力與承重（R10 N4）：只回有變化的機櫃；新增的機櫃舊值為 0；nnBad／kgBad 為新版超過 N+N 容量或承重
@@ -799,6 +802,6 @@
     return R;
   }
 
-  const api = { diffDesign, pairRacks, loadDiff, fitCount, FIT_MAX, MAX_RESV, cleanResv, resvClash, MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, autoPlace, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, FEED_V, FEED_A, DERATE, KG_MIN, KG_MAX, WATT_MAX, HEAVY_KG, itemPower, rackPower, rackWeight, powerRows, pendingHosts, orphanItems, topoDevices, cableLinks, rackRoles, posOf, FEED_TYPES, TOPO_VENDORS, CABLE_TYPES, MAX_CABLES, PORT_RE, portChoices, suggestPort, sideOf, faceNames, portInfo, portUsage, paths, canFlip, cableCheck, DAC_MAX, sanitizeActual, compareActual, applyActual, normPort, runType, filterRuns, cableNo, cableLabel, defaultCableType, addCable, removeCable, itemCableRuns, cablesOf, okSrc, okOutlets, psuOf, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
+  const api = { diffDesign, pairRacks, loadDiff, fitCount, fitNow, FIT_MAX, MAX_RESV, cleanResv, resvClash, MAX_RACKS, MAX_ITEMS, RACK_U, RACK_W, RACK_D, NAME_RE, specOf, heightOf, isSide, isHalf, newRack, occupancy, collisions, outOfRange, fits, findSlot, placeItem, autoPlace, moveItem, removeItem, removeRack, rackUsage, buildRack, parseRack, FEED_V, FEED_A, DERATE, KG_MIN, KG_MAX, WATT_MAX, HEAVY_KG, itemPower, rackPower, rackWeight, powerRows, pendingHosts, orphanItems, topoDevices, cableLinks, rackRoles, posOf, FEED_TYPES, TOPO_VENDORS, CABLE_TYPES, MAX_CABLES, PORT_RE, portChoices, suggestPort, sideOf, faceNames, portInfo, portUsage, paths, canFlip, cableCheck, DAC_MAX, sanitizeActual, compareActual, applyActual, normPort, runType, filterRuns, cableNo, cableLabel, defaultCableType, addCable, removeCable, itemCableRuns, cablesOf, okSrc, okOutlets, psuOf, posText, cableRuns, lengthSummary, STD_LEN, itemRows, demo };
   if (typeof window !== 'undefined') window.RackModel = api;
 })();
