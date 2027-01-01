@@ -52,6 +52,8 @@ input[type=text],input[type=number],input[type=search],select{border:1px solid v
 .sn-tabs .btn{border-radius:0}.sn-tabs .btn:first-child{border-radius:6px 0 0 6px}.sn-tabs .btn:last-child{border-radius:0 6px 6px 0}
 textarea{width:100%;border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:6px;padding:6px 8px;font:12px/1.5 var(--tk-mono);min-width:0}
 #sn-in{min-height:180px}
+/* zoning 內容不自動換行（R12 O2），長的 cfg 成員列以橫向捲動檢視 */
+#sn-in,#sn-old{white-space:pre;overflow-x:auto;overflow-wrap:normal}
 .sn-cards{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .sn-card{border:1px solid var(--border);border-radius:6px;padding:6px 12px;background:var(--chip);min-width:90px}
 .sn-card b{display:block;font-size:18px}

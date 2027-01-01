@@ -14,7 +14,7 @@
 .tk-hdr-brand{display:flex;align-items:center;gap:12px;flex:1;min-width:200px}
 .tk-hdr-icon{font-size:28px;line-height:1;flex-shrink:0}
 .tk-hdr-text{min-width:0}
-.tk-hdr-sub{margin:2px 0 0;font-size:11px;line-height:1.4;color:var(--text-dim,var(--dim));font-family:var(--tk-mono)}
+.tk-hdr-sub{margin:2px 0 0;font-size:11px;line-height:1.4;color:var(--text-dim,var(--dim))}
 #td-lang-sel,#fg-lang-sel,#lang-sel{box-sizing:border-box;height:var(--tk-h-md);padding:0 4px;border-radius:6px;font-size:12px;max-width:120px;field-sizing:content}
 /* 手機寬度：語言按鈕縮小內距與字級，頂端不多佔一列（防火牆／交換器分析頂端需 ≤100px） */
 @media (max-width:720px){.lang-btn{padding:0 7px;font-size:11px}}

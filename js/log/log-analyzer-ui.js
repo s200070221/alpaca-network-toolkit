@@ -1211,7 +1211,7 @@ function renderIssues() {
       <td class="is-inl" data-label="${L('count')}">${is.count}</td>
       <td class="is-inl" data-label="${L('confidence')}"><span class="conf-tag ${is.confidence}">${tr('conf.' + is.confidence)}</span></td>
       ${hasSource ? `<td data-label="${L('source')}">${esc(sourceCell)}</td>` : ''}
-      <td data-label="${L('basis')}">${esc(basisText)}</td>
+      <td data-label="${L('basis')}"${basisText.length <= 20 ? ' class="td-nw"' : ''}>${esc(basisText)}</td>
       <td class="is-sample" data-label="${L('sample')}">${swPortBtn(is)}${fwWwanBtn(is)}${issueActorLink(is)}${lsSearchLink(is)}${relBtn}<span class="is-sample-text">${esc(issueSample(is))}</span></td>
       <td class="is-inl">${noteCell}</td>
       <td class="is-inl">${statusCell}</td></tr>`;
