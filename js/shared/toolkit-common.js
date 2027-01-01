@@ -626,6 +626,9 @@ function tkSelectFilter(sel, minOptions) {
     .observe(sel, { childList: true, attributes: true, attributeFilter: ['style', 'hidden', 'disabled'] });
   new MutationObserver(ph).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   sel.parentNode.insertBefore(inp, sel);
+  // 選單包在 <label> 裡時，插在前面的篩選框會變成標籤的第一個欄位而搶走標籤（R14 B1），改以 for 明確指向選單
+  var lb = inp.closest && inp.closest('label');
+  if (lb && !lb.htmlFor) { if (!sel.id) sel.id = 'tk-sel-' + Math.random().toString(36).slice(2, 8); lb.htmlFor = sel.id; }
   ph(); apply();
   return inp;
 }

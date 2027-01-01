@@ -37,6 +37,7 @@
     if (typeof tkDocTitle === 'function') tkDocTitle(tr('sn.title')); else document.title = tr('sn.title');
     document.querySelectorAll('[data-sn-i18n]').forEach(el => { el.textContent = tr(el.getAttribute('data-sn-i18n')); });
     document.querySelectorAll('[data-sn-i18n-ph]').forEach(el => { el.placeholder = tr(el.getAttribute('data-sn-i18n-ph')); });
+    document.querySelectorAll('[data-sn-i18n-aria]').forEach(el => { el.setAttribute('aria-label', tr(el.getAttribute('data-sn-i18n-aria'))); });   // 沒有可見標籤的輸入框（R14 B2）
     $('sn-lang-btns').innerHTML = TK_LANG_BTNS.slice(0, 3).map(b => `<button type="button" class="lang-btn${b[0] === lang ? ' active' : ''}" data-sn-lang="${b[0]}" aria-pressed="${b[0] === lang}">${esc(b[1])}</button>`).join('');
     $('sn-lang-sel').innerHTML = '<option value="">🥚</option>' + TK_LANG_BTNS.slice(3).map(b => `<option value="${b[0]}"${b[0] === lang ? ' selected' : ''}>${esc(b[1])}</option>`).join('');
     $('sn-style').innerHTML = ['sist', 'simt'].map(v => `<option value="${v}">${esc(tr('sn.style_' + v))}</option>`).join('');
