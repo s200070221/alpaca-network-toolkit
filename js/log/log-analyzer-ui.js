@@ -1206,7 +1206,7 @@ function renderIssues() {
     const rel = relMap.get(is);
     const relBtn = rel ? `<button class="rel-btn" data-issue-rel="${ISSUES.indexOf(is)}" title="${esc(tr('issues.related_tip'))}">🔗 ${esc(tr('issues.related').replace('{n}', rel.n))}</button> ` : '';
     const html = `<tr${status === 'falsePositive' ? ' style="opacity:.55"' : ''}>
-      <td class="is-cat">${catLabel}${mitreBadge}${fwBtn}${blkBtn}${fwVerdictBadge(is.relatedEvents)}${nextStepHtml(baseCat)}</td>
+      <td class="is-cat">${catLabel}${(mitreBadge + fwBtn + blkBtn) ? `<span class="is-cat-tags">${mitreBadge}${fwBtn}${blkBtn}</span>` : ''}${fwVerdictBadge(is.relatedEvents)}${nextStepHtml(baseCat)}</td>
       <td class="is-inl" data-label="${L('severity')}"><span class="badge ${sevClass(is.severityNorm)}">${tr(SEV_KEY_MAP[is.severityNorm])}</span></td>
       <td class="is-inl" data-label="${L('count')}">${is.count}</td>
       <td class="is-inl" data-label="${L('confidence')}"><span class="conf-tag ${is.confidence}">${tr('conf.' + is.confidence)}</span></td>
