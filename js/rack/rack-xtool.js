@@ -35,9 +35,12 @@
     });
     return out;
   }
-  const empty = () => ({ cables: Object.create(null), items: Object.create(null), unstable: [], san: [], risk: [], any: false });
+  const empty = () => ({ cables: Object.create(null), items: Object.create(null), runKeys: new Set(), unstable: [], san: [], risk: [], any: false });
+  // 配線列（拓樸連線等沒有機櫃接線 id 的線）的比對鍵：兩端「設備 id|正規化埠名」排序後相接
+  const runKey = (r, np) => [r.a.item + '|' + np(r.a.port), r.b.item + '|' + np(r.b.port)].sort().join('~');
   // 對到機櫃：回傳 {cables:{接線 id→{count,kinds}}, items:{設備 id→[{k,…}]}, unstable:[{l, ids, ai, bi}], san:[{name, id}], risk:[{…, id}], any}
-  function match(R, data, M) {
+  // runs（選填）：配線卡片的拓樸連線列 [{a:{item,port}, b:{item,port}}]；交換器分析轉進來的交換器之間的線在這裡，不是機櫃接線（R16 B1）
+  function match(R, data, M, runs) {
     const out = empty();
     if (!R || !Array.isArray(R.items) || !data) return out;
     const byHost = Object.create(null);
@@ -52,7 +55,15 @@
         const ia = find(l.a), ib = find(l.b); if (!ia || !ib) return;
         const p = ps.find(p => (p.a.item === ia.id && np(p.a.port) === np(l.ap) && p.b.item === ib.id && np(p.b.port) === np(l.bp))
           || (p.a.item === ib.id && np(p.a.port) === np(l.bp) && p.b.item === ia.id && np(p.b.port) === np(l.ap)));
-        if (!p) return;
+        if (!p) {
+          // 機櫃接線對不到時改比對拓樸連線：標在兩端設備上（機櫃圖沒有畫這條線）
+          const k = runKey({ a: { item: ia.id, port: l.ap }, b: { item: ib.id, port: l.bp } }, np);
+          const r = (runs || []).find(r => r && r.a && r.b && runKey(r, np) === k);
+          if (!r) return;
+          out.runKeys.add(k); out.unstable.push({ l, ids: [], ai: ia.id, bi: ib.id, run: true });
+          mark(ia.id, { k: 'unstable', port: l.ap, peer: l.b + ' ' + l.bp, n: l.count }); mark(ib.id, { k: 'unstable', port: l.bp, peer: l.a + ' ' + l.ap, n: l.count });
+          return;
+        }
         p.via.forEach(id => { const c = out.cables[id] || (out.cables[id] = { count: 0, kinds: [] }); c.count += l.count; l.kinds.forEach(k => { if (!c.kinds.includes(k)) c.kinds.push(k); }); });
         out.unstable.push({ l, ids: p.via.slice(), ai: ia.id, bi: ib.id });
       });
@@ -64,6 +75,6 @@
     out.any = !!(out.unstable.length || out.san.length || out.risk.length);
     return out;
   }
-  const api = { read, match, hostKey, empty };
+  const api = { read, match, hostKey, empty, runKey };
   if (typeof window !== 'undefined') window.RackXtool = api;
 })();

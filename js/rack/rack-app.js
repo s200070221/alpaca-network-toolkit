@@ -21,7 +21,7 @@
   const X = () => window.RackXtool;
   let XT = null;
   const xtOf = id => (XT && XT.items[id]) || [];
-  const xtTxt = v => (v.k === 'san' ? tr('rk.xt_san_one') : v.k === 'eol' ? T(v.status === 'expired' ? 'rk.xt_eol_expired' : 'rk.xt_eol_soon', { end: v.end })
+  const xtTxt = v => (v.k === 'unstable' ? T('rk.xt_unstable_dev', { port: v.port, peer: v.peer, n: v.n }) : v.k === 'san' ? tr('rk.xt_san_one') : v.k === 'eol' ? T(v.status === 'expired' ? 'rk.xt_eol_expired' : 'rk.xt_eol_soon', { end: v.end })
     : T('rk.xt_kev', { n: v.n }) + (v.cves && v.cves.length ? tkParen(v.cves.slice(0, 3).join(', ')) : ''));
   let SPOF_ALL = false; // 單點故障總覽是否顯示全部（UX104 O3，預設只列前 5 筆）
   const snap = () => JSON.stringify(M.buildRack(R));
@@ -120,7 +120,7 @@
 
   // ── 機櫃區 ──
   function render() {
-    XT = X() ? X().match(R, X().read(localStorage), M) : null;
+    XT = X() ? X().match(R, X().read(localStorage), M, runs().filter(r => !r.rk)) : null;
     const coll = M.collisions(R), oor = new Set(M.outOfRange(R)), peers = peerIds(), impOf = impState();
     const heavy = new Set(), cogHigh = []; R.racks.forEach(rk => { const w = M.rackWeight(R, rk.id); w.heavyHigh.forEach(id => heavy.add(id)); if (w.cogHigh) cogHigh.push(rk.name + ' ' + w.cog + '%'); });
     $('rk-empty').hidden = !!R.racks.length;
@@ -156,7 +156,7 @@
     if (!XT) return out;
     XT.unstable.forEach(u => out.push({ k: 'unstable', id: u.ai, t: T('rk.xt_unstable_row', { a: u.l.a + ' ' + u.l.ap, b: u.l.b + ' ' + u.l.bp, n: u.l.count }) + (u.l.kinds.length ? tkParen(tkJoin(u.l.kinds)) : '') }));
     XT.san.forEach(x => out.push({ k: 'san', id: x.id, t: xtNm(x.id) + tkColon() + tr('rk.xt_san_one') }));
-    XT.risk.forEach(r => out.push({ k: 'risk', id: r.id, t: xtNm(r.id) + tkColon() + xtOf(r.id).filter(v => v.k !== 'san').map(xtTxt).join(tkSep()) }));
+    XT.risk.forEach(r => out.push({ k: 'risk', id: r.id, t: xtNm(r.id) + tkColon() + xtOf(r.id).filter(v => v.k === 'eol' || v.k === 'kev').map(xtTxt).join(tkSep()) }));
     return out;
   }
   function renderXtool() {
@@ -741,8 +741,9 @@
   // 線標（RK8 N4）：每條線兩端各一張，可直接列印後剪下
   // ids（R11 N3）：只印這些機櫃接線（版本比較的新增與需重插），不受機櫃篩選影響
   function exportLabels(ids, tag) {
-    const sub = ids instanceof Set;
-    const rs = runs(), idx = new Map(rs.map((r, i) => [r, i])), rack = sub ? '' : $('rk-cf-rack').value, list = woList(rs, rack).filter(r => !sub || (r.rk && ids.has(r.id)));
+    // ids：機櫃接線 id 的 Set，或判斷配線列的函式（R16 B1，不穩定接線含拓樸連線）
+    const pickFn = ids instanceof Set ? (r => r.rk && ids.has(r.id)) : typeof ids === 'function' ? ids : null, sub = !!pickFn;
+    const rs = runs(), idx = new Map(rs.map((r, i) => [r, i])), rack = sub ? '' : $('rk-cf-rack').value, list = woList(rs, rack).filter(r => !sub || pickFn(r));
     if (!list.length) return;
     const fr = e => (e.side ? tkParen(tr('rk.cab_side_' + e.side)) : '');
     const card = (no, me, peer, t) => `<div class="lb" style="border-left-color:${D.CABLE_COLOR[t] || '#94a3b8'}"><div class="no">${esc(no)} <small>${esc(tr('rk.ct_' + t))}</small></div>`
@@ -1150,7 +1151,7 @@
       SEL = it.id; SEL_RACK = it.rack; setTab('rack');
       const w = document.querySelector(`[data-rk-rack-wrap="${CSS.escape(it.rack)}"]`); if (w) w.scrollIntoView({ block: 'nearest', inline: 'center' }); };
     $('rk-ad-spof').addEventListener('click', xtGo);
-    $('rk-xtool').addEventListener('click', e => { if (e.target.closest('[data-rk-xt-lbl]')) { if (XT) exportLabels(new Set(XT.unstable.flatMap(u => u.ids)), 'rk.xt_k_unstable'); } else xtGo(e); });
+    $('rk-xtool').addEventListener('click', e => { if (e.target.closest('[data-rk-xt-lbl]')) { if (XT) { const ids = new Set(XT.unstable.flatMap(u => u.ids)), ks = XT.runKeys; exportLabels(r => (r.rk ? ids.has(r.id) : ks.has(X().runKey(r, M.normPort))), 'rk.xt_k_unstable'); } } else xtGo(e); });
     // 其他分頁更新摘要後回到本頁時重讀（R15）
     window.addEventListener('storage', e => { if (!e.key || /^_netAnalyzer_(unstableLinks|sanSummary|summaries)$/.test(e.key)) render(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
