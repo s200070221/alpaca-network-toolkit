@@ -17,6 +17,12 @@
   // pick：埠對埠接線選中的第一個埠 {item, port, side}（RK6）
   const CAB = { on: false, a: '', b: '', pa: '', pb: '', pick: null };
   let UNDO = [], REDO = [];
+  // 其他工具的注意事項（R15 N1–N3）：render() 時重讀本機摘要並對到機櫃
+  const X = () => window.RackXtool;
+  let XT = null;
+  const xtOf = id => (XT && XT.items[id]) || [];
+  const xtTxt = v => (v.k === 'san' ? tr('rk.xt_san_one') : v.k === 'eol' ? T(v.status === 'expired' ? 'rk.xt_eol_expired' : 'rk.xt_eol_soon', { end: v.end })
+    : T('rk.xt_kev', { n: v.n }) + (v.cves && v.cves.length ? tkParen(v.cves.slice(0, 3).join(', ')) : ''));
   let SPOF_ALL = false; // 單點故障總覽是否顯示全部（UX104 O3，預設只列前 5 筆）
   const snap = () => JSON.stringify(M.buildRack(R));
   function restore(txt) { const p = M.parseRack(JSON.parse(txt)); R = p.R; if (SEL && !R.items.some(x => x.id === SEL)) SEL = null; if (!R.racks.some(r => r.id === SEL_RACK)) SEL_RACK = R.racks.length ? R.racks[0].id : null; }
@@ -114,6 +120,7 @@
 
   // ── 機櫃區 ──
   function render() {
+    XT = X() ? X().match(R, X().read(localStorage), M) : null;
     const coll = M.collisions(R), oor = new Set(M.outOfRange(R)), peers = peerIds(), impOf = impState();
     const heavy = new Set(), cogHigh = []; R.racks.forEach(rk => { const w = M.rackWeight(R, rk.id); w.heavyHigh.forEach(id => heavy.add(id)); if (w.cogHigh) cogHigh.push(rk.name + ' ' + w.cog + '%'); });
     $('rk-empty').hidden = !!R.racks.length;
@@ -121,7 +128,7 @@
     $('rk-racks').innerHTML = R.racks.map(rk => {
       const items = R.items.filter(x => x.rack === rk.id).map(it => {
         const s = M.specOf(it.model) || { u: it.h || 1, front: [], rear: [], theme: 'generic', name: it.model };
-        return { id: it.id, name: it.name, u: it.u, h: M.heightOf(it), spec: s, face: s.kind === 'patch' || s.depth !== 'half' ? 'full' : (it.face === 'rear' ? 'rear' : 'front'), flip: !!(it.flip && M.canFlip(s)), side: it.side, label: it.name, sel: it.id === SEL, peer: peers.has(it.id), imp: impOf(it.id), heavy: heavy.has(it.id), bad: coll.ids.has(it.id) || oor.has(it.id) };
+        return { id: it.id, name: it.name, u: it.u, h: M.heightOf(it), spec: s, face: s.kind === 'patch' || s.depth !== 'half' ? 'full' : (it.face === 'rear' ? 'rear' : 'front'), flip: !!(it.flip && M.canFlip(s)), side: it.side, label: it.name, sel: it.id === SEL, peer: peers.has(it.id), imp: impOf(it.id), xw: xtOf(it.id).map(xtTxt).join('\n'), heavy: heavy.has(it.id), bad: coll.ids.has(it.id) || oor.has(it.id) };
       });
       const us = M.rackUsage(R, rk.id);
       // 機櫃圖依可用寬度縮小、放不下才換行（UX103）：figure 最寬為 svg 原寬
@@ -139,7 +146,27 @@
     $('rk-warn').hidden = !warn.length; $('rk-warn').textContent = tkJoin(warn);
     $('rk-undo').disabled = !UNDO.length; $('rk-redo').disabled = !REDO.length;
     document.querySelectorAll('[data-rk-view]').forEach(b => { const on = b.getAttribute('data-rk-view') === VIEW; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+    renderXtool();
     renderRackForm(); renderSel(); renderCatalog(); renderLink(); renderCables(); renderCableForm(); renderPower(); renderPowerTopo(); renderMsg();
+  }
+  // 其他工具的注意事項卡片（R15）：不穩定接線、SAN 只接一個 fabric、支援期限／已遭利用漏洞；沒有資料時隱藏
+  const xtNm = id => { const it = R.items.find(x => x.id === id); return it ? it.name + tkParen(M.posOf(R, it)) : ''; };
+  function xtRows() {
+    const out = [];
+    if (!XT) return out;
+    XT.unstable.forEach(u => out.push({ k: 'unstable', id: u.ai, t: T('rk.xt_unstable_row', { a: u.l.a + ' ' + u.l.ap, b: u.l.b + ' ' + u.l.bp, n: u.l.count }) + (u.l.kinds.length ? tkParen(tkJoin(u.l.kinds)) : '') }));
+    XT.san.forEach(x => out.push({ k: 'san', id: x.id, t: xtNm(x.id) + tkColon() + tr('rk.xt_san_one') }));
+    XT.risk.forEach(r => out.push({ k: 'risk', id: r.id, t: xtNm(r.id) + tkColon() + xtOf(r.id).filter(v => v.k !== 'san').map(xtTxt).join(tkSep()) }));
+    return out;
+  }
+  function renderXtool() {
+    const box = $('rk-xtool'), rows = xtRows();
+    box.hidden = !rows.length;
+    if (!rows.length) { box.innerHTML = ''; return; }
+    const n = XT.unstable.length;
+    box.innerHTML = `<b>${esc(tr('rk.xt_title'))}</b> <span class="hint">${esc(tr('rk.xt_hint'))}</span><ul>`
+      + rows.map(r => `<li><span class="rk-lv">${esc(tr('rk.xt_k_' + r.k))}</span><button type="button" class="rk-ad-go" data-rk-xt-go="${esc(r.id)}">${esc(r.t)}</button></li>`).join('') + '</ul>'
+      + (n ? `<button type="button" class="btn btn-sm" data-rk-xt-lbl>${esc(tr('rk.xt_lbl'))}</button>` : '');
   }
   // 接線模式下各設備的埠名（前後兩面）、已接線的埠與選中的第一個埠（RK6）；配線架已接線依目前檢視面計
   function rackPorts(rk) {
@@ -156,19 +183,20 @@
     const out = [], byId = id => R.items.find(x => x.id === id), pos = it => ({ u: it.u, h: M.heightOf(it) });
     const hl = id => !!(SEL && (id === SEL)) || id === CAB.a || id === CAB.b;
     const grp = Object.create(null);
-    const addCross = (me, o, c, on) => {
+    const addCross = (me, o, c, on, warn) => {
       const k = me.id + '|' + o.rack, g = grp[k] || (grp[k] = { ids: [], peers: [], a: pos(me), type: c.type, hl: false, rackName: o.rack !== rk.id ? ((R.racks.find(r => r.id === o.rack) || {}).name || '') : '' });
-      g.ids.push(c.id); g.peers.push(o.name); g.hl = g.hl || on;
+      g.ids.push(c.id); g.peers.push(o.name); g.hl = g.hl || on; g.warn = g.warn || warn;
     };
     M.cablesOf(R).forEach(c => {
       const ia = byId(c.a.item), ib = byId(c.b.item); if (!ia || !ib) return;
       const inA = ia.rack === rk.id && !M.isSide(ia), inB = ib.rack === rk.id && !M.isSide(ib), on = hl(ia.id) || hl(ib.id);
-      if (inA && inB) out.push({ id: c.id, type: c.type, a: pos(ia), b: pos(ib), hl: on });
-      else { if (inA) addCross(ia, ib, c, on); if (inB) addCross(ib, ia, c, on); }
+      const warn = !!(XT && XT.cables[c.id]);
+      if (inA && inB) out.push({ id: c.id, type: c.type, a: pos(ia), b: pos(ib), hl: on, warn });
+      else { if (inA) addCross(ia, ib, c, on, warn); if (inB) addCross(ib, ia, c, on, warn); }
     });
     // 跨櫃：同一台設備接到同一個對端櫃的多條合併成一個標籤「→ 櫃名 ×n」（UX101）
     Object.keys(grp).forEach(k => { const g = grp[k], rn = g.rackName;
-      out.push({ id: g.ids[0], type: g.type, a: g.a, b: null, hl: g.hl, n: g.peers.length, title: g.peers.map(p => '→ ' + (rn ? rn + ' ' : '') + p).join('\n'),
+      out.push({ id: g.ids[0], type: g.type, a: g.a, b: null, hl: g.hl, warn: !!g.warn, n: g.peers.length, title: g.peers.map(p => '→ ' + (rn ? rn + ' ' : '') + p).join('\n'),
         label: '→ ' + (rn ? rn + ' ' : '') + (g.peers.length > 1 ? '×' + g.peers.length : g.peers[0]) }); });
     return out;
   }
@@ -247,6 +275,7 @@
         + (s && IMP_KINDS.has(s.kind) ? `<button type="button" class="btn btn-sm" data-rk-imp-item="${esc(it.id)}" title="${esc(tr('rk.imp_hint'))}">${esc(tr('rk.imp_btn'))}</button>` : '')
         + (M.canFlip(s) ? ` <button type="button" class="btn btn-sm" data-rk-flip="${esc(it.id)}" title="${esc(tr('rk.flip_hint'))}">${esc(tr(it.flip ? 'rk.flip_off' : 'rk.flip_on'))}</button>` : '') + '</p>' : '')
       + (s && !side ? `<div class="rk-sel-img">${D.device(s, 'front', 320)}${D.device(s, 'rear', 320)}</div>` : '')
+      + (xtOf(it.id).length ? `<div class="notice bad" data-rk-sel-xt>${xtOf(it.id).map(v => `<div>${esc(xtTxt(v))}</div>`).join('')}</div>` : '')
       + battBtn(it, s)
       + `<button type="button" class="btn btn-sm bad" data-rk-del="${esc(it.id)}">${esc(tr('rk.delete'))}</button>`;
   }
@@ -711,7 +740,7 @@
   }
   // 線標（RK8 N4）：每條線兩端各一張，可直接列印後剪下
   // ids（R11 N3）：只印這些機櫃接線（版本比較的新增與需重插），不受機櫃篩選影響
-  function exportLabels(ids) {
+  function exportLabels(ids, tag) {
     const sub = ids instanceof Set;
     const rs = runs(), idx = new Map(rs.map((r, i) => [r, i])), rack = sub ? '' : $('rk-cf-rack').value, list = woList(rs, rack).filter(r => !sub || (r.rk && ids.has(r.id)));
     if (!list.length) return;
@@ -719,13 +748,13 @@
     const card = (no, me, peer, t) => `<div class="lb" style="border-left-color:${D.CABLE_COLOR[t] || '#94a3b8'}"><div class="no">${esc(no)} <small>${esc(tr('rk.ct_' + t))}</small></div>`
       + `<div><b>${esc(me.host)}</b> ${esc(me.port)}${esc(fr(me))} <small>${esc(me.pos)}</small></div><div>→ <b>${esc(peer.host)}</b> ${esc(peer.port)}${esc(fr(peer))} <small>${esc(peer.pos)}</small></div></div>`;
     const cards = list.map(r => { const no = M.cableNo(idx.get(r)), t = M.runType(r); return card(no, r.a, r.b, t) + card(no, r.b, r.a, t); }).join('');
-    const ttl = tr('rk.lbl_title') + (sub ? tkParen(tr('rk.lbl_changed')) : '') + (rack ? ' · ' + rack : '');
+    const ttl = tr('rk.lbl_title') + (sub ? tkParen(tr(tag || 'rk.lbl_changed')) : '') + (rack ? ' · ' + rack : '');
     const html = `<!DOCTYPE html><html lang="${esc(document.documentElement.lang || 'en')}"><head><meta charset="utf-8"><title>${esc(ttl)}</title><style>`
       + `body{font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:11px;margin:12px;color:#111}h1{font-size:16px;margin:0 0 8px}`
       + `.g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.lb{border:1px dashed #888;border-left:6px solid #94a3b8;padding:4px 6px;break-inside:avoid}`
       + `.no{font-family:ui-monospace,Consolas,monospace;font-size:14px;font-weight:700}small{color:#555;font-weight:400}@media print{body{margin:0}h1{display:none}}</style></head><body>`
       + `<h1>${esc(ttl)} · ${esc(T('rk.lbl_count', { n: list.length * 2 }))}</h1><div class="g">${cards}</div></body></html>`;
-    dl(new Blob([html], { type: 'text/html;charset=utf-8' }), `rack-cable-labels${sub ? '-changed' : ''}_${stamp()}.html`);
+    dl(new Blob([html], { type: 'text/html;charset=utf-8' }), `rack-cable-labels${sub ? (tag ? '-unstable' : '-changed') : ''}_${stamp()}.html`);
   }
   function exportWorkOrder() {
     const rs = runs(), idx = new Map(rs.map((r, i) => [r, i])), rack = $('rk-cf-rack').value;
@@ -780,6 +809,9 @@
       + ups.map(x => `<tr><td>${esc(x.rack)}</td><td>${esc(x.u.name)}</td><td>${x.u.rated} W</td><td class="${x.u.pct > 100 ? 'bad' : x.u.pct > 80 ? 'warn' : 'ok'}">${x.u.pct}%</td></tr>`).join('') + '</table>';
     body += `<h2>${esc(tr('rk.spof_title'))}</h2>` + (ov.length ? `<table>${th(['rk.spof_item', 'rk.spof_down', 'rk.spof_deg'])}`
       + ov.map(x => `<tr><td>${esc(x.t.item ? nm(x.t.item) : T('rk.spof_feed', { f: x.t.feed }))}</td><td class="${x.down ? 'bad' : ''}">${x.down}</td><td class="${x.degraded ? 'warn' : ''}">${x.degraded}</td></tr>`).join('') + '</table>' : `<p>${esc(tr('rk.spof_none'))}</p>`);
+    // 其他工具的注意事項（R15 N4）：沒有資料時不加
+    const xr = xtRows();
+    if (xr.length) body += `<h2>${esc(tr('rk.xt_title'))}</h2><table>${th(['rk.xt_col_k', 'rk.xt_col_d'])}` + xr.map(r => `<tr><td>${esc(tr('rk.xt_k_' + r.k))}</td><td class="warn">${esc(r.t)}</td></tr>`).join('') + '</table>';
     body += `<h2>${esc(tr('rk.cables_title'))}</h2><p class="${open ? 'warn' : 'ok'}">${esc(W.length ? T('rk.prog_sum', { done: W.filter(c => c.done).length, tested: W.filter(c => c.tested).length, n: W.length }) + tkSep() + T('rk.acc_open', { n: open }) : tr('rk.cables_none'))}</p>`;
     if (rs.length) body += `<table>${th(['rk.cab_no', 'rk.cab_a', 'rk.cab_b', 'rk.cab_type', 'rk.wo_done', 'rk.wo_tested'])}`
       + woList(rs, '').map(r => { const w = wireOf(r) || {}; return `<tr><td class="no">${M.cableNo(idx.get(r))}</td><td><b>${esc(r.a.host)}</b> ${esc(r.a.port)}<br><small>${esc(r.a.pos)}</small></td><td><b>${esc(r.b.host)}</b> ${esc(r.b.port)}<br><small>${esc(r.b.pos)}</small></td>`
@@ -950,6 +982,9 @@
         + `<td><button type="button" class="btn btn-sm" ${x.t.item ? `data-rk-imp-item="${esc(x.t.item)}"` : `data-rk-imp-feed="${x.t.feed === 'B' ? 'B' : 'A'}"`}>${esc(tr('rk.spof_view'))}</button></td></tr>`).join('') + '</tbody></table>'
         + (ov.length > 5 && !SPOF_ALL ? `<button type="button" class="btn btn-sm" data-rk-spof-all>${esc(T('rk.spof_more', { n: ov.length }))}</button>` : '')
       : `<p class="hint">${esc(tr('rk.spof_none'))}</p>`;
+    // SAN 只接一個 fabric 的主機（R15 N2）
+    if (XT && XT.san.length) $('rk-ad-spof').innerHTML += `<p class="rk-warn-txt" data-rk-spof-san>${esc(tr('rk.xt_spof_san'))}${esc(tkColon())}`
+      + XT.san.map(x => `<button type="button" class="rk-ad-go" data-rk-xt-go="${esc(x.id)}">${esc(xtNm(x.id))}</button>`).join(esc(tkSep())) + '</p>';
     // 交換器埠使用（N4）：依類型列已用／總數與剩餘
     const sws = R.items.filter(it => { const s = M.specOf(it.model); return s && (s.kind === 'switch' || s.kind === 'fcswitch'); });
     $('rk-ad-ports').innerHTML = sws.length ? `<table class="rk-table"><thead><tr><th>${esc(tr('rk.f_name'))}</th><th>${esc(tr('rk.ad_ports_use'))}</th></tr></thead><tbody>`
@@ -1111,6 +1146,14 @@
       SEL = it.id; SEL_RACK = it.rack; setTab('rack');
       const w = document.querySelector(`[data-rk-rack-wrap="${CSS.escape(it.rack)}"]`); if (w) w.scrollIntoView({ block: 'nearest', inline: 'center' });
     });
+    const xtGo = e => { const b = e.target.closest('[data-rk-xt-go]'), it = b && R.items.find(x => x.id === b.getAttribute('data-rk-xt-go')); if (!it) return;
+      SEL = it.id; SEL_RACK = it.rack; setTab('rack');
+      const w = document.querySelector(`[data-rk-rack-wrap="${CSS.escape(it.rack)}"]`); if (w) w.scrollIntoView({ block: 'nearest', inline: 'center' }); };
+    $('rk-ad-spof').addEventListener('click', xtGo);
+    $('rk-xtool').addEventListener('click', e => { if (e.target.closest('[data-rk-xt-lbl]')) { if (XT) exportLabels(new Set(XT.unstable.flatMap(u => u.ids)), 'rk.xt_k_unstable'); } else xtGo(e); });
+    // 其他分頁更新摘要後回到本頁時重讀（R15）
+    window.addEventListener('storage', e => { if (!e.key || /^_netAnalyzer_(unstableLinks|sanSummary|summaries)$/.test(e.key)) render(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
     $('rk-ad-devs').addEventListener('click', e => { const b = e.target.closest('[data-rk-ad-fw]'); if (b) { e.preventDefault(); adToFwGen(b.getAttribute('data-rk-ad-fw')); } });
     $('rk-cable-form').addEventListener('change', e => { const k = e.target.getAttribute('data-rk-cf'); if (k === 'a' || k === 'b') { CAB[k] = e.target.value; CAB['p' + k] = ''; render(); } });
     $('rk-cable-form').addEventListener('input', e => { const k = e.target.getAttribute('data-rk-cf'); if (k === 'pa' || k === 'pb') CAB[k] = e.target.value.slice(0, 64); });

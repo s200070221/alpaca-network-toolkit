@@ -290,6 +290,8 @@
       // 故障影響（RK7 N1）：故障項目紫色虛線、中斷紅框、剩單路橘框
       if (it.imp) s += `<rect x="1.5" y="1.5" width="${n2(FACE_W - 3)}" height="${n2(heightMm(it.h) - 3)}" fill="none" stroke="${it.imp === 'target' ? '#a855f7' : it.imp === 'down' ? '#dc2626' : '#f97316'}" stroke-width="3"${it.imp === 'target' ? ' stroke-dasharray="8 4"' : ''} data-rk-imp="${it.imp}"/>`;
       if (it.heavy) s += `<rect x="1" y="1" width="${n2(FACE_W - 2)}" height="${n2(heightMm(it.h) - 2)}" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="6 4" data-rk-heavy="1"/>`;
+      // 其他工具的注意事項（R15 N2／N3）：左上角紅色「!」徽章，說明放在 title
+      if (it.xw) s += `<g data-rk-xw="1"><title>${xe(it.xw)}</title><circle cx="${n2(EAR + 9)}" cy="9" r="7.5" fill="#dc2626" stroke="#fff" stroke-width="1.2"/>${T(EAR + 9, 13, '!', 12, '#fff', 'middle', '700')}</g>`;
       s += '</g>';
     });
     // 機櫃接線（RK5）：opt.cables [{a:{u,h}, b:{u,h}|null, type, label, hl}]；同櫃畫在機櫃右側導軌外的彎線（依序分道），
@@ -297,15 +299,16 @@
     const lanes = Math.max(1, Math.floor((SIDE + RACK_RAIL - 6) / 5));
     const stack = Object.create(null);
     (opt.cables || []).forEach((c, i) => {
-      const col = CABLE_COLOR[c.type] || CABLE_COLOR.eth, wdt = c.hl ? 2.6 : 1.4, mid = e => yOf(e.u, e.h) + heightMm(e.h) / 2;
+      // 不穩定接線（R15 N1）：交換器分析回報的接線改畫紅色粗線
+      const col = c.warn ? '#ef4444' : (CABLE_COLOR[c.type] || CABLE_COLOR.eth), wdt = c.hl || c.warn ? 2.6 : 1.4, un = c.warn ? ' data-rk-unstable="1"' : '', mid = e => yOf(e.u, e.h) + heightMm(e.h) / 2;
       if (c.b) {
         const xa = x0 + FACE_W - EAR, xl = x0 + FACE_W + 4 + (i % lanes) * 5, ya = mid(c.a), yb = mid(c.b);
-        s += `<path d="M${n2(xa)} ${n2(ya)} H${n2(xl)} V${n2(yb)} H${n2(xa)}" fill="none" stroke="${col}" stroke-width="${wdt}" opacity=".9" data-rk-cable="${xe(c.id || '')}"/>`;
+        s += `<path d="M${n2(xa)} ${n2(ya)} H${n2(xl)} V${n2(yb)} H${n2(xa)}" fill="none" stroke="${col}" stroke-width="${wdt}" opacity=".9" data-rk-cable="${xe(c.id || '')}"${un}/>`;
       } else {
         const key = c.a.u + ':' + c.a.h, k = stack[key] = (stack[key] || 0) + 1;
         const y = yOf(c.a.u, c.a.h) + 2 + (k - 1) * 17, xd = x0 + FACE_W - EAR, gx = base + 4;
         let lab = String(c.label || ''); if (lab.length > 25) lab = lab.slice(0, 24) + '…';
-        s += `<g data-rk-cable="${xe(c.id || '')}" data-rk-cross="1">${c.title ? `<title>${xe(c.title)}</title>` : ''}${R(xd - 4, y, 4, 13, col)}`
+        s += `<g data-rk-cable="${xe(c.id || '')}" data-rk-cross="1"${un}>${c.title ? `<title>${xe(c.title)}</title>` : ''}${R(xd - 4, y, 4, 13, col)}`
           + `<path d="M${n2(xd)} ${n2(y + 7)} H${n2(gx)}" fill="none" stroke="${col}" stroke-width="${wdt}" stroke-dasharray="4 3" opacity=".85"/>`
           + `${R(gx, y, Math.min(GUTTER - 8, 10 + lab.length * 7.2), 15, 'rgba(0,0,0,0.75)', { rx: 2 })}${T(gx + 4, y + 11.5, lab, 12, col, 'start', '700')}</g>`;
       }
